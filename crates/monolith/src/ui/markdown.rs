@@ -29,7 +29,7 @@ enum Inline {
 
 #[derive(Clone)]
 enum Block {
-    Heading(u8, Vec<Inline>),
+    Heading { level: u8, inlines: Vec<Inline>, center: bool },
     Paragraph { inlines: Vec<Inline>, center: bool },
     List { ordered: Option<u64>, items: Vec<Vec<Block>> },
     Code(String),
@@ -170,7 +170,7 @@ impl Builder {
                 return;
             }
             let block = match heading {
-                Some(level) => Block::Heading(level, inlines),
+                Some(level) => Block::Heading { level, inlines, center },
                 None => Block::Paragraph { inlines, center },
             };
             self.blocks().push(block);
@@ -610,11 +610,12 @@ impl RenderOnce for MarkdownView {
 }
 
 fn heading_metrics(level: u8) -> (f32, f32, f32) {
-    // (font size, top margin, bottom margin) from the browser defaults the app inherits.
+    // (font size, top margin, bottom margin): browser defaults, with `defaults.css` setting h2 to
+    // 0 / 1rem and h3 to --gap-md on both sides.
     match level {
         1 => (32., 21.44, 21.44),
-        2 => (24., 19.92, 19.92),
-        3 => (18.72, 18.72, 18.72),
+        2 => (24., 0., 16.),
+        3 => (18.72, 12., 12.),
         4 => (16., 20., 12.),
         5 => (13.28, 22.18, 22.18),
         _ => (10.72, 24.97, 24.97),
@@ -633,7 +634,7 @@ fn render_block(
     let t = ctx.t;
     let mb = if last { px(0.) } else { px(16.) };
     match block {
-        Block::Heading(level, inlines) => {
+        Block::Heading { level, inlines, center } => {
             let (size, mt, mb_h) = heading_metrics(*level);
             let underline = *level <= 2;
             div()
@@ -646,7 +647,7 @@ fn render_block(
                 .text_color(t.contrast)
                 .when(underline, |el| el.pt(px(10.)).pb(px(5.)).border_b_1().border_color(t.surface_5))
                 .when(underline && first, |el| el.pt(px(0.)))
-                .child(render_inlines(inlines, false, width, ctx, window, cx))
+                .child(render_inlines(inlines, *center, width, ctx, window, cx))
                 .into_any_element()
         }
         Block::Paragraph { inlines, center } => div()
@@ -655,19 +656,18 @@ fn render_block(
             .child(render_inlines(inlines, *center, width, ctx, window, cx))
             .into_any_element(),
         Block::List { ordered, items } => {
-            let count = items.len();
             div()
                 .flex()
                 .flex_col()
                 .mb(mb)
-                .pl(px(32.))
+                .pl(px(40.))
                 .children(items.iter().enumerate().map(|(i, item)| {
                     let marker = match ordered {
                         Some(start) => format!("{}.", start + i as u64),
                         None => "•".to_string(),
                     };
                     let n = item.len();
-                    let inner_width = width - px(32.);
+                    let inner_width = width - px(40.);
                     let children: Vec<AnyElement> = item
                         .iter()
                         .enumerate()
@@ -675,11 +675,10 @@ fn render_block(
                         .collect();
                     div()
                         .relative()
-                        .when(i + 1 < count, |el| el.mb(px(4.)))
                         .child(
                             div()
                                 .absolute()
-                                .left(px(-24.))
+                                .left(px(-28.))
                                 .top_0()
                                 .w(px(20.))
                                 .flex()
@@ -747,6 +746,8 @@ fn render_block(
                     div()
                         .flex()
                         .bg(if header { t.surface_3 } else if r % 2 == 0 { t.surface_1 } else { t.surface_1_5 })
+                        .when(r == 0, |el| el.rounded_t(px(11.)))
+                        .when(r + 1 == row_count, |el| el.rounded_b(px(11.)))
                         .when(r + 1 < row_count, |el| el.border_b_1().border_color(t.surface_5))
                         .when(header, |el| el.font_weight(FontWeight::SEMIBOLD))
                         .children(cells.iter().enumerate().map(|(c, cell)| {
@@ -790,6 +791,8 @@ fn render_block(
                         .items_center()
                         .gap(px(4.))
                         .p(px(8.))
+                        .rounded_t(px(11.))
+                        .when(!is_open, |el| el.rounded_b(px(11.)))
                         .bg(t.surface_4)
                         .font_weight(FontWeight::SEMIBOLD)
                         .text_color(t.contrast)

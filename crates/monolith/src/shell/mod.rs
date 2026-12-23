@@ -92,7 +92,11 @@ impl Shell {
                 tracing::warn!("{message}");
                 ui::notify_warning(cx, message.clone());
             }
-            StoreEvent::Command(command) => crate::deep_link::run(command, window, cx),
+            // Run after this handler returns: commands may navigate, which updates the shell.
+            StoreEvent::Command(command) => {
+                let command = command.clone();
+                window.defer(cx, move |window, cx| crate::deep_link::run(&command, window, cx));
+            }
         })
         .detach();
         let page = Page::new(&Route::Home, &store, cx);
