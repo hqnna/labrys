@@ -67,6 +67,7 @@ pub struct TextInput {
     last_layout: Option<ShapedLine>,
     last_bounds: Option<Bounds<Pixels>>,
     is_selecting: bool,
+    filter: Option<fn(char) -> bool>,
 }
 
 impl TextInput {
@@ -81,7 +82,18 @@ impl TextInput {
             last_layout: None,
             last_bounds: None,
             is_selecting: false,
+            filter: None,
         }
+    }
+
+    /// Only accept typed or pasted characters that pass `filter`, e.g. digits for number fields.
+    pub fn with_filter(mut self, filter: fn(char) -> bool) -> Self {
+        self.filter = Some(filter);
+        self
+    }
+
+    pub fn is_focused(&self, window: &Window) -> bool {
+        self.focus_handle.is_focused(window)
     }
 
     pub fn text(&self) -> &str {
@@ -412,6 +424,14 @@ impl EntityInputHandler for TextInput {
             .map(|range_utf16| self.range_from_utf16(range_utf16))
             .or(self.marked_range.clone())
             .unwrap_or(self.selected_range.clone());
+        let filtered: String;
+        let new_text = match self.filter {
+            Some(filter) => {
+                filtered = new_text.chars().filter(|c| filter(*c)).collect();
+                filtered.as_str()
+            }
+            None => new_text,
+        };
 
         self.content =
             (self.content[0..range.start].to_owned() + new_text + &self.content[range.end..])
@@ -744,6 +764,9 @@ pub struct InputFrame {
     height: Pixels,
     appearance: InputAppearance,
     width: Option<Pixels>,
+    clearable: bool,
+    disabled: bool,
+    trailing: Option<SharedString>,
 }
 
 impl InputFrame {
@@ -754,7 +777,27 @@ impl InputFrame {
             height: px(36.),
             appearance: InputAppearance::Surface,
             width: None,
+            clearable: true,
+            disabled: false,
+            trailing: None,
         }
+    }
+
+    /// Whether the clear (X) button shows when there is text. On by default.
+    pub fn clearable(mut self, clearable: bool) -> Self {
+        self.clearable = clearable;
+        self
+    }
+
+    pub fn disabled(mut self, disabled: bool) -> Self {
+        self.disabled = disabled;
+        self
+    }
+
+    /// Secondary text at the end of the field, like a unit (`GiB`).
+    pub fn trailing(mut self, text: impl Into<SharedString>) -> Self {
+        self.trailing = Some(text.into());
+        self
     }
 
     pub fn icon(mut self, icon: &str) -> Self {
@@ -822,7 +865,15 @@ impl RenderOnce for InputFrame {
             );
         }
         frame = frame.child(div().flex_1().min_w_0().child(self.input.clone()));
-        if has_text {
+        if let Some(trailing) = self.trailing {
+            frame = frame.child(div().flex_none().text_size(px(14.)).text_color(t.secondary).child(trailing));
+        }
+        if self.disabled {
+            frame = frame.relative().opacity(0.5).child(
+                div().id("disabled-cover").absolute().inset_0().occlude().cursor_not_allowed(),
+            );
+        }
+        if has_text && self.clearable && !self.disabled {
             frame = frame.child(
                 div()
                     .id("clear")
