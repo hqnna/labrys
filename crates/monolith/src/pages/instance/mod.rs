@@ -10,6 +10,7 @@ pub mod settings;
 mod share;
 mod worlds;
 
+pub use header::create_shortcut;
 pub use settings::open as instance_settings;
 pub(crate) use files::format_bytes;
 

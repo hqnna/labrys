@@ -28,11 +28,12 @@ pub struct Tabs {
     style: TabsStyle,
     on_select: Option<Handler>,
     subpage: bool,
+    full_width: bool,
 }
 
 impl Tabs {
     pub fn new(id: impl Into<ElementId>, selected: usize) -> Self {
-        Self { id: id.into(), tabs: Vec::new(), selected, style: TabsStyle::Nav, on_select: None, subpage: false }
+        Self { id: id.into(), tabs: Vec::new(), selected, style: TabsStyle::Nav, on_select: None, subpage: false, full_width: false }
     }
 
     pub fn tab(mut self, label: impl Into<SharedString>, icon: Option<&str>) -> Self {
@@ -44,6 +45,12 @@ impl Tabs {
     /// without the brand indicator.
     pub fn subpage(mut self, subpage: bool) -> Self {
         self.subpage = subpage;
+        self
+    }
+
+    /// `full-width`: the track fills its parent and the tabs share it evenly.
+    pub fn full_width(mut self, full_width: bool) -> Self {
+        self.full_width = full_width;
         self
     }
 
@@ -73,6 +80,7 @@ impl RenderOnce for Tabs {
             .flex()
             .items_center()
             .flex_none()
+            .when(self.full_width, |el| el.w_full())
             .map(|el| {
                 if toolbar {
                     el.gap(px(4.)).p(px(3.)).rounded(px(14.)).border_1().border_color(t.surface_5)
@@ -97,6 +105,7 @@ impl RenderOnce for Tabs {
                 .text_color(text)
                 .cursor_pointer()
                 .whitespace_nowrap()
+                .when(self.full_width, |el| el.flex_1().justify_center())
                 .map(|el| {
                     if toolbar {
                         el.h(px(34.)).px(px(12.)).rounded(px(10.)).when(active, |el| el.bg(indicator))

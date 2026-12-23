@@ -107,6 +107,13 @@ impl TextInput {
         cx.notify();
     }
 
+    /// Selects the whole text, like `input.select()`.
+    pub fn select_text(&mut self, cx: &mut Context<Self>) {
+        self.selected_range = 0..self.content.len();
+        self.selection_reversed = false;
+        cx.notify();
+    }
+
     pub fn set_placeholder(&mut self, placeholder: impl Into<SharedString>) {
         self.placeholder = placeholder.into();
     }

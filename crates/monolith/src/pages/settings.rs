@@ -26,6 +26,16 @@ pub fn open(_window: &mut Window, cx: &mut App) {
     open_modal(modal, cx);
 }
 
+/// `showProfile`: opens the modal on its Profile tab.
+pub fn open_profile(_window: &mut Window, cx: &mut App) {
+    let modal = cx.new(|cx| {
+        let mut modal = SettingsModal::new(cx);
+        modal.tab = TABS.iter().position(|(tab, ..)| *tab == Tab::Profile).unwrap_or(0);
+        modal
+    });
+    open_modal(modal, cx);
+}
+
 /// Sets the UI theme for a saved theme setting and redraws every window.
 pub fn apply_theme(setting: &ThemeSetting, cx: &mut App) {
     let theme = match setting {

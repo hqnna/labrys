@@ -1,14 +1,20 @@
 //! The Content tab (`UI/layouts/shared/content-tab`): type tabs, toolbar, and the content table.
 
+mod groups;
+
 use std::collections::HashSet;
 use std::path::PathBuf;
 
 use gpui::{
+    Focusable as _,
     AnyElement, Anchor, App, AppContext as _, ClipboardItem, Context, Entity, FontWeight, InteractiveElement,
     IntoElement, ParentElement, PathPromptOptions, Render, SharedString, StatefulInteractiveElement, Styled,
     Window, div, prelude::FluentBuilder as _, px,
 };
+use theseus::instance::InstanceContentGroup;
 use theseus::prelude::{ContentItem, OwnerType, ProjectType};
+
+use self::groups::{DraggedRows, GroupBy, Section, UNGROUPED};
 
 use crate::router::{ProjectTab, Route};
 use crate::shell::navigate;
@@ -19,7 +25,7 @@ use crate::ui::{
 };
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum SortField {
+pub(super) enum SortField {
     Name,
     Author,
     Updated,
@@ -27,9 +33,9 @@ enum SortField {
 }
 
 impl SortField {
-    const ALL: [Self; 4] = [Self::Name, Self::Author, Self::Updated, Self::Added];
+    pub(super) const ALL: [Self; 4] = [Self::Name, Self::Author, Self::Updated, Self::Added];
 
-    fn label(self) -> &'static str {
+    pub(super) fn label(self) -> &'static str {
         match self {
             Self::Name => "Name",
             Self::Author => "Author",
@@ -38,9 +44,87 @@ impl SortField {
         }
     }
 
-    fn alphabetical(self) -> bool {
+    pub(super) fn alphabetical(self) -> bool {
         matches!(self, Self::Name | Self::Author)
     }
+
+    /// The Sort button's icon for this field and direction.
+    pub(super) fn icon(self, ascending: bool) -> &'static str {
+        match (self.alphabetical(), ascending) {
+            (true, true) => "arrow-down-a-z",
+            (true, false) => "arrow-up-z-a",
+            (false, false) => "clock-arrow-down",
+            (false, true) => "clock-arrow-up",
+        }
+    }
+}
+
+/// `useContentSort`: orders rows by `field`; `ascending` is A-Z / oldest first.
+pub(super) fn sort_items(rows: &mut [&ContentItem], field: SortField, ascending: bool) {
+    match field {
+        SortField::Name => rows.sort_by_key(|i| title(i).to_lowercase()),
+        SortField::Author => {
+            rows.sort_by_key(|i| i.owner.as_ref().map(|o| o.name.to_lowercase()).unwrap_or_default())
+        }
+        SortField::Updated => rows.sort_by_key(|i| {
+            std::cmp::Reverse(i.version.as_ref().and_then(|v| v.date_published.clone()).unwrap_or_default())
+        }),
+        SortField::Added => rows.sort_by_key(|i| std::cmp::Reverse(i.date_added.clone().unwrap_or_default())),
+    }
+    if ascending != field.alphabetical() {
+        rows.reverse();
+    }
+}
+
+pub(super) type SortChange = std::rc::Rc<dyn Fn(SortField, bool, &mut App)>;
+
+/// `SortMenu.vue`: the fields, then the direction as full-width toolbar tabs. It stays open
+/// (`remain-open`), so every choice reopens it with the new state.
+pub(super) fn open_sort_menu(
+    at: gpui::Point<gpui::Pixels>,
+    sort: SortField,
+    ascending: bool,
+    on_change: SortChange,
+    cx: &mut App,
+) {
+    let mut items: Vec<MenuItem> = SortField::ALL
+        .into_iter()
+        .map(|field| {
+            let on_change = on_change.clone();
+            MenuItem::new(field.label(), move |_, cx| {
+                let ascending = if field == sort { ascending } else { field.alphabetical() };
+                on_change(field, ascending, cx);
+                open_sort_menu(at, field, ascending, on_change.clone(), cx);
+            })
+            .checked(field == sort)
+        })
+        .collect();
+    let (first, second) = if sort.alphabetical() { ("A-Z", "Z-A") } else { ("Newest first", "Oldest first") };
+    let default_ascending = sort.alphabetical();
+    items.push(MenuItem::Element(std::rc::Rc::new(move |t| {
+        let on_change = on_change.clone();
+        let selected = if ascending == default_ascending { 0 } else { 1 };
+        // Sized for the widest direction labels, like the original's invisible sizer tabs.
+        div()
+            .flex()
+            .flex_col()
+            .min_w(px(244.))
+            .child(div().mb(px(8.)).mt(px(4.)).h(px(1.)).bg(t.surface_5))
+            .child(
+                crate::ui::Tabs::new("sort-direction", selected)
+                    .style(TabsStyle::Toolbar)
+                    .full_width(true)
+                    .tab(first, None)
+                    .tab(second, None)
+                    .on_select(move |i, _, _, cx| {
+                        let ascending = if i == 0 { default_ascending } else { !default_ascending };
+                        on_change(sort, ascending, cx);
+                        open_sort_menu(at, sort, ascending, on_change.clone(), cx);
+                    }),
+            )
+            .into_any_element()
+    })));
+    open_menu(at, Anchor::TopRight, items, cx);
 }
 
 pub struct ContentTab {
@@ -63,6 +147,43 @@ pub struct ContentTab {
     managed: Option<super::managed::Managed>,
     /// Set while the modpack switches versions.
     updating_pack: bool,
+    /// Custom content groups of this instance (all types), in display order.
+    groups: Vec<InstanceContentGroup>,
+    /// Group-by modes and collapsed sections (persisted per instance).
+    view: groups::ViewState,
+    creating_group: bool,
+    ungrouping: bool,
+    /// A just-created group whose name field opens on the next render.
+    pending_rename: Option<String>,
+    editing: Option<Editing>,
+    /// Groups created while searching/filtering stay visible even when empty.
+    created_while_filtering: HashSet<String>,
+    /// The section under the pointer while rows are dragged.
+    drop_section: Option<String>,
+    /// File paths of the rows being dragged.
+    dragging: Vec<String>,
+    /// Where the Sort and Group by buttons are, so their menus open below them.
+    sort_bounds: std::rc::Rc<std::cell::Cell<gpui::Bounds<gpui::Pixels>>>,
+    group_bounds: std::rc::Rc<std::cell::Cell<gpui::Bounds<gpui::Pixels>>>,
+}
+
+/// Records a trigger's bounds while it paints.
+pub(super) fn track_bounds(cell: &std::rc::Rc<std::cell::Cell<gpui::Bounds<gpui::Pixels>>>) -> impl IntoElement {
+    let cell = cell.clone();
+    gpui::canvas(move |bounds, _, _| cell.set(bounds), |_, _, _, _| {}).absolute().top_0().left_0().size_full()
+}
+
+/// `TeleportOverflowMenu`'s placement: below the trigger, right edges aligned, 8px apart.
+pub(super) fn below_end(bounds: gpui::Bounds<gpui::Pixels>) -> gpui::Point<gpui::Pixels> {
+    gpui::point(bounds.right(), bounds.bottom() + px(8.))
+}
+
+/// The inline name editor of a group header (`InlineEditableText`).
+struct Editing {
+    group_id: String,
+    input: Entity<TextInput>,
+    invalid: bool,
+    _blur: Option<gpui::Subscription>,
 }
 
 pub fn type_label(t: ProjectType) -> &'static str {
@@ -75,7 +196,7 @@ pub fn type_label(t: ProjectType) -> &'static str {
 }
 
 /// The lowercase plural used in copy ("No mods installed").
-fn type_noun(t: ProjectType) -> &'static str {
+pub(super) fn type_noun(t: ProjectType) -> &'static str {
     match t {
         ProjectType::Mod => "mods",
         ProjectType::ResourcePack => "resource packs",
@@ -85,7 +206,7 @@ fn type_noun(t: ProjectType) -> &'static str {
 }
 
 /// The Browse route's project type for a content type.
-fn browse_type(t: ProjectType) -> &'static str {
+pub(super) fn browse_type(t: ProjectType) -> &'static str {
     match t {
         ProjectType::Mod => "mod",
         ProjectType::ResourcePack => "resourcepack",
@@ -142,7 +263,19 @@ impl ContentTab {
             bulk: None,
             managed: None,
             updating_pack: false,
+            groups: Vec::new(),
+            view: groups::ViewState::default(),
+            creating_group: false,
+            ungrouping: false,
+            pending_rename: None,
+            editing: None,
+            created_while_filtering: HashSet::new(),
+            drop_section: None,
+            dragging: Vec::new(),
+            sort_bounds: Default::default(),
+            group_bounds: Default::default(),
         };
+        tab.view = groups::ViewState::load(&tab.id);
         tab.reload(cx);
         tab.refresh_updates(cx);
         tab
@@ -162,6 +295,7 @@ impl ContentTab {
 
     fn reload(&mut self, cx: &mut Context<Self>) {
         self.load_managed(cx);
+        self.load_groups(cx);
         let id = self.id.clone();
         let task = crate::backend::run(async move { theseus::instance::get_content_items(&id, None).await });
         cx.spawn(async move |this, cx| {
@@ -179,6 +313,396 @@ impl ContentTab {
             })
         })
         .detach();
+    }
+
+    fn load_groups(&mut self, cx: &mut Context<Self>) {
+        let id = self.id.clone();
+        let task = crate::backend::run(async move { theseus::instance::list_content_groups(id).await });
+        cx.spawn(async move |this, cx| {
+            let result = task.await;
+            this.update(cx, |this, cx| {
+                match result {
+                    Ok(groups) => this.groups = groups,
+                    Err(error) => tracing::warn!("Failed to load content groups: {error:#}"),
+                }
+                cx.notify();
+            })
+        })
+        .detach();
+    }
+
+    // ---- Grouping (`use-content-grouping.ts`) ----
+
+    fn all_items(&self) -> &[ContentItem] {
+        self.items.as_ref().and_then(|r| r.as_ref().ok()).map(Vec::as_slice).unwrap_or(&[])
+    }
+
+    fn filtering(&self, cx: &App) -> bool {
+        !self.search.read(cx).text().trim().is_empty()
+            || self.filter_updates
+            || self.filter_disabled
+            || self.filter_enabled
+    }
+
+    fn grouping_supported(&self) -> bool {
+        groups::supports(self.active)
+    }
+
+    /// `groupByOptions`: Environment only when some item of the type has environment data.
+    fn group_by_options(&self) -> Vec<GroupBy> {
+        let has_env = self
+            .all_items()
+            .iter()
+            .any(|i| i.project_type == self.active && groups::environment_of(i).is_some());
+        GroupBy::ALL.into_iter().filter(|o| *o != GroupBy::Environment || has_env).collect()
+    }
+
+    fn group_by(&self) -> GroupBy {
+        let value = self.view.group_by.get(groups::content_type(self.active)).copied();
+        match value {
+            Some(v) if self.group_by_options().contains(&v) => v,
+            _ => GroupBy::None,
+        }
+    }
+
+    fn set_group_by(&mut self, ty: ProjectType, value: GroupBy) {
+        self.view.group_by.insert(groups::content_type(ty).to_string(), value);
+        self.view.save(&self.id);
+    }
+
+    fn type_groups(&self) -> Vec<&InstanceContentGroup> {
+        let ty = groups::content_type(self.active);
+        self.groups.iter().filter(|g| g.content_type == ty).collect()
+    }
+
+    fn group_id_of(&self, item: &ContentItem) -> Option<String> {
+        let key = groups::item_key(item);
+        let ty = groups::content_type(self.active);
+        self.groups
+            .iter()
+            .find(|g| g.content_type == ty && g.item_keys.contains(&key))
+            .map(|g| g.id.clone())
+    }
+
+    /// The sections of the grouped table; empty when ungrouped.
+    fn sections<'a>(&self, rows: &[&'a ContentItem], cx: &App) -> Vec<Section<'a>> {
+        if !self.grouping_supported() {
+            return Vec::new();
+        }
+        match self.group_by() {
+            GroupBy::None => Vec::new(),
+            GroupBy::Environment => groups::environment_sections(rows),
+            GroupBy::Custom => {
+                let filtering = self.filtering(cx);
+                let mut custom: Vec<Section<'a>> = self
+                    .type_groups()
+                    .into_iter()
+                    .map(|g| Section { id: g.id.clone(), group_id: Some(g.id.clone()), name: g.name.clone(), items: Vec::new() })
+                    .collect();
+                let mut ungrouped =
+                    Section { id: UNGROUPED.to_string(), group_id: None, name: "Ungrouped".to_string(), items: Vec::new() };
+                for row in rows {
+                    match self.group_id_of(row).and_then(|id| custom.iter_mut().find(|s| s.id == id)) {
+                        Some(section) => section.items.push(row),
+                        None => ungrouped.items.push(row),
+                    }
+                }
+                custom.push(ungrouped);
+                custom.retain(|s| {
+                    !s.items.is_empty()
+                        || s.group_id.as_ref().is_some_and(|id| !filtering || self.created_while_filtering.contains(id))
+                });
+                custom
+            }
+        }
+    }
+
+    fn section_key(&self, section: &str, ty: ProjectType) -> String {
+        format!("{}:{section}", groups::content_type(ty))
+    }
+
+    fn is_collapsed(&self, section: &str, cx: &App) -> bool {
+        !self.filtering(cx) && self.view.collapsed.contains(&self.section_key(section, self.active))
+    }
+
+    fn set_collapsed(&mut self, section: &str, collapsed: bool, ty: ProjectType) {
+        let key = self.section_key(section, ty);
+        let changed = if collapsed { self.view.collapsed.insert(key) } else { self.view.collapsed.remove(&key) };
+        if changed {
+            self.view.save(&self.id);
+        }
+    }
+
+    fn selected_items(&self) -> Vec<ContentItem> {
+        self.all_items().iter().filter(|i| self.selected.contains(&i.file_path)).cloned().collect()
+    }
+
+    /// `defaultGroupName`: the first free "Group {n}", counting from the number of groups.
+    fn default_group_name(&self) -> String {
+        let groups = self.type_groups();
+        let names: HashSet<String> = groups.iter().map(|g| g.name.trim().to_lowercase()).collect();
+        let mut number = groups.len() + 1;
+        while names.contains(&format!("group {number}")) {
+            number += 1;
+        }
+        format!("Group {number}")
+    }
+
+    /// `createGroupFromSelection`: a new group holding the selected rows, opened for renaming.
+    fn create_group(&mut self, cx: &mut Context<Self>) {
+        if self.creating_group {
+            return;
+        }
+        let ty = self.active;
+        let mut keys: Vec<String> = Vec::new();
+        for item in self.selected_items() {
+            let key = groups::item_key(&item);
+            if !keys.contains(&key) {
+                keys.push(key);
+            }
+        }
+        let name = self.default_group_name();
+        self.creating_group = true;
+        cx.notify();
+        let (id, content_type) = (self.id.clone(), groups::content_type(ty).to_string());
+        let task = crate::backend::run(async move {
+            theseus::instance::create_content_group(id, content_type, name, keys).await
+        });
+        cx.spawn(async move |this, cx| {
+            let result = task.await;
+            this.update(cx, |this, cx| {
+                this.creating_group = false;
+                match result {
+                    Ok(group) => {
+                        let keys: HashSet<&String> = group.item_keys.iter().collect();
+                        for existing in this.groups.iter_mut().filter(|g| g.content_type == group.content_type) {
+                            existing.item_keys.retain(|k| !keys.contains(k));
+                        }
+                        let has_items = !group.item_keys.is_empty();
+                        this.set_group_by(ty, GroupBy::Custom);
+                        this.set_collapsed(&group.id, false, ty);
+                        if this.filtering(cx) {
+                            this.created_while_filtering.insert(group.id.clone());
+                        }
+                        if this.active == ty {
+                            this.pending_rename = Some(group.id.clone());
+                        }
+                        this.groups.insert(0, group);
+                        if has_items {
+                            this.selected.clear();
+                        }
+                        this.load_groups(cx);
+                    }
+                    Err(error) => crate::ui::notify_error(cx, &error),
+                }
+                cx.notify();
+            })
+        })
+        .detach();
+    }
+
+    /// Runs a group mutation after applying it locally, then re-reads the groups (`settle`).
+    fn mutate_groups<Fut>(&mut self, fut: Fut, cx: &mut Context<Self>) -> gpui::Task<bool>
+    where
+        Fut: std::future::Future<Output = anyhow::Result<()>> + Send + 'static,
+    {
+        cx.notify();
+        let task = crate::backend::run(fut);
+        cx.spawn(async move |this, cx| {
+            let result = task.await;
+            this.update(cx, |this, cx| {
+                let ok = match result {
+                    Ok(()) => true,
+                    Err(error) => {
+                        crate::ui::notify_error(cx, &error);
+                        false
+                    }
+                };
+                this.load_groups(cx);
+                ok
+            })
+            .unwrap_or(false)
+        })
+    }
+
+    /// `moveItems`: puts rows into a group (or none), skipping rows already there.
+    fn move_items(&mut self, paths: &[String], group_id: Option<String>, cx: &mut Context<Self>) -> gpui::Task<bool> {
+        let mut keys: Vec<String> = Vec::new();
+        for item in self.all_items().iter().filter(|i| paths.contains(&i.file_path)) {
+            if self.group_id_of(item) != group_id {
+                let key = groups::item_key(item);
+                if !keys.contains(&key) {
+                    keys.push(key);
+                }
+            }
+        }
+        if keys.is_empty() {
+            return gpui::Task::ready(true);
+        }
+        let ty = groups::content_type(self.active).to_string();
+        let moved: HashSet<&String> = keys.iter().collect();
+        for group in self.groups.iter_mut().filter(|g| g.content_type == ty) {
+            group.item_keys.retain(|k| !moved.contains(k));
+            if Some(&group.id) == group_id.as_ref() {
+                group.item_keys.extend(keys.iter().cloned());
+            }
+        }
+        let id = self.id.clone();
+        self.mutate_groups(
+            async move { theseus::instance::set_content_group_memberships(id, ty, keys, group_id).await },
+            cx,
+        )
+    }
+
+    /// The selection bar's "Ungroup": takes the selected rows out of their groups.
+    fn ungroup_selection(&mut self, cx: &mut Context<Self>) {
+        if self.ungrouping {
+            return;
+        }
+        self.ungrouping = true;
+        let paths: Vec<String> = self.selected.iter().cloned().collect();
+        let ty = self.active;
+        let task = self.move_items(&paths, None, cx);
+        cx.spawn(async move |this, cx| {
+            let ok = task.await;
+            this.update(cx, |this, cx| {
+                this.ungrouping = false;
+                if ok {
+                    this.set_group_by(ty, GroupBy::Custom);
+                    this.selected.clear();
+                }
+                cx.notify();
+            })
+        })
+        .detach();
+    }
+
+    fn rename_group(&mut self, group_id: String, name: String, cx: &mut Context<Self>) -> gpui::Task<bool> {
+        let name = name.trim().to_string();
+        if name.is_empty() {
+            return gpui::Task::ready(false);
+        }
+        let Some(group) = self.groups.iter_mut().find(|g| g.id == group_id) else { return gpui::Task::ready(false) };
+        if group.name == name {
+            return gpui::Task::ready(true);
+        }
+        group.name = name.clone();
+        self.mutate_groups(async move { theseus::instance::rename_content_group(group_id, name).await }, cx)
+    }
+
+    /// `requestDeleteGroup`: confirms first when the group still has content of this type.
+    fn request_delete_group(&mut self, group_id: String, name: String, cx: &mut Context<Self>) {
+        let has_items = self.all_items().iter().any(|i| {
+            i.project_type == self.active && self.group_id_of(i).as_deref() == Some(group_id.as_str())
+        });
+        if !has_items {
+            self.delete_group(group_id, cx);
+            return;
+        }
+        let weak = cx.weak_entity();
+        let view = cx.new(|_| groups::ConfirmDeleteGroup {
+            name,
+            on_delete: Box::new(move |cx| {
+                let _ = weak.update(cx, |this, cx| this.delete_group(group_id.clone(), cx));
+            }),
+        });
+        open_modal(view, cx);
+    }
+
+    fn delete_group(&mut self, group_id: String, cx: &mut Context<Self>) {
+        self.set_collapsed(&group_id, false, self.active);
+        self.groups.retain(|g| g.id != group_id);
+        if self.editing.as_ref().is_some_and(|e| e.group_id == group_id) {
+            self.editing = None;
+        }
+        self.mutate_groups(async move { theseus::instance::delete_content_group(group_id).await }, cx).detach();
+    }
+
+    fn can_move_group(&self, group_id: &str, direction: isize) -> bool {
+        let groups = self.type_groups();
+        let Some(index) = groups.iter().position(|g| g.id == group_id) else { return false };
+        let target = index as isize + direction;
+        target >= 0 && (target as usize) < groups.len()
+    }
+
+    fn move_group(&mut self, group_id: &str, direction: isize, cx: &mut Context<Self>) {
+        if !self.can_move_group(group_id, direction) {
+            return;
+        }
+        let ty = groups::content_type(self.active).to_string();
+        let mut ids: Vec<String> = self.type_groups().iter().map(|g| g.id.clone()).collect();
+        let index = ids.iter().position(|id| id == group_id).unwrap_or(0);
+        ids.swap(index, (index as isize + direction) as usize);
+        // `reorderContentGroups`: reorder this type's groups in place.
+        let mut ordered: Vec<InstanceContentGroup> =
+            ids.iter().filter_map(|id| self.groups.iter().find(|g| &g.id == id).cloned()).collect();
+        ordered.reverse();
+        for group in self.groups.iter_mut() {
+            if group.content_type == ty
+                && let Some(next) = ordered.pop()
+            {
+                *group = next;
+            }
+        }
+        let id = self.id.clone();
+        self.mutate_groups(async move { theseus::instance::set_content_group_order(id, ty, ids).await }, cx)
+            .detach();
+    }
+
+    /// `startEditing` of the header's `InlineEditableText`: focus the field with the name selected.
+    fn start_editing(&mut self, group_id: &str, window: &mut Window, cx: &mut Context<Self>) {
+        if self.editing.as_ref().is_some_and(|e| e.group_id == group_id) {
+            return;
+        }
+        let Some(name) = self.groups.iter().find(|g| g.id == group_id).map(|g| g.name.clone()) else { return };
+        let input = cx.new(|cx| {
+            let mut input = TextInput::new("", cx);
+            input.set_text(name, cx);
+            input.select_text(cx);
+            input
+        });
+        cx.subscribe(&input, |this, _, event: &InputEvent, cx| match event {
+            InputEvent::Submit => this.apply_editing(cx),
+            InputEvent::Changed => {
+                if let Some(editing) = &mut this.editing {
+                    editing.invalid = false;
+                }
+                cx.notify();
+            }
+        })
+        .detach();
+        let handle = input.read(cx).focus_handle(cx);
+        window.focus(&handle, cx);
+        let blur = cx.on_blur(&handle, window, |this, _, cx| this.apply_editing(cx));
+        self.editing = Some(Editing { group_id: group_id.to_string(), input, invalid: false, _blur: Some(blur) });
+        cx.notify();
+    }
+
+    /// `applyValue`: Enter or blur saves; an empty or too long name stays open, marked invalid.
+    fn apply_editing(&mut self, cx: &mut Context<Self>) {
+        let Some(editing) = &mut self.editing else { return };
+        let value = editing.input.read(cx).text().trim().to_string();
+        let group_id = editing.group_id.clone();
+        let original = self.groups.iter().find(|g| g.id == group_id).map(|g| g.name.clone()).unwrap_or_default();
+        if value == original {
+            self.editing = None;
+            cx.notify();
+            return;
+        }
+        if value.is_empty() || value.chars().count() > groups::MAX_NAME_LENGTH {
+            editing.invalid = true;
+            cx.notify();
+            return;
+        }
+        self.editing = None;
+        self.rename_group(group_id, value, cx).detach();
+        cx.notify();
+    }
+
+    fn cancel_editing(&mut self, cx: &mut Context<Self>) {
+        if self.editing.take().is_some() {
+            cx.notify();
+        }
     }
 
     fn load_managed(&mut self, cx: &mut Context<Self>) {
@@ -447,57 +971,46 @@ impl ContentTab {
                 }
             })
             .collect();
-        match self.sort {
-            SortField::Name => rows.sort_by_key(|i| title(i).to_lowercase()),
-            SortField::Author => {
-                rows.sort_by_key(|i| i.owner.as_ref().map(|o| o.name.to_lowercase()).unwrap_or_default())
-            }
-            SortField::Updated => rows.sort_by_key(|i| {
-                std::cmp::Reverse(i.version.as_ref().and_then(|v| v.date_published.clone()).unwrap_or_default())
-            }),
-            SortField::Added => rows.sort_by_key(|i| std::cmp::Reverse(i.date_added.clone().unwrap_or_default())),
-        }
-        let default_ascending = self.sort.alphabetical();
-        if self.ascending != default_ascending {
-            rows.reverse();
-        }
+        sort_items(&mut rows, self.sort, self.ascending);
         rows
     }
 
-    fn sort_menu(&self, event: &gpui::ClickEvent, cx: &mut Context<Self>) {
+    fn sort_menu(&self, cx: &mut Context<Self>) {
         let weak = cx.weak_entity();
-        let mut items: Vec<MenuItem> = SortField::ALL
+        open_sort_menu(
+            below_end(self.sort_bounds.get()),
+            self.sort,
+            self.ascending,
+            std::rc::Rc::new(move |field, ascending, cx| {
+                let _ = weak.update(cx, |this, cx| {
+                    this.sort = field;
+                    this.ascending = ascending;
+                    cx.notify();
+                });
+            }),
+            cx,
+        );
+    }
+
+    /// `GroupMenu.vue`.
+    fn group_menu(&self, cx: &mut Context<Self>) {
+        let weak = cx.weak_entity();
+        let current = self.group_by();
+        let items = self
+            .group_by_options()
             .into_iter()
-            .map(|field| {
+            .map(|option| {
                 let weak = weak.clone();
-                MenuItem::new(field.label(), move |_, cx| {
+                MenuItem::new(option.label(), move |_, cx| {
                     let _ = weak.update(cx, |this, cx| {
-                        if this.sort != field {
-                            this.sort = field;
-                            this.ascending = field.alphabetical();
-                        }
+                        this.set_group_by(this.active, option);
                         cx.notify();
                     });
                 })
-                .checked(field == self.sort)
+                .checked(option == current)
             })
             .collect();
-        items.push(MenuItem::Divider);
-        let (first, second) = if self.sort.alphabetical() { ("A-Z", "Z-A") } else { ("Newest first", "Oldest first") };
-        let default_ascending = self.sort.alphabetical();
-        for (label, ascending) in [(first, default_ascending), (second, !default_ascending)] {
-            let weak = weak.clone();
-            items.push(
-                MenuItem::new(label, move |_, cx| {
-                    let _ = weak.update(cx, |this, cx| {
-                        this.ascending = ascending;
-                        cx.notify();
-                    });
-                })
-                .checked(self.ascending == ascending),
-            );
-        }
-        open_menu(event.position(), Anchor::TopRight, items, cx);
+        open_menu(below_end(self.group_bounds.get()), Anchor::TopRight, items, cx);
     }
 
     fn filter_menu(&self, event: &gpui::ClickEvent, cx: &mut Context<Self>) {
@@ -546,12 +1059,7 @@ impl ContentTab {
         self.search.update(cx, |input, _| {
             input.set_placeholder(format!("Search {count} {}...", type_noun(self.active)))
         });
-        let sort_icon = match (self.sort.alphabetical(), self.ascending) {
-            (true, true) => "arrow-down-a-z",
-            (true, false) => "arrow-up-z-a",
-            (false, false) => "clock-arrow-down",
-            (false, true) => "clock-arrow-up",
-        };
+        let sort_icon = self.sort.icon(self.ascending);
         let quick = |id: &'static str, label: &'static str, icon: &'static str, on: bool, f: fn(&mut Self), cx: &mut Context<Self>| {
             super::quick_filter(id, label, Some(icon), on, cx).on_click(cx.listener(move |this, _, _, cx| {
                 f(this);
@@ -617,13 +1125,38 @@ impl ContentTab {
                             .gap(px(8.))
                             .child(div().flex_1().min_w(px(192.)).child(InputFrame::new(&self.search).icon("search").medium()))
                             .child(
-                                Button::new("content-sort")
-                                    .label(self.sort.label())
-                                    .icon(sort_icon)
-                                    .trailing_icon("chevrons-up-down")
-                                    .size(ButtonSize::Lg)
-                                    .on_click(cx.listener(|this, event, _, cx| this.sort_menu(event, cx))),
+                                div().relative().child(
+                                    Button::new("content-sort")
+                                        .label(self.sort.label())
+                                        .icon(sort_icon)
+                                        .trailing_icon("chevrons-up-down")
+                                        .size(ButtonSize::Lg)
+                                        .on_click(cx.listener(|this, _, _, cx| this.sort_menu(cx))),
+                                )
+                                .child(track_bounds(&self.sort_bounds)),
                             )
+                            .when(self.grouping_supported(), |el| {
+                                el.child(
+                                    div()
+                                        .relative()
+                                        .child(
+                                            Button::new("content-group-by")
+                                                .label(self.group_by().label())
+                                                .icon("list-tree")
+                                                .trailing_icon("chevrons-up-down")
+                                                .size(ButtonSize::Lg)
+                                                .on_click(cx.listener(|this, _, _, cx| this.group_menu(cx))),
+                                        )
+                                        .child(track_bounds(&self.group_bounds)),
+                                )
+                                .child(
+                                    Button::icon_button("content-new-group", "square-plus", "New group")
+                                        .kind(ButtonKind::Outlined(None))
+                                        .size(ButtonSize::Lg)
+                                        .disabled(self.creating_group || count == 0)
+                                        .on_click(cx.listener(|this, _, _, cx| this.create_group(cx))),
+                                )
+                            })
                             .child(
                                 div().child(
                                     Button::icon_button(
@@ -651,12 +1184,7 @@ impl ContentTab {
                                 el.child(quick("quick-enabled", "Enabled", "power", true, |t| t.filter_enabled = false, cx))
                             })
                             .child(
-                                Button::new("add-filter")
-                                    .label("Add filter")
-                                    .icon("funnel-plus")
-                                    .icon_size(px(16.))
-                                    .kind(ButtonKind::Outlined(None))
-                                    .size(ButtonSize::Sm)
+                                super::quick_filter("add-filter", "Add filter", Some("funnel-plus"), false, cx)
                                     .on_click(cx.listener(|this, event, _, cx| this.filter_menu(event, cx))),
                             ),
                     ),
@@ -665,13 +1193,34 @@ impl ContentTab {
             .into_any_element()
     }
 
-    fn row(&self, item: &ContentItem, index: usize, last: bool, widths: (f32, f32, f32), cx: &mut Context<Self>) -> AnyElement {
+    /// One table row. `drag` shows the grip and makes the row draggable between groups;
+    /// `drop_active` paints it as part of the section under a drag.
+    #[allow(clippy::too_many_arguments)]
+    fn row(
+        &self,
+        item: &ContentItem,
+        index: usize,
+        last: bool,
+        widths: (f32, f32, f32),
+        drag: Option<bool>,
+        drop_active: bool,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let t = cx.theme().clone();
         let path = item.file_path.clone();
         let busy = self.busy.contains(&path) || self.bulk.is_some();
         let selected = self.selected.contains(&path);
         let name = title(item);
-        let bg = if selected { t.surface_2_5 } else if index % 2 == 1 { t.surface_1_5 } else { t.surface_2 };
+        let bg = if drop_active {
+            t.surface_3
+        } else if selected {
+            t.surface_2_5
+        } else if index % 2 == 1 {
+            t.surface_1_5
+        } else {
+            t.surface_2
+        };
+        let dragged = cx.has_active_drag() && self.dragging.contains(&path);
         let dimmed = !item.enabled;
         let key = SharedString::from(path.clone());
 
@@ -742,6 +1291,9 @@ impl ContentTab {
             .min_w_0()
             .w(px(widths.0))
             .flex_none()
+            .when(drag.is_some(), |el| {
+                el.child(icon_sized("grip-vertical", px(20.), t.secondary).cursor(gpui::CursorStyle::OpenHand))
+            })
             .child(Checkbox::new(SharedString::from(format!("sel-{path}")), selected).on_click(cx.listener({
                 let path = path.clone();
                 move |this, _, _, cx| {
@@ -784,13 +1336,34 @@ impl ContentTab {
                     .map(|v| v.version_number.clone())
                     .or_else(|| item.embedded_metadata.as_ref().and_then(|m| m.version.clone())),
                 |el, number| {
+                    // `versionLink`: the version number opens its version page.
+                    let link = item.project.as_ref().zip(item.version.as_ref()).map(|(p, v)| (p.id.clone(), v.id.clone()));
+                    let instance = self.id.clone();
                     el.child(
                         div()
-                            .truncate()
-                            .text_base_tw()
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(t.contrast)
-                            .child(number),
+                            .id(SharedString::from(format!("version-{path}")))
+                            .flex()
+                            .min_w_0()
+                            .child(
+                                div()
+                                    .truncate()
+                                    .text_base_tw()
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .text_color(t.contrast)
+                                    .child(number),
+                            )
+                            .when_some(link, |el, (project, version)| {
+                                el.cursor_pointer().hover(|s| s.underline()).on_click(move |_, _, cx| {
+                                    navigate(
+                                        Route::Project {
+                                            id: project.clone().into(),
+                                            tab: ProjectTab::Version(version.clone().into()),
+                                            instance: Some(instance.clone()),
+                                        },
+                                        cx,
+                                    )
+                                })
+                            }),
                     )
                 },
             )
@@ -870,16 +1443,37 @@ impl ContentTab {
                         }
                     })),
             )
-            .child(
-                Button::icon_button(SharedString::from(format!("more-{path}")), "more-vertical", "More options")
-                    .kind(ButtonKind::Quiet(None))
-                    .disabled(busy)
-                    .on_click(cx.listener(move |this, event: &gpui::ClickEvent, _, cx| {
-                        let items = this.row_menu(&menu_item, cx);
-                        open_menu(event.position(), Anchor::TopRight, items, cx);
-                    })),
-            );
+            .child({
+                let bounds: std::rc::Rc<std::cell::Cell<gpui::Bounds<gpui::Pixels>>> = Default::default();
+                let at = bounds.clone();
+                div()
+                    .relative()
+                    .child(
+                        Button::icon_button(SharedString::from(format!("more-{path}")), "more-vertical", "More options")
+                            .kind(ButtonKind::Quiet(None))
+                            .disabled(busy)
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                let items = this.row_menu(&menu_item, cx);
+                                open_menu(below_end(at.get()), Anchor::TopRight, items, cx);
+                            })),
+                    )
+                    .child(track_bounds(&bounds))
+            });
 
+        // Dragging a selected row carries the whole selection along (grabbed row first).
+        let drag_paths: Vec<String> = if selected {
+            let mut paths = vec![path.clone()];
+            paths.extend(
+                self.all_items()
+                    .iter()
+                    .filter(|i| i.file_path != path && self.selected.contains(&i.file_path))
+                    .map(|i| i.file_path.clone()),
+            );
+            paths
+        } else {
+            vec![path.clone()]
+        };
+        let weak = cx.weak_entity();
         div()
             .id(key)
             .flex()
@@ -891,10 +1485,290 @@ impl ContentTab {
             .border_t_1()
             .border_color(t.surface_4)
             .when(last, |el| el.rounded_b(px(20.)))
+            .when(dragged, |el| el.opacity(0.5))
+            .when(drag == Some(true), |el| {
+                el.on_drag(DraggedRows { paths: drag_paths, item: item.clone() }, move |drag, _, _, cx| {
+                    let paths = drag.paths.clone();
+                    let _ = weak.update(cx, |this, cx| {
+                        this.dragging = paths;
+                        cx.notify();
+                    });
+                    cx.new(|_| groups::DragPreview { item: drag.item.clone(), count: drag.paths.len() })
+                })
+            })
             .child(summary)
             .child(version)
             .child(actions)
             .w(px(widths.0 + widths.1 + widths.2 + 32. + 24.))
+            .into_any_element()
+    }
+
+    /// The grouped table body: per section a header, then its rows (or the empty-group hint).
+    fn grouped_rows(
+        &mut self,
+        sections: &[Section<'_>],
+        widths: (f32, f32, f32),
+        can_drag: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Vec<AnyElement> {
+        let t = cx.theme().clone();
+        if let Some(id) = self.pending_rename.take() {
+            self.start_editing(&id, window, cx);
+        }
+        let dragging = cx.has_active_drag() && !self.dragging.is_empty();
+        let section_of = |path: &String| {
+            sections.iter().find(|s| s.items.iter().any(|i| &i.file_path == path)).map(|s| s.id.as_str())
+        };
+        let drop_target = self.drop_section.clone().filter(|target| {
+            dragging && self.dragging.iter().any(|p| section_of(p) != Some(target.as_str()))
+        });
+        let drag = can_drag.then_some(self.bulk.is_none());
+        let n = sections.len();
+        let mut out = Vec::with_capacity(n);
+        for (si, section) in sections.iter().enumerate() {
+            let collapsed = self.is_collapsed(&section.id, cx);
+            let last_section = si + 1 == n;
+            let active = drop_target.as_deref() == Some(section.id.as_str());
+            let show_empty = !collapsed && section.items.is_empty() && section.group_id.is_some();
+            let header_last = last_section && (collapsed || (section.items.is_empty() && !show_empty));
+            let mut children = vec![self.section_header(section, collapsed, header_last, active, window, cx)];
+            if show_empty {
+                children.push(
+                    div()
+                        .flex()
+                        .items_center()
+                        .h(px(56.))
+                        .px(px(16.))
+                        .border_t_1()
+                        .border_color(t.surface_4)
+                        .bg(if active { t.surface_3 } else { t.surface_2 })
+                        .text_color(t.secondary)
+                        .when(last_section, |el| el.rounded_b(px(20.)))
+                        .child("Drag content here to add it to this group")
+                        .into_any_element(),
+                );
+            } else if !collapsed {
+                let len = section.items.len();
+                for (i, item) in section.items.iter().enumerate() {
+                    children.push(self.row(item, i, last_section && i + 1 == len, widths, drag, active, cx));
+                }
+            }
+            let (id, group_id) = (section.id.clone(), section.group_id.clone());
+            let move_id = id.clone();
+            out.push(
+                div()
+                    .id(SharedString::from(format!("section-{id}")))
+                    .flex()
+                    .flex_col()
+                    .children(children)
+                    .when(can_drag, |el| {
+                        el.on_drag_move::<DraggedRows>(cx.listener(move |this, event: &gpui::DragMoveEvent<DraggedRows>, _, cx| {
+                            let inside = event.bounds.contains(&event.event.position);
+                            if inside && this.drop_section.as_deref() != Some(move_id.as_str()) {
+                                this.drop_section = Some(move_id.clone());
+                                cx.notify();
+                            } else if !inside && this.drop_section.as_deref() == Some(move_id.as_str()) {
+                                this.drop_section = None;
+                                cx.notify();
+                            }
+                        }))
+                        .on_drop(cx.listener(move |this, drag: &DraggedRows, _, cx| {
+                            this.drop_section = None;
+                            this.dragging.clear();
+                            this.move_items(&drag.paths, group_id.clone(), cx).detach();
+                            cx.notify();
+                        }))
+                    })
+                    .into_any_element(),
+            );
+        }
+        out
+    }
+
+    /// `section-header.vue` with `ContentGroupHeader.vue` in its slot.
+    fn section_header(
+        &self,
+        section: &Section<'_>,
+        collapsed: bool,
+        last: bool,
+        drop_active: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let t = cx.theme().clone();
+        let id = section.id.clone();
+        let hover_group: SharedString = format!("content-group-{id}").into();
+        let ty = self.active;
+        let toggle = {
+            let id = id.clone();
+            move |this: &mut Self, cx: &mut Context<Self>| {
+                let collapsed = this.view.collapsed.contains(&this.section_key(&id, ty));
+                this.set_collapsed(&id, !collapsed, ty);
+                cx.notify();
+            }
+        };
+        let editable = section.group_id.is_some();
+        let editing = self.editing.as_ref().filter(|e| Some(&e.group_id) == section.group_id.as_ref());
+        let name: AnyElement = if let Some(editing) = editing {
+            // Size the field to its text like the original's `after:content-[attr(data-value)]`.
+            let text: SharedString = editing.input.read(cx).text().to_string().into();
+            let style = window.text_style();
+            let run = gpui::TextRun {
+                len: text.len(),
+                font: gpui::Font { weight: FontWeight::SEMIBOLD, ..style.font() },
+                color: t.base,
+                background_color: None,
+                underline: None,
+                strikethrough: None,
+            };
+            let width = window.text_system().shape_line(text.clone(), px(16.), &[run], None).width;
+            div()
+                .id(SharedString::from(format!("group-name-edit-{id}")))
+                .flex()
+                .items_center()
+                .h(px(24.))
+                .w(width + px(2.))
+                .min_w(px(12.))
+                .max_w(px(384.))
+                .border_b_1()
+                .border_color(if editing.invalid { t.red } else { t.contrast })
+                .text_base_tw()
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(t.base)
+                .on_click(|_, _, cx| cx.stop_propagation())
+                .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, _, cx| {
+                    if event.keystroke.key == "escape" {
+                        cx.stop_propagation();
+                        this.cancel_editing(cx);
+                    }
+                }))
+                .child(editing.input.clone())
+                .into_any_element()
+        } else if let Some(group_id) = section.group_id.clone() {
+            div()
+                .id(SharedString::from(format!("group-name-{id}")))
+                .h(px(24.))
+                .flex()
+                .items_center()
+                .max_w(px(384.))
+                .min_w_0()
+                .border_b_1()
+                .border_color(gpui::transparent_black())
+                .cursor(gpui::CursorStyle::IBeam)
+                .text_base_tw()
+                .font_weight(FontWeight::SEMIBOLD)
+                .child(div().truncate().child(section.name.clone()))
+                .on_click(cx.listener(move |this, _, window, cx| this.start_editing(&group_id, window, cx)))
+                .into_any_element()
+        } else {
+            div().truncate().child(section.name.clone()).into_any_element()
+        };
+        let count = section.items.len();
+        let chevron = icon_sized("dropdown", px(20.), t.secondary)
+            .group_hover(format!("chevron-{id}"), |s| s.text_color(t.base))
+            .when(!collapsed, |el| el.with_transformation(gpui::Transformation::rotate(gpui::percentage(0.5))));
+        let toggle_chevron = toggle.clone();
+        let toggle_fill = toggle.clone();
+        div()
+            .group(hover_group.clone())
+            .flex()
+            .items_center()
+            .gap(px(6.))
+            .h(px(48.))
+            .px(px(16.))
+            .border_t_1()
+            .border_color(t.surface_4)
+            .when(drop_active, |el| el.bg(t.surface_3))
+            .when(last, |el| el.rounded_b(px(20.)))
+            .child(
+                div()
+                    .id(SharedString::from(format!("toggle-{id}")))
+                    .group(SharedString::from(format!("chevron-{id}")))
+                    .flex()
+                    .flex_none()
+                    .cursor_pointer()
+                    .tooltip(Tooltip::text(if collapsed { "Expand group" } else { "Collapse group" }))
+                    .on_click(cx.listener(move |this, _, _, cx| toggle_chevron(this, cx)))
+                    .child(chevron),
+            )
+            .child(
+                div()
+                    .flex()
+                    .min_w_0()
+                    .items_center()
+                    .gap(px(6.))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(t.base)
+                    .group_hover(hover_group.clone(), |s| s.text_color(t.contrast))
+                    .child(name)
+                    .when(count > 0, |el| {
+                        el.child(
+                            div()
+                                .flex_none()
+                                .px(px(8.))
+                                .py(px(4.))
+                                .rounded_full()
+                                .border_1()
+                                .border_color(t.surface_3)
+                                .bg(t.surface_2)
+                                .text_size(px(14.))
+                                .line_height(px(14.))
+                                .font_weight(FontWeight::NORMAL)
+                                .text_color(t.secondary)
+                                .child(count.to_string()),
+                        )
+                    }),
+            )
+            .child(
+                div()
+                    .id(SharedString::from(format!("toggle-fill-{id}")))
+                    .flex_1()
+                    .h_full()
+                    .min_w_0()
+                    .cursor_pointer()
+                    .on_click(cx.listener(move |this, _, _, cx| toggle_fill(this, cx))),
+            )
+            .when_some(section.group_id.clone().filter(|_| editable), |el, group_id| {
+                let (up, down, rename, delete) = (group_id.clone(), group_id.clone(), group_id.clone(), group_id.clone());
+                let name = section.name.clone();
+                el.child(
+                    div()
+                        .flex()
+                        .flex_none()
+                        .items_center()
+                        .opacity(0.)
+                        .group_hover(hover_group.clone(), |s| s.opacity(1.))
+                        .child(
+                            Button::icon_button(SharedString::from(format!("group-up-{id}")), "arrow-up", "Move group up")
+                                .kind(ButtonKind::Quiet(None))
+                                .size(ButtonSize::Sm)
+                                .disabled(!self.can_move_group(&group_id, -1))
+                                .on_click(cx.listener(move |this, _, _, cx| this.move_group(&up, -1, cx))),
+                        )
+                        .child(
+                            Button::icon_button(SharedString::from(format!("group-down-{id}")), "arrow-down", "Move group down")
+                                .kind(ButtonKind::Quiet(None))
+                                .size(ButtonSize::Sm)
+                                .disabled(!self.can_move_group(&group_id, 1))
+                                .on_click(cx.listener(move |this, _, _, cx| this.move_group(&down, 1, cx))),
+                        )
+                        .child(
+                            Button::icon_button(SharedString::from(format!("group-rename-{id}")), "edit", "Rename group")
+                                .kind(ButtonKind::Quiet(None))
+                                .size(ButtonSize::Sm)
+                                .on_click(cx.listener(move |this, _, window, cx| this.start_editing(&rename, window, cx))),
+                        )
+                        .child(
+                            Button::icon_button(SharedString::from(format!("group-delete-{id}")), "trash", "Delete group")
+                                .kind(ButtonKind::Quiet(None))
+                                .size(ButtonSize::Sm)
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    this.request_delete_group(delete.clone(), name.clone(), cx)
+                                })),
+                        ),
+                )
+            })
             .into_any_element()
     }
 
@@ -918,7 +1792,7 @@ impl ContentTab {
                 MenuItem::new("Copy link", move |_, cx| {
                     cx.write_to_clipboard(ClipboardItem::new_string(format!("https://modrinth.com/{kind}/{slug}")))
                 })
-                .icon("link"),
+                .icon("clipboard-copy"),
             );
         }
         items.push(MenuItem::Divider);
@@ -986,12 +1860,36 @@ impl ContentTab {
                 .into_any_element()
         } else {
             let (enable_paths, disable_paths) = (paths.clone(), paths.clone());
+            let supported = self.grouping_supported();
+            let any_grouped = items.iter().any(|i| self.group_id_of(i).is_some());
             div()
                 .ml_auto()
                 .pl(px(32.))
                 .flex()
                 .items_center()
                 .gap(px(2.))
+                .when(supported, |el| {
+                    el.child(
+                        Button::new("bar-group")
+                            .label("Group")
+                            .icon("square-plus")
+                            .kind(ButtonKind::Quiet(None))
+                            .tooltip("Group")
+                            .disabled(self.ungrouping || self.creating_group)
+                            .on_click(cx.listener(|this, _, _, cx| this.create_group(cx))),
+                    )
+                })
+                .when(supported && any_grouped, |el| {
+                    el.child(
+                        Button::new("bar-ungroup")
+                            .label("Ungroup")
+                            .icon("minus")
+                            .kind(ButtonKind::Quiet(None))
+                            .tooltip("Ungroup")
+                            .disabled(self.creating_group || self.ungrouping)
+                            .on_click(cx.listener(|this, _, _, cx| this.ungroup_selection(cx))),
+                    )
+                })
                 .child(
                     Button::new("bar-enable")
                         .label("Enable")
@@ -1242,8 +2140,10 @@ impl Render for ContentTab {
             let flexible = table_w - 24. - actions_w - 32.;
             let widths = (flexible * 1.2 / 2.2, flexible / 2.2, actions_w);
             let all_selected = !rows.is_empty() && rows.iter().all(|r| self.selected.contains(&r.file_path));
-            let some_selected = rows.iter().any(|r| self.selected.contains(&r.file_path));
+            let some_selected = !all_selected && rows.iter().any(|r| self.selected.contains(&r.file_path));
             let row_paths: Vec<String> = rows.iter().map(|r| r.file_path.clone()).collect();
+            let sections = self.sections(&rows, cx);
+            let can_drag = !sections.is_empty() && self.group_by() == GroupBy::Custom && sections.len() > 1;
             let header = div()
                 .flex()
                 .items_center()
@@ -1260,10 +2160,12 @@ impl Render for ContentTab {
                         .items_center()
                         .gap(px(16.))
                         .w(px(widths.0))
+                        .when(can_drag, |el| el.child(div().size(px(20.)).flex_none()))
                         .child(
-                            Checkbox::new("select-all", all_selected || some_selected).on_click(cx.listener(
+                            Checkbox::new("select-all", all_selected).indeterminate(some_selected).on_click(cx.listener(
                                 move |this, _, _, cx| {
-                                    if row_paths.iter().all(|p| this.selected.contains(p)) {
+                                    // `toggleSelectAll`: any selection clears, otherwise select every row.
+                                    if row_paths.iter().any(|p| this.selected.contains(p)) {
                                         this.selected.clear();
                                     } else {
                                         this.selected.extend(row_paths.iter().cloned());
@@ -1277,8 +2179,11 @@ impl Render for ContentTab {
                 .child(div().w(px(widths.1)).child("Version"))
                 .child(div().flex_1().flex().justify_end().child("Actions"));
             let count = rows.len();
-            let rendered: Vec<AnyElement> =
-                rows.iter().enumerate().map(|(i, item)| self.row(item, i, i + 1 == count, widths, cx)).collect();
+            let rendered: Vec<AnyElement> = if sections.is_empty() {
+                rows.iter().enumerate().map(|(i, item)| self.row(item, i, i + 1 == count, widths, None, false, cx)).collect()
+            } else {
+                self.grouped_rows(&sections, widths, can_drag, window, cx)
+            };
             div()
                 .flex()
                 .flex_col()
@@ -1287,7 +2192,7 @@ impl Render for ContentTab {
                 .border_color(t.surface_4)
                 .shadow(vec![gpui::BoxShadow::new(px(0.), px(1.), gpui::hsla(0., 0., 0., 0.05)).blur_radius(px(2.))])
                 .child(header)
-                .when(rendered.is_empty(), |el| {
+                .when(rendered.is_empty() && sections.is_empty(), |el| {
                     el.child(
                         div()
                             .flex()
@@ -1325,7 +2230,7 @@ impl Render for ContentTab {
 }
 
 /// Opens `ContentUpdaterModal` in switch mode and swaps the installed file for the chosen version.
-fn open_switch_version(
+pub(super) fn open_switch_version(
     instance: String,
     file_path: String,
     project: &theseus::prelude::ContentItemProject,

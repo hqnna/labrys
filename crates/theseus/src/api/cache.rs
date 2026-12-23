@@ -1,6 +1,7 @@
 use crate::state::{
     CacheBehaviour, CacheValueType, CachedEntry, Organization, Project,
     ProjectV3, SearchResults, SearchResultsV3, TeamMember, User, Version,
+    VersionV3,
 };
 
 macro_rules! impl_cache_methods {
@@ -38,6 +39,7 @@ impl_cache_methods!(
     (Project, Project),
     (ProjectV3, ProjectV3),
     (Version, Version),
+    (VersionV3, VersionV3),
     (User, User),
     (Team, Vec<TeamMember>),
     (Organization, Organization),

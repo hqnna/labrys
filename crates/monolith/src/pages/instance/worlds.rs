@@ -198,6 +198,21 @@ impl WorldsTab {
         .detach();
     }
 
+    /// `WorldItem`'s "Create shortcut": a launcher entry that joins this server or world.
+    fn shortcut_item(&self, world: &World, server: Option<String>, singleplayer: Option<String>, cx: &App) -> Option<MenuItem> {
+        let blocked = crate::shell::store(cx).read(cx).instance(&self.id).is_none_or(|m| m.launch_blocked);
+        if blocked {
+            return None;
+        }
+        let (name, id) = (world_name(world), self.id.clone());
+        Some(
+            MenuItem::new("Create shortcut", move |_, cx| {
+                super::header::create_shortcut(name.clone(), id.clone(), server.clone(), singleplayer.clone(), cx)
+            })
+            .icon("external"),
+        )
+    }
+
     fn world_menu(&self, world: &World, cx: &mut Context<Self>) -> Vec<MenuItem> {
         let weak = cx.weak_entity();
         let mut items = Vec::new();
@@ -222,6 +237,7 @@ impl WorldsTab {
                     })
                     .icon("edit"),
                 );
+                items.extend(self.shortcut_item(world, Some(address.clone()), None, cx));
                 items.push(MenuItem::Divider);
                 let (w, index, name) = (weak.clone(), *index, world_name(world));
                 items.push(
@@ -268,6 +284,7 @@ impl WorldsTab {
                     .icon("edit")
                     .disabled(*locked),
                 );
+                items.extend(self.shortcut_item(world, None, Some(path.clone()), cx));
                 items.push(MenuItem::Divider);
                 let (w, p, name) = (weak.clone(), path.clone(), world_name(world));
                 items.push(
