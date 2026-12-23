@@ -3,25 +3,28 @@
 mod avatar;
 mod button;
 mod controls;
+mod dropdown;
 mod input;
 mod menu;
 mod modal;
+mod tabs;
 mod tooltip;
 
 pub use avatar::*;
 pub use button::*;
 pub use controls::*;
+pub use dropdown::*;
 pub use input::*;
 pub use menu::*;
 pub use modal::*;
+pub use tabs::*;
 pub use tooltip::*;
 
 use std::time::Duration;
 
 use gpui::{
     Animation, AnimationExt as _, App, Div, FontWeight, Hsla, IntoElement, ParentElement as _,
-    Pixels, Styled, Svg,
-    Transformation, div, percentage, px, svg,
+    Pixels, Styled, Svg, Transformation, div, percentage, px, svg,
 };
 
 use crate::theme::ActiveTheme as _;

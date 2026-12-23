@@ -1,8 +1,11 @@
 //! Routed pages and the global modals they open.
 
 pub mod accounts;
+pub mod browse;
 pub mod create_instance;
 pub mod home;
+pub mod instance;
+pub mod project;
 pub mod placeholder;
 pub mod settings;
 
@@ -43,13 +46,21 @@ impl Crumb {
 
 pub enum Page {
     Home(Entity<home::HomePage>),
+    Browse(Entity<browse::BrowsePage>),
+    Project(Entity<project::ProjectPage>),
+    Instance(Entity<instance::InstancePage>),
     Placeholder(Entity<placeholder::PlaceholderPage>),
 }
 
 impl Page {
     pub fn new(route: &Route, store: &Entity<Store>, cx: &mut App) -> Self {
+        let store = store.clone();
+        let r = route.clone();
         match route {
-            Route::Home => Self::Home(cx.new(|cx| home::HomePage::new(store.clone(), cx))),
+            Route::Home => Self::Home(cx.new(|cx| home::HomePage::new(store, cx))),
+            Route::Browse { .. } => Self::Browse(cx.new(|cx| browse::BrowsePage::new(r, store, cx))),
+            Route::Project { .. } => Self::Project(cx.new(|cx| project::ProjectPage::new(r, store, cx))),
+            Route::Instance { .. } => Self::Instance(cx.new(|cx| instance::InstancePage::new(r, store, cx))),
             other => Self::Placeholder(cx.new(|_| placeholder::PlaceholderPage::new(other.clone()))),
         }
     }
@@ -58,6 +69,9 @@ impl Page {
     pub fn accepts(&self, route: &Route, cx: &mut App) -> bool {
         match self {
             Self::Home(_) => *route == Route::Home,
+            Self::Browse(page) => matches!(route, Route::Browse { .. }) && page.update(cx, |p, cx| p.accepts(route, cx)),
+            Self::Project(page) => matches!(route, Route::Project { .. }) && page.update(cx, |p, cx| p.accepts(route, cx)),
+            Self::Instance(page) => matches!(route, Route::Instance { .. }) && page.update(cx, |p, cx| p.accepts(route, cx)),
             Self::Placeholder(page) => page.read(cx).route == *route,
         }
     }
@@ -65,6 +79,9 @@ impl Page {
     pub fn view(&self) -> AnyView {
         match self {
             Self::Home(page) => page.clone().into(),
+            Self::Browse(page) => page.clone().into(),
+            Self::Project(page) => page.clone().into(),
+            Self::Instance(page) => page.clone().into(),
             Self::Placeholder(page) => page.clone().into(),
         }
     }
@@ -72,14 +89,20 @@ impl Page {
     pub fn breadcrumbs(&self, cx: &App) -> Vec<Crumb> {
         match self {
             Self::Home(_) => vec![Crumb::new("Home").icon("play")],
+            Self::Browse(page) => page.read(cx).breadcrumbs(cx),
+            Self::Project(page) => page.read(cx).breadcrumbs(cx),
+            Self::Instance(page) => page.read(cx).breadcrumbs(cx),
             Self::Placeholder(page) => page.read(cx).breadcrumbs(),
         }
     }
 
     /// Content that replaces the sidebar's default sections on this page.
-    pub fn sidebar(&self, _window: &mut Window, _cx: &mut Context<Shell>) -> Option<AnyElement> {
+    pub fn sidebar(&self, window: &mut Window, cx: &mut Context<Shell>) -> Option<AnyElement> {
         match self {
             Self::Home(_) | Self::Placeholder(_) => None,
+            Self::Browse(page) => page.clone().update(cx, |p, cx| p.sidebar(window, cx)),
+            Self::Project(page) => page.clone().update(cx, |p, cx| p.sidebar(window, cx)),
+            Self::Instance(page) => page.clone().update(cx, |p, cx| p.sidebar(window, cx)),
         }
     }
 }
