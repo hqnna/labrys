@@ -92,10 +92,14 @@
                 allowBuiltinFetchGit = true;
               };
               inherit nativeBuildInputs;
-              buildInputs = runtimeLibs;
+              buildInputs = runtimeLibs ++ [
+                pkgs.zstd
+                pkgs.sqlite
+              ];
               env = {
                 SQLX_OFFLINE = "true";
-                MONOLITH_HELPER_JARS = "${helperJars}";
+                MONOLITH_THESEUS_JAR = "${helperJars.theseus}";
+                MONOLITH_SANDBOX_AGENT_JAR = "${helperJars.sandboxAgent}";
               }
               // lib.optionalAttrs (msaClientId != null) {
                 MONOLITH_MSA_CLIENT_ID = msaClientId;
@@ -140,7 +144,9 @@
         {
           packages = {
             default = monolith;
-            inherit monolith helperJars;
+            inherit monolith;
+            theseus-jar = helperJars.theseus;
+            sandbox-agent-jar = helperJars.sandboxAgent;
           };
 
           apps.default = {
