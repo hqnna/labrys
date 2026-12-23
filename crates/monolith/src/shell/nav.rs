@@ -44,7 +44,7 @@ fn nav_button(
         })
         .hover(|s| s.bg(t.surface_4))
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-        .tooltip(Tooltip::text(tooltip))
+        .when(!tooltip.is_empty(), |el| el.tooltip(Tooltip::text(tooltip)))
         .child(content)
 }
 
@@ -162,6 +162,7 @@ pub fn render(shell: &mut Shell, window: &mut Window, cx: &mut Context<Shell>) -
     let line = || div().w(px(32.)).h(px(1.)).bg(t.surface_5);
     let signed_in = store.modrinth.is_some();
     let has_accounts = !store.mr_accounts.is_empty();
+    let menu_open = crate::ui::overlay(cx).read(cx).menu.is_some();
 
     div()
         .flex()
@@ -200,7 +201,14 @@ pub fn render(shell: &mut Shell, window: &mut Window, cx: &mut Context<Shell>) -
         .child(
             nav_button(
                 "nav-account",
-                if signed_in { "Modrinth account" } else { "Sign into Modrinth" },
+                // The menu opens over where the tooltip would be.
+                if menu_open {
+                    ""
+                } else if signed_in {
+                    "Modrinth account"
+                } else {
+                    "Sign into Modrinth"
+                },
                 Active::No,
                 match crate::pages::accounts::modrinth_avatar(store) {
                     Some(avatar) => avatar.into_any_element(),
@@ -208,11 +216,11 @@ pub fn render(shell: &mut Shell, window: &mut Window, cx: &mut Context<Shell>) -
                 },
                 cx,
             )
-            .on_click(move |event, window, cx| {
+            .relative()
+            .child(crate::pages::accounts::track_modrinth_button())
+            .on_click(move |_, window, cx| {
                 if has_accounts {
-                    // The original opens this menu to the right of the button ("right-end").
-                    let position = gpui::point(px(60.), event.position().y + px(24.));
-                    crate::pages::accounts::modrinth_account_menu(position, cx);
+                    crate::pages::accounts::modrinth_account_menu(cx);
                 } else {
                     crate::pages::accounts::modrinth_sign_in(window, cx);
                 }

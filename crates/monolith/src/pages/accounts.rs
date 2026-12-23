@@ -9,9 +9,9 @@ use std::cell::Cell;
 
 use anyhow::{Context as _, anyhow, bail};
 use gpui::{
-    Anchor, App, AppContext as _, Bounds, Context, FontWeight, InteractiveElement as _, IntoElement,
+    App, AppContext as _, Bounds, Context, FontWeight, InteractiveElement as _, IntoElement,
     ParentElement, Pixels, Render, SharedString, StatefulInteractiveElement as _, Styled, Window,
-    canvas, div, point, px,
+    canvas, div, px,
 };
 use theseus::prelude::*;
 use tokio::sync::oneshot;
@@ -24,7 +24,7 @@ use crate::store::Store;
 use crate::theme::{ActiveTheme as _, Theme};
 use crate::ui::{
     Avatar, AvatarSource, Button, ButtonColor, ButtonKind, MenuItem, ModalFrame, TextSize as _,
-    close_modal, icon_sized, open_menu_sized, open_modal, spinner,
+    Placement, close_modal, icon_sized, open_menu_at, open_modal, spinner,
 };
 
 /// Modrinth's sign-in protocol version; part of its server contract.
@@ -271,6 +271,12 @@ fn minecraft_head(id: &uuid::Uuid) -> AvatarSource {
 
 thread_local! {
     static ACCOUNTS_CARD_BOUNDS: Cell<Option<Bounds<Pixels>>> = const { Cell::new(None) };
+    static MODRINTH_BUTTON_BOUNDS: Cell<Option<Bounds<Pixels>>> = const { Cell::new(None) };
+}
+
+/// Records where the left rail's account button is, so its menu can open beside it.
+pub fn track_modrinth_button() -> impl IntoElement {
+    canvas(|bounds, _, _| MODRINTH_BUTTON_BOUNDS.set(Some(bounds)), |_, _, _, _| {}).absolute().top_0().left_0().size_full()
 }
 
 /// The sidebar's "Playing as" card (`accounts-card.vue`).
@@ -318,6 +324,8 @@ pub fn accounts_card(store: &Store, t: &Theme, _cx: &App) -> impl IntoElement {
                 |_, _, _, _| {},
             )
             .absolute()
+            .top_0()
+            .left_0()
             .size_full(),
         )
         .child(Avatar::new(minecraft_head(&selected_id), px(36.)).radius(px(8.)))
@@ -334,7 +342,7 @@ pub fn accounts_card(store: &Store, t: &Theme, _cx: &App) -> impl IntoElement {
         .on_click(move |_, _, cx| {
             let Some(bounds) = ACCOUNTS_CARD_BOUNDS.get() else { return };
             let items = minecraft_account_items(selected_id, cx);
-            open_menu_sized(point(bounds.left(), bounds.bottom() + px(4.)), Anchor::TopLeft, items, bounds.size.width, cx);
+            open_menu_at(bounds, Placement::Bottom { distance: px(8.), match_width: true }, items, cx);
         })
         .into_any_element()
 }
@@ -351,9 +359,9 @@ fn minecraft_account_items(selected: uuid::Uuid, cx: &App) -> Vec<MenuItem> {
                     update_accounts(minecraft_auth::set_default_user(id), cx);
                 }
             })
-            .avatar(minecraft_head(&id))
+            .avatar(minecraft_head(&id), px(24.), false)
             .checked(id == selected)
-            .trailing("x", "Remove account", move |_, cx| {
+            .trailing("x", "Remove account", |t| t.red, move |_, cx| {
                 update_accounts(
                     async move {
                         minecraft_auth::remove_user(id).await?;
@@ -393,58 +401,61 @@ fn switch_modrinth_account(user_id: String, cx: &mut App) {
 }
 
 /// The left rail's account button menu (`App.vue`), without the Modrinth+ upsell.
-pub fn modrinth_account_menu(position: gpui::Point<Pixels>, cx: &mut App) {
+pub fn modrinth_account_menu(cx: &mut App) {
+    let Some(trigger) = MODRINTH_BUTTON_BOUNDS.get() else { return };
     let store = crate::shell::store(cx).read(cx);
     let current = store.modrinth.as_ref().map(|creds| creds.user_id.clone());
-    let mut items = Vec::new();
 
-    if let Some(user) = store.modrinth_user() {
-        let username = user.username.clone();
-        items.push(
-            MenuItem::new("View profile", move |_, _| {
-                let _ = open::that_detached(format!("https://modrinth.com/user/{username}"));
-            })
-            .icon("user"),
-        );
-        items.push(MenuItem::Divider);
-    }
-
+    let mut switcher = Vec::new();
     for account in &store.mr_accounts {
         let id = account.user_id.clone();
         let user = store.mr_users.get(&id);
         let label = user.map_or_else(|| id.clone(), |user| user.username.clone());
         let selected = current.as_deref() == Some(id.as_str());
         let switch_id = id.clone();
-        items.push(
-            MenuItem::new(label, move |_, cx| {
-                if !selected {
-                    switch_modrinth_account(switch_id.clone(), cx);
-                }
-            })
-            .avatar(AvatarSource::from_icon(user.and_then(|user| user.avatar_url.as_deref())))
-            .checked(selected)
-            .trailing("x", "Remove account", move |_, cx| {
-                let id = id.clone();
-                update_accounts(async move { mr_auth::remove_user(&id).await }, cx)
-            }),
-        );
+        let mut item = MenuItem::new(label, move |_, cx| {
+            if !selected {
+                switch_modrinth_account(switch_id.clone(), cx);
+            }
+        })
+        .avatar(AvatarSource::from_icon(user.and_then(|user| user.avatar_url.as_deref())), px(20.), true)
+        .checked(selected)
+        .trailing("x", "Remove account", |t| t.red, move |_, cx| {
+            let id = id.clone();
+            update_accounts(async move { mr_auth::remove_user(&id).await }, cx)
+        });
+        match user.map(|user| user.role.as_str()) {
+            Some("admin") => item = item.badge("modrinth", "Modrinth Team", |t| t.green),
+            Some("moderator") => item = item.badge("scale", "Moderator", |t| t.orange),
+            _ => {}
+        }
+        switcher.push(item);
     }
-    items.push(MenuItem::Divider);
-    items.push(
+    switcher.push(MenuItem::Divider);
+    switcher.push(
         MenuItem::new("Add account", |_, cx| {
             start_sign_in(Provider::Modrinth { flow: mr_auth::ModrinthAuthFlow::SignIn, add_account: true }, cx)
         })
         .icon("plus"),
     );
-    if current.is_some() {
-        items.push(
-            MenuItem::new("Sign out", |_, cx| update_accounts(mr_auth::logout(), cx))
-                .icon("log-out")
-                .tone(|t| t.red),
-        );
-    }
 
-    open_menu_sized(position, Anchor::BottomLeft, items, px(220.), cx);
+    let items = match store.modrinth_user() {
+        Some(user) => {
+            let username = user.username.clone();
+            vec![
+                MenuItem::new("View profile", move |_, _| {
+                    let _ = open::that_detached(format!("https://modrinth.com/user/{username}"));
+                })
+                .icon("user"),
+                MenuItem::Divider,
+                MenuItem::submenu("Switch account", switcher).icon("arrow-left-right"),
+                MenuItem::new("Sign out", |_, cx| update_accounts(mr_auth::logout(), cx)).icon("log-out").tone(|t| t.red),
+            ]
+        }
+        None => switcher,
+    };
+
+    open_menu_at(trigger, Placement::RightEnd { distance: px(4.) }, items, cx);
 }
 
 /// The 32px circular avatar the left rail shows once signed in to Modrinth.
