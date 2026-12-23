@@ -25,7 +25,7 @@ use crate::ui::{
 };
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum SortField {
+pub(super) enum SortField {
     Name,
     Author,
     Updated,
@@ -33,9 +33,9 @@ enum SortField {
 }
 
 impl SortField {
-    const ALL: [Self; 4] = [Self::Name, Self::Author, Self::Updated, Self::Added];
+    pub(super) const ALL: [Self; 4] = [Self::Name, Self::Author, Self::Updated, Self::Added];
 
-    fn label(self) -> &'static str {
+    pub(super) fn label(self) -> &'static str {
         match self {
             Self::Name => "Name",
             Self::Author => "Author",
@@ -44,9 +44,87 @@ impl SortField {
         }
     }
 
-    fn alphabetical(self) -> bool {
+    pub(super) fn alphabetical(self) -> bool {
         matches!(self, Self::Name | Self::Author)
     }
+
+    /// The Sort button's icon for this field and direction.
+    pub(super) fn icon(self, ascending: bool) -> &'static str {
+        match (self.alphabetical(), ascending) {
+            (true, true) => "arrow-down-a-z",
+            (true, false) => "arrow-up-z-a",
+            (false, false) => "clock-arrow-down",
+            (false, true) => "clock-arrow-up",
+        }
+    }
+}
+
+/// `useContentSort`: orders rows by `field`; `ascending` is A-Z / oldest first.
+pub(super) fn sort_items(rows: &mut [&ContentItem], field: SortField, ascending: bool) {
+    match field {
+        SortField::Name => rows.sort_by_key(|i| title(i).to_lowercase()),
+        SortField::Author => {
+            rows.sort_by_key(|i| i.owner.as_ref().map(|o| o.name.to_lowercase()).unwrap_or_default())
+        }
+        SortField::Updated => rows.sort_by_key(|i| {
+            std::cmp::Reverse(i.version.as_ref().and_then(|v| v.date_published.clone()).unwrap_or_default())
+        }),
+        SortField::Added => rows.sort_by_key(|i| std::cmp::Reverse(i.date_added.clone().unwrap_or_default())),
+    }
+    if ascending != field.alphabetical() {
+        rows.reverse();
+    }
+}
+
+pub(super) type SortChange = std::rc::Rc<dyn Fn(SortField, bool, &mut App)>;
+
+/// `SortMenu.vue`: the fields, then the direction as full-width toolbar tabs. It stays open
+/// (`remain-open`), so every choice reopens it with the new state.
+pub(super) fn open_sort_menu(
+    at: gpui::Point<gpui::Pixels>,
+    sort: SortField,
+    ascending: bool,
+    on_change: SortChange,
+    cx: &mut App,
+) {
+    let mut items: Vec<MenuItem> = SortField::ALL
+        .into_iter()
+        .map(|field| {
+            let on_change = on_change.clone();
+            MenuItem::new(field.label(), move |_, cx| {
+                let ascending = if field == sort { ascending } else { field.alphabetical() };
+                on_change(field, ascending, cx);
+                open_sort_menu(at, field, ascending, on_change.clone(), cx);
+            })
+            .checked(field == sort)
+        })
+        .collect();
+    let (first, second) = if sort.alphabetical() { ("A-Z", "Z-A") } else { ("Newest first", "Oldest first") };
+    let default_ascending = sort.alphabetical();
+    items.push(MenuItem::Element(std::rc::Rc::new(move |t| {
+        let on_change = on_change.clone();
+        let selected = if ascending == default_ascending { 0 } else { 1 };
+        // Sized for the widest direction labels, like the original's invisible sizer tabs.
+        div()
+            .flex()
+            .flex_col()
+            .min_w(px(244.))
+            .child(div().mb(px(8.)).mt(px(4.)).h(px(1.)).bg(t.surface_5))
+            .child(
+                crate::ui::Tabs::new("sort-direction", selected)
+                    .style(TabsStyle::Toolbar)
+                    .full_width(true)
+                    .tab(first, None)
+                    .tab(second, None)
+                    .on_select(move |i, _, _, cx| {
+                        let ascending = if i == 0 { default_ascending } else { !default_ascending };
+                        on_change(sort, ascending, cx);
+                        open_sort_menu(at, sort, ascending, on_change.clone(), cx);
+                    }),
+            )
+            .into_any_element()
+    })));
+    open_menu(at, Anchor::TopRight, items, cx);
 }
 
 pub struct ContentTab {
@@ -90,13 +168,13 @@ pub struct ContentTab {
 }
 
 /// Records a trigger's bounds while it paints.
-fn track_bounds(cell: &std::rc::Rc<std::cell::Cell<gpui::Bounds<gpui::Pixels>>>) -> impl IntoElement {
+pub(super) fn track_bounds(cell: &std::rc::Rc<std::cell::Cell<gpui::Bounds<gpui::Pixels>>>) -> impl IntoElement {
     let cell = cell.clone();
     gpui::canvas(move |bounds, _, _| cell.set(bounds), |_, _, _, _| {}).absolute().top_0().left_0().size_full()
 }
 
 /// `TeleportOverflowMenu`'s placement: below the trigger, right edges aligned, 8px apart.
-fn below_end(bounds: gpui::Bounds<gpui::Pixels>) -> gpui::Point<gpui::Pixels> {
+pub(super) fn below_end(bounds: gpui::Bounds<gpui::Pixels>) -> gpui::Point<gpui::Pixels> {
     gpui::point(bounds.right(), bounds.bottom() + px(8.))
 }
 
@@ -118,7 +196,7 @@ pub fn type_label(t: ProjectType) -> &'static str {
 }
 
 /// The lowercase plural used in copy ("No mods installed").
-fn type_noun(t: ProjectType) -> &'static str {
+pub(super) fn type_noun(t: ProjectType) -> &'static str {
     match t {
         ProjectType::Mod => "mods",
         ProjectType::ResourcePack => "resource packs",
@@ -128,7 +206,7 @@ fn type_noun(t: ProjectType) -> &'static str {
 }
 
 /// The Browse route's project type for a content type.
-fn browse_type(t: ProjectType) -> &'static str {
+pub(super) fn browse_type(t: ProjectType) -> &'static str {
     match t {
         ProjectType::Mod => "mod",
         ProjectType::ResourcePack => "resourcepack",
@@ -893,57 +971,25 @@ impl ContentTab {
                 }
             })
             .collect();
-        match self.sort {
-            SortField::Name => rows.sort_by_key(|i| title(i).to_lowercase()),
-            SortField::Author => {
-                rows.sort_by_key(|i| i.owner.as_ref().map(|o| o.name.to_lowercase()).unwrap_or_default())
-            }
-            SortField::Updated => rows.sort_by_key(|i| {
-                std::cmp::Reverse(i.version.as_ref().and_then(|v| v.date_published.clone()).unwrap_or_default())
-            }),
-            SortField::Added => rows.sort_by_key(|i| std::cmp::Reverse(i.date_added.clone().unwrap_or_default())),
-        }
-        let default_ascending = self.sort.alphabetical();
-        if self.ascending != default_ascending {
-            rows.reverse();
-        }
+        sort_items(&mut rows, self.sort, self.ascending);
         rows
     }
 
     fn sort_menu(&self, cx: &mut Context<Self>) {
         let weak = cx.weak_entity();
-        let mut items: Vec<MenuItem> = SortField::ALL
-            .into_iter()
-            .map(|field| {
-                let weak = weak.clone();
-                MenuItem::new(field.label(), move |_, cx| {
-                    let _ = weak.update(cx, |this, cx| {
-                        if this.sort != field {
-                            this.sort = field;
-                            this.ascending = field.alphabetical();
-                        }
-                        cx.notify();
-                    });
-                })
-                .checked(field == self.sort)
-            })
-            .collect();
-        items.push(MenuItem::Divider);
-        let (first, second) = if self.sort.alphabetical() { ("A-Z", "Z-A") } else { ("Newest first", "Oldest first") };
-        let default_ascending = self.sort.alphabetical();
-        for (label, ascending) in [(first, default_ascending), (second, !default_ascending)] {
-            let weak = weak.clone();
-            items.push(
-                MenuItem::new(label, move |_, cx| {
-                    let _ = weak.update(cx, |this, cx| {
-                        this.ascending = ascending;
-                        cx.notify();
-                    });
-                })
-                .checked(self.ascending == ascending),
-            );
-        }
-        open_menu(below_end(self.sort_bounds.get()), Anchor::TopRight, items, cx);
+        open_sort_menu(
+            below_end(self.sort_bounds.get()),
+            self.sort,
+            self.ascending,
+            std::rc::Rc::new(move |field, ascending, cx| {
+                let _ = weak.update(cx, |this, cx| {
+                    this.sort = field;
+                    this.ascending = ascending;
+                    cx.notify();
+                });
+            }),
+            cx,
+        );
     }
 
     /// `GroupMenu.vue`.
@@ -1013,12 +1059,7 @@ impl ContentTab {
         self.search.update(cx, |input, _| {
             input.set_placeholder(format!("Search {count} {}...", type_noun(self.active)))
         });
-        let sort_icon = match (self.sort.alphabetical(), self.ascending) {
-            (true, true) => "arrow-down-a-z",
-            (true, false) => "arrow-up-z-a",
-            (false, false) => "clock-arrow-down",
-            (false, true) => "clock-arrow-up",
-        };
+        let sort_icon = self.sort.icon(self.ascending);
         let quick = |id: &'static str, label: &'static str, icon: &'static str, on: bool, f: fn(&mut Self), cx: &mut Context<Self>| {
             super::quick_filter(id, label, Some(icon), on, cx).on_click(cx.listener(move |this, _, _, cx| {
                 f(this);
@@ -1143,12 +1184,7 @@ impl ContentTab {
                                 el.child(quick("quick-enabled", "Enabled", "power", true, |t| t.filter_enabled = false, cx))
                             })
                             .child(
-                                Button::new("add-filter")
-                                    .label("Add filter")
-                                    .icon("funnel-plus")
-                                    .icon_size(px(16.))
-                                    .kind(ButtonKind::Outlined(None))
-                                    .size(ButtonSize::Sm)
+                                super::quick_filter("add-filter", "Add filter", Some("funnel-plus"), false, cx)
                                     .on_click(cx.listener(|this, event, _, cx| this.filter_menu(event, cx))),
                             ),
                     ),
@@ -1386,15 +1422,22 @@ impl ContentTab {
                         }
                     })),
             )
-            .child(
-                Button::icon_button(SharedString::from(format!("more-{path}")), "more-vertical", "More options")
-                    .kind(ButtonKind::Quiet(None))
-                    .disabled(busy)
-                    .on_click(cx.listener(move |this, event: &gpui::ClickEvent, _, cx| {
-                        let items = this.row_menu(&menu_item, cx);
-                        open_menu(event.position(), Anchor::TopRight, items, cx);
-                    })),
-            );
+            .child({
+                let bounds: std::rc::Rc<std::cell::Cell<gpui::Bounds<gpui::Pixels>>> = Default::default();
+                let at = bounds.clone();
+                div()
+                    .relative()
+                    .child(
+                        Button::icon_button(SharedString::from(format!("more-{path}")), "more-vertical", "More options")
+                            .kind(ButtonKind::Quiet(None))
+                            .disabled(busy)
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                let items = this.row_menu(&menu_item, cx);
+                                open_menu(below_end(at.get()), Anchor::TopRight, items, cx);
+                            })),
+                    )
+                    .child(track_bounds(&bounds))
+            });
 
         // Dragging a selected row carries the whole selection along (grabbed row first).
         let drag_paths: Vec<String> = if selected {
@@ -1728,7 +1771,7 @@ impl ContentTab {
                 MenuItem::new("Copy link", move |_, cx| {
                     cx.write_to_clipboard(ClipboardItem::new_string(format!("https://modrinth.com/{kind}/{slug}")))
                 })
-                .icon("link"),
+                .icon("clipboard-copy"),
             );
         }
         items.push(MenuItem::Divider);
@@ -2166,7 +2209,7 @@ impl Render for ContentTab {
 }
 
 /// Opens `ContentUpdaterModal` in switch mode and swaps the installed file for the chosen version.
-fn open_switch_version(
+pub(super) fn open_switch_version(
     instance: String,
     file_path: String,
     project: &theseus::prelude::ContentItemProject,

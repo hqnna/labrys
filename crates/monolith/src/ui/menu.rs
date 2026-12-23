@@ -53,6 +53,8 @@ pub enum MenuItem {
     },
     Divider,
     Heading(SharedString),
+    /// Custom content, like a `SelectMenu` footer.
+    Element(std::rc::Rc<dyn Fn(&Theme) -> gpui::AnyElement>),
 }
 
 impl MenuItem {
@@ -424,6 +426,7 @@ fn render_row(item: &MenuItem, id: (&'static str, usize), t: &Theme) -> gpui::An
             .child(text.to_uppercase())
             .into_any_element(),
         MenuItem::Submenu { .. } => div().into_any_element(),
+        MenuItem::Element(build) => build(t),
         MenuItem::Item { label, icon, tone, checked, disabled, avatar, badge, trailing, action } => {
             let color = tone.map(|f| f(t));
             let unchecked = checked == &Some(false);
