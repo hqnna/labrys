@@ -2,6 +2,8 @@
 
 use gpui::{AnyElement, App, Context, Entity, IntoElement, ParentElement, Render, Styled, Window, div, px};
 
+pub mod install;
+
 use super::Crumb;
 use crate::router::Route;
 use crate::store::Store;
