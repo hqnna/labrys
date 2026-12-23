@@ -6,7 +6,6 @@ mod files;
 mod header;
 mod logs;
 mod managed;
-mod screenshots;
 pub mod settings;
 mod share;
 mod worlds;
@@ -35,7 +34,7 @@ pub struct InstancePage {
     tab: InstanceTab,
     content: Entity<content::ContentTab>,
     files: Option<Entity<files::FilesTab>>,
-    screenshots: Option<Entity<screenshots::ScreenshotsTab>>,
+    screenshots: Option<Entity<crate::pages::screenshots::ScreenshotsPage>>,
     worlds: Option<Entity<worlds::WorldsTab>>,
     logs: Option<Entity<logs::LogsTab>>,
     share: Option<Entity<share::ShareTab>>,
@@ -114,7 +113,9 @@ impl InstancePage {
             }
             InstanceTab::Screenshots => {
                 if self.screenshots.is_none() {
-                    self.screenshots = Some(cx.new(|cx| screenshots::ScreenshotsTab::new(id, cx)));
+                    let store = self.store.clone();
+                    self.screenshots =
+                        Some(cx.new(|cx| crate::pages::screenshots::ScreenshotsPage::new(Some(id), false, store, cx)));
                 }
             }
             InstanceTab::Worlds => {

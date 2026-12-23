@@ -140,7 +140,7 @@ pub fn run(command: &theseus::event::CommandPayload, window: &mut gpui::Window, 
                     Ok(version) => {
                         let _ = cx.update(|window, cx| install(version.project_id, Some(version.id), window, cx));
                     }
-                    Err(error) => tracing::error!("{error:#}"),
+                    Err(error) => { let _ = cx.update(|_, cx| crate::ui::notify_error(cx, &error)); }
                 })
                 .detach();
         }
@@ -175,7 +175,7 @@ fn install(project_id: String, version_id: Option<String>, window: &mut gpui::Wi
                     crate::pages::project::install::install(target, None, version_id, true, window, cx)
                 });
             }
-            Err(error) => tracing::error!("{error:#}"),
+            Err(error) => { let _ = cx.update(|_, cx| crate::ui::notify_error(cx, &error)); }
         })
         .detach();
 }

@@ -33,6 +33,8 @@ pub struct Store {
     pub mr_accounts: Vec<ModrinthCredentials>,
     /// Profiles of the stored Modrinth accounts, by user ID.
     pub mr_users: HashMap<String, User>,
+    /// The active Minecraft account's equipped skin: its texture key and rendered head, if any.
+    pub equipped_head: Option<(uuid::Uuid, Arc<str>, Option<std::path::PathBuf>)>,
     pub onboarding: Option<OnboardingChecklist>,
     pub loading: HashMap<String, LoadingPayload>,
     pub jobs: HashMap<String, Arc<InstallJobSnapshot>>,
@@ -189,6 +191,17 @@ impl Store {
                 store.mr_accounts = mr_accounts;
                 store.mr_users = mr_users.into_iter().map(|user| (user.id.clone(), user)).collect();
             },
+            cx,
+        );
+        self.load(
+            async {
+                let Some(account) = minecraft_auth::get_default_user().await? else { return Ok(None) };
+                let skins = theseus::minecraft_skins::get_available_skins().await?;
+                let Some(skin) = skins.into_iter().find(|skin| skin.is_equipped) else { return Ok(None) };
+                let head = theseus::minecraft_skins::render_skin_head(&skin).await.ok();
+                Ok(Some((account, skin.texture_key.clone(), head)))
+            },
+            |store, head| store.equipped_head = head,
             cx,
         );
     }

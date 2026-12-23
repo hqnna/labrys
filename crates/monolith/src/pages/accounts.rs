@@ -251,6 +251,18 @@ fn minecraft_head(id: &uuid::Uuid) -> AvatarSource {
     AvatarSource::Url(format!("https://mc-heads.net/avatar/{id}/128").into())
 }
 
+/// `avatarUrl` in `accounts-card.vue`: the locally rendered head of the equipped skin, then
+/// that skin's head from mc-heads, then the account's.
+fn selected_head(store: &Store, id: &uuid::Uuid) -> AvatarSource {
+    match &store.equipped_head {
+        Some((account, _, Some(path))) if account == id => AvatarSource::Path(path.clone()),
+        Some((account, key, None)) if account == id => {
+            AvatarSource::Url(format!("https://mc-heads.net/avatar/{key}/128").into())
+        }
+        _ => minecraft_head(id),
+    }
+}
+
 thread_local! {
     static ACCOUNTS_CARD_BOUNDS: Cell<Option<Bounds<Pixels>>> = const { Cell::new(None) };
     static MODRINTH_BUTTON_BOUNDS: Cell<Option<Bounds<Pixels>>> = const { Cell::new(None) };
@@ -310,7 +322,7 @@ pub fn accounts_card(store: &Store, t: &Theme, _cx: &App) -> impl IntoElement {
             .left_0()
             .size_full(),
         )
-        .child(Avatar::new(minecraft_head(&selected_id), px(36.)).radius(px(8.)))
+        .child(Avatar::new(selected_head(store, &selected_id), px(36.)).radius(px(8.)))
         .child(
             div()
                 .flex()

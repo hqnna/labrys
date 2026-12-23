@@ -6,7 +6,6 @@ mod edit;
 mod preview;
 
 use std::collections::{HashMap, HashSet};
-use std::future::Future;
 use std::path::PathBuf;
 use std::time::Duration;
 
@@ -47,25 +46,6 @@ const DEFAULT_MODELS: &[(&str, MinecraftSkinVariant)] = &[
     ("Efe", MinecraftSkinVariant::Slim),
     ("Ari", MinecraftSkinVariant::Classic),
 ];
-
-/// Renders the head of the selected Minecraft account's equipped skin (`renderSkinHead`) and
-/// returns the cached PNG path, for `img(path)`. `None` when no skin is equipped.
-#[allow(dead_code, reason = "for the Playing as card")]
-pub fn equipped_skin_head() -> impl Future<Output = anyhow::Result<Option<PathBuf>>> {
-    crate::backend::run(async {
-        let skins = skins::get_available_skins().await?;
-        match skins.into_iter().find(|skin| skin.is_equipped) {
-            Some(skin) => Ok(Some(skins::render_skin_head(&skin).await?)),
-            None => Ok(None),
-        }
-    })
-}
-
-/// Renders the head of `skin` and returns the cached PNG path.
-#[allow(dead_code, reason = "for the Playing as card")]
-pub fn skin_head(skin: Skin) -> impl Future<Output = anyhow::Result<PathBuf>> {
-    crate::backend::run(async move { skins::render_skin_head(&skin).await })
-}
 
 pub(super) fn skins_match(a: Option<&Skin>, b: Option<&Skin>) -> bool {
     match (a, b) {
