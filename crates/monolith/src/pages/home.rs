@@ -45,6 +45,8 @@ pub struct HomePage {
     search: Entity<TextInput>,
     sort: SortBy,
     jump_in_open: bool,
+    /// Holds keyboard focus on the welcome screen so its `N` shortcut receives keys.
+    focus: gpui::FocusHandle,
 }
 
 impl HomePage {
@@ -57,7 +59,22 @@ impl HomePage {
             }
         })
         .detach();
-        Self { store, search, sort: SortBy::LastPlayed, jump_in_open: true }
+        // WelcomeScreen: a bare `n` keypress outside of inputs opens the creation flow.
+        cx.observe_keystrokes(|this, event, window, cx| {
+            let key = &event.keystroke;
+            let typing = window.focused(cx).is_some_and(|f| f != this.focus);
+            if key.key != "n" || key.modifiers.modified() || typing {
+                return;
+            }
+            let store = this.store.read(cx);
+            let welcome = store.instances.is_empty()
+                && !store.onboarding.as_ref().is_some_and(|c| c.has_created_instance);
+            if welcome && crate::ui::overlay(cx).read(cx).modals.is_empty() {
+                super::create_instance::open(window, cx);
+            }
+        })
+        .detach();
+        Self { store, search, sort: SortBy::LastPlayed, jump_in_open: true, focus: cx.focus_handle() }
     }
 
     fn welcome(&self, cx: &mut Context<Self>) -> impl IntoElement {
@@ -374,7 +391,16 @@ impl Render for HomePage {
         let store = store.read(cx);
         let created_any = store.onboarding.as_ref().is_some_and(|c| c.has_created_instance);
         if store.instances.is_empty() && !created_any {
-            return div().id("home").size_full().overflow_y_scroll().child(self.welcome(cx)).into_any_element();
+            if window.focused(cx).is_none() {
+                window.focus(&self.focus, cx);
+            }
+            return div()
+                .id("home")
+                .track_focus(&self.focus)
+                .size_full()
+                .overflow_y_scroll()
+                .child(self.welcome(cx))
+                .into_any_element();
         }
         let instances: Vec<InstanceMetadata> = store.instances.clone();
         let show_jump_in = store.settings.as_ref().is_none_or(|s| s.show_jump_in) && !instances.is_empty();

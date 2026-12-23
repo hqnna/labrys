@@ -1,7 +1,10 @@
 //! Components mirroring `@modrinth/ui`.
 
+mod admonition;
 mod avatar;
+mod big_option;
 mod button;
+mod combobox;
 mod controls;
 mod dropdown;
 mod input;
@@ -9,12 +12,18 @@ mod menu;
 mod markdown;
 mod modal;
 mod pagination;
+mod segmented;
+mod slider;
+mod tabbed_modal;
 mod tabs;
 mod tags;
 mod tooltip;
 
+pub use admonition::*;
 pub use avatar::*;
+pub use big_option::*;
 pub use button::*;
+pub use combobox::*;
 pub use controls::*;
 pub use dropdown::*;
 pub use input::*;
@@ -22,6 +31,9 @@ pub use menu::*;
 pub use markdown::*;
 pub use modal::*;
 pub use pagination::*;
+pub use segmented::*;
+pub use slider::*;
+pub use tabbed_modal::*;
 pub use tabs::*;
 pub use tags::*;
 pub use tooltip::*;
@@ -38,6 +50,7 @@ use crate::theme::ActiveTheme as _;
 pub fn init(cx: &mut App) {
     input::init(cx);
     modal::init(cx);
+    combobox::init(cx);
 }
 
 /// An icon from `assets/icons`, named like Modrinth's (`play`, `chevron-left`, …).

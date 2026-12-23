@@ -4,6 +4,7 @@ pub mod accounts;
 pub mod browse;
 pub mod create_instance;
 pub mod home;
+pub mod icon_editor;
 pub mod instance;
 pub mod project;
 pub mod placeholder;

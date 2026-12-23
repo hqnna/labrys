@@ -107,15 +107,59 @@ impl Render for OverlayLayer {
 pub struct ModalFrame {
     title: SharedString,
     width: Option<Pixels>,
+    height: Option<Pixels>,
+    radius: Pixels,
+    stage: bool,
+    flush: bool,
     content: Vec<AnyElement>,
     actions: Option<AnyElement>,
-    flush: bool,
+    flush_scroll: bool,
     on_close: Option<Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>>,
 }
 
 impl ModalFrame {
     pub fn new(title: impl Into<SharedString>) -> Self {
-        Self { title: title.into(), width: None, content: Vec::new(), actions: None, flush: false, on_close: None }
+        Self {
+            title: title.into(),
+            width: None,
+            height: None,
+            radius: px(16.),
+            stage: false,
+            flush: false,
+            flush_scroll: false,
+            content: Vec::new(),
+            actions: None,
+            on_close: None,
+        }
+    }
+
+    /// A fixed height, capped to the viewport like the width.
+    pub fn height(mut self, height: Pixels) -> Self {
+        self.height = Some(height);
+        self
+    }
+
+    pub fn radius(mut self, radius: Pixels) -> Self {
+        self.radius = radius;
+        self
+    }
+
+    /// `MultiStageModal` chrome: a 20px bold title and the stage button row spacing.
+    pub fn multi_stage(mut self) -> Self {
+        self.stage = true;
+        self
+    }
+
+    /// Content fills the body with no padding or scrolling, for layouts like `TabbedModal`.
+    pub fn flush(mut self) -> Self {
+        self.flush = true;
+        self
+    }
+
+    /// Content scrolls in the body like usual, but without the 24px padding.
+    pub fn flush_scroll(mut self) -> Self {
+        self.flush_scroll = true;
+        self
     }
 
     pub fn width(mut self, width: Pixels) -> Self {
@@ -125,12 +169,6 @@ impl ModalFrame {
 
     pub fn actions(mut self, actions: impl IntoElement) -> Self {
         self.actions = Some(actions.into_any_element());
-        self
-    }
-
-    /// Removes the content padding, for bodies with full-width sections.
-    pub fn flush(mut self) -> Self {
-        self.flush = true;
         self
     }
 
@@ -151,14 +189,17 @@ impl RenderOnce for ModalFrame {
         let t = cx.theme();
         let max_h = window.viewport_size().height - px(96.);
         let on_close = self.on_close;
+        let stage = self.stage;
+        let has_actions = self.actions.is_some();
         div()
             .flex()
             .flex_col()
             .when_some(self.width, |el, w| el.w(w))
+            .when_some(self.height, |el, h| el.h(h.min(max_h)))
             .max_w(window.viewport_size().width - px(96.))
             .max_h(max_h)
             .bg(t.surface_3)
-            .rounded(px(16.))
+            .rounded(self.radius)
             .border_1()
             .border_color(t.surface_5)
             .overflow_hidden()
@@ -178,9 +219,12 @@ impl RenderOnce for ModalFrame {
                     .border_color(t.surface_5)
                     .child(
                         div()
-                            .text_size(px(24.))
-                            .line_height(px(32.))
-                            .font_weight(FontWeight::SEMIBOLD)
+                            .when(!stage, |el| {
+                                el.text_size(px(24.)).line_height(px(32.)).font_weight(FontWeight::SEMIBOLD)
+                            })
+                            .when(stage, |el| {
+                                el.text_size(px(20.)).line_height(px(28.)).font_weight(FontWeight::BOLD)
+                            })
                             .text_color(t.contrast)
                             .child(self.title),
                     )
@@ -191,15 +235,24 @@ impl RenderOnce for ModalFrame {
                         },
                     )),
             )
-            .child(
-                div()
-                    .id("modal-content")
-                    .flex_1()
-                    .min_h_0()
-                    .overflow_y_scroll()
-                    .when(!self.flush, |el| el.p(px(24.)))
-                    .children(self.content),
-            )
-            .when_some(self.actions, |el, actions| el.child(div().p(px(16.)).pt(px(0.)).child(actions)))
+            .map(|el| {
+                if self.flush {
+                    el.child(div().flex().flex_1().min_h_0().overflow_hidden().children(self.content))
+                } else {
+                    el.child(
+                        div()
+                            .id("modal-content")
+                            .flex_1()
+                            .min_h_0()
+                            .overflow_y_scroll()
+                            .when(!self.flush_scroll, |el| el.p(px(24.)))
+                            .when(stage && has_actions, |el| el.pb(px(4.)))
+                            .children(self.content),
+                    )
+                }
+            })
+            .when_some(self.actions, |el, actions| {
+                el.child(div().p(px(16.)).map(|el| if stage { el.pt(px(28.)) } else { el.pt(px(0.)) }).child(actions))
+            })
     }
 }

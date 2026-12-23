@@ -676,7 +676,7 @@ impl Render for ContentInstallModal {
             .child(
                 ModalFrame::new("Install project")
                     .width(px(560.))
-                    .flush()
+                    .flush_scroll()
                     .child(
                         div()
                             .flex()

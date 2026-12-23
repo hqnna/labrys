@@ -69,17 +69,24 @@ impl RenderOnce for Toggle {
 pub struct Checkbox {
     id: ElementId,
     checked: bool,
+    indeterminate: bool,
     label: Option<SharedString>,
     on_click: Option<Handler>,
 }
 
 impl Checkbox {
     pub fn new(id: impl Into<ElementId>, checked: bool) -> Self {
-        Self { id: id.into(), checked, label: None, on_click: None }
+        Self { id: id.into(), checked, indeterminate: false, label: None, on_click: None }
     }
 
     pub fn label(mut self, label: impl Into<SharedString>) -> Self {
         self.label = Some(label.into());
+        self
+    }
+
+    /// Shows a dash for a partially checked group (when not `checked`).
+    pub fn indeterminate(mut self, indeterminate: bool) -> Self {
+        self.indeterminate = indeterminate;
         self
     }
 
@@ -105,7 +112,8 @@ impl RenderOnce for Checkbox {
                     .border_color(t.button_border)
                     .child(icon_sized("check", px(14.), t.accent_contrast))
             })
-            .when(!self.checked, |el| el.bg(t.checkbox_bg).border_color(t.surface_5));
+            .when(!self.checked, |el| el.bg(t.checkbox_bg).border_color(t.surface_5))
+            .when(!self.checked && self.indeterminate, |el| el.child(icon_sized("minus", px(14.), t.contrast)));
         let mut el = div()
             .id(self.id)
             .flex()

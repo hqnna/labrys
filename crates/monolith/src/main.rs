@@ -43,6 +43,18 @@ fn main() -> anyhow::Result<()> {
             cx.set_global(theme::Theme::dark());
             ui::init(cx);
             let store = store::Store::init(init, events, cx);
+            // Apply the saved color theme once settings first load.
+            let mut theme_applied = false;
+            cx.observe(&store, move |store, cx| {
+                if theme_applied {
+                    return;
+                }
+                if let Some(theme) = store.read(cx).settings.as_ref().map(|s| s.theme) {
+                    theme_applied = true;
+                    pages::settings::apply_theme(&theme, cx);
+                }
+            })
+            .detach();
 
             let bounds = Bounds::centered(None, size(px(1280.), px(800.)), cx);
             let window = cx.open_window(
