@@ -1336,13 +1336,34 @@ impl ContentTab {
                     .map(|v| v.version_number.clone())
                     .or_else(|| item.embedded_metadata.as_ref().and_then(|m| m.version.clone())),
                 |el, number| {
+                    // `versionLink`: the version number opens its version page.
+                    let link = item.project.as_ref().zip(item.version.as_ref()).map(|(p, v)| (p.id.clone(), v.id.clone()));
+                    let instance = self.id.clone();
                     el.child(
                         div()
-                            .truncate()
-                            .text_base_tw()
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(t.contrast)
-                            .child(number),
+                            .id(SharedString::from(format!("version-{path}")))
+                            .flex()
+                            .min_w_0()
+                            .child(
+                                div()
+                                    .truncate()
+                                    .text_base_tw()
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .text_color(t.contrast)
+                                    .child(number),
+                            )
+                            .when_some(link, |el, (project, version)| {
+                                el.cursor_pointer().hover(|s| s.underline()).on_click(move |_, _, cx| {
+                                    navigate(
+                                        Route::Project {
+                                            id: project.clone().into(),
+                                            tab: ProjectTab::Version(version.clone().into()),
+                                            instance: Some(instance.clone()),
+                                        },
+                                        cx,
+                                    )
+                                })
+                            }),
                     )
                 },
             )
