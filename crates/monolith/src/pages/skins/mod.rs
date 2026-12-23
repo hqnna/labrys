@@ -7,10 +7,11 @@ mod preview;
 
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::time::Duration;
 
 use gpui::{
-    AnyElement, AppContext as _, Context, Entity, ExternalPaths, FontWeight, InteractiveElement, IntoElement,
+    AnyElement, App, AppContext as _, Context, Entity, ExternalPaths, FontWeight, InteractiveElement, IntoElement,
     ObjectFit, ParentElement, PathPromptOptions, Render, SharedString, StatefulInteractiveElement, Styled,
     StyledImage as _, Window, div, img, linear_color_stop, linear_gradient, prelude::FluentBuilder as _, px,
 };
@@ -76,6 +77,63 @@ struct Section {
     skins: Vec<Skin>,
 }
 
+/// The value carried while a saved skin is dragged: its `skin_key`.
+struct DraggedSkin(String);
+
+/// A saved-skin reorder in progress (`vuedraggable` over `draggableSavedSkins`).
+struct SkinDrag {
+    key: String,
+    /// The saved skins in their live order, the dragged one moved to where it is hovering.
+    order: Vec<Skin>,
+}
+
+/// `canDragSavedSkin`.
+fn can_drag(skin: &Skin) -> bool {
+    matches!(skin.source, SkinSource::Custom | SkinSource::CustomExternal)
+}
+
+/// The `fallback-class` clone that follows the pointer: the card at `opacity: 0.9`.
+struct SkinDragPreview {
+    render: Option<PathBuf>,
+    width: gpui::Pixels,
+}
+
+impl Render for SkinDragPreview {
+    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let t = cx.theme();
+        let height = self.width * 40. / 31.;
+        let shade = gpui::hsla(225. / 360., 0.1, 0.16, 0.2);
+        div()
+            .relative()
+            .w(self.width)
+            .h(height)
+            .opacity(0.9)
+            .rounded(px(20.))
+            .overflow_hidden()
+            .border_1()
+            .border_color(t.surface_5)
+            .bg(t.surface_4)
+            .cursor_grabbing()
+            .when_some(self.render.clone(), |el, path| {
+                el.child(
+                    div()
+                        .absolute()
+                        .inset_0()
+                        .flex()
+                        .items_end()
+                        .justify_center()
+                        .child(img(path).w_full().h(height * 0.95).mb(px(1.5)).object_fit(ObjectFit::Contain)),
+                )
+            })
+            .child(
+                div()
+                    .absolute()
+                    .inset_0()
+                    .bg(linear_gradient(180., linear_color_stop(gpui::transparent_black(), 0.), linear_color_stop(shade, 1.))),
+            )
+    }
+}
+
 pub struct SkinsPage {
     store: Entity<Store>,
     search: Entity<TextInput>,
@@ -93,6 +151,7 @@ pub struct SkinsPage {
     renders: HashMap<String, PathBuf>,
     rendering: HashSet<String>,
     refresh_generation: u64,
+    drag: Option<SkinDrag>,
 }
 
 impl SkinsPage {
@@ -136,6 +195,7 @@ impl SkinsPage {
             renders: HashMap::new(),
             rendering: HashSet::new(),
             refresh_generation: 0,
+            drag: None,
         };
         this.reload(cx);
         this
@@ -345,7 +405,10 @@ impl SkinsPage {
 
     /// `VirtualSkinSectionList` sections: saved skins, then default skin packs, filtered by `query`.
     fn sections(&self, query: &str) -> Vec<Section> {
-        let saved: Vec<Skin> = self.skins.iter().filter(|s| !matches!(s.source, SkinSource::Default)).cloned().collect();
+        let saved: Vec<Skin> = match &self.drag {
+            Some(drag) => drag.order.clone(),
+            None => self.saved_skins(),
+        };
         let mut defaults: Vec<&Skin> = self
             .skins
             .iter()
@@ -390,6 +453,130 @@ impl SkinsPage {
             .collect()
     }
 
+    fn saved_skins(&self) -> Vec<Skin> {
+        self.skins.iter().filter(|s| !matches!(s.source, SkinSource::Default)).cloned().collect()
+    }
+
+    /// `canReorderSavedSkins`: not while searching, and only with two or more saved skins.
+    fn can_reorder(&self, cx: &App) -> bool {
+        self.search.read(cx).text().trim().is_empty() && self.saved_skins().iter().filter(|s| can_drag(s)).count() > 1
+    }
+
+    fn begin_drag(&mut self, key: String, cx: &mut Context<Self>) {
+        self.hovered = None;
+        self.drag = Some(SkinDrag { key, order: self.saved_skins() });
+        cx.notify();
+    }
+
+    /// Sortable with `swapThreshold: 1`: entering another card moves the dragged one to its slot.
+    fn drag_over(&mut self, target: &str, cx: &mut Context<Self>) {
+        let Some(drag) = &mut self.drag else { return };
+        if drag.key == target {
+            return;
+        }
+        let (Some(from), Some(to)) = (
+            drag.order.iter().position(|s| skin_key(s) == drag.key),
+            drag.order.iter().position(|s| skin_key(s) == target),
+        ) else {
+            return;
+        };
+        let skin = drag.order.remove(from);
+        drag.order.insert(to, skin);
+        cx.notify();
+    }
+
+    /// `onSavedSkinDragEnd`: persists the new order unless it is unchanged.
+    fn end_drag(&mut self, cx: &mut Context<Self>) {
+        let Some(drag) = self.drag.take() else { return };
+        cx.notify();
+        let before: Vec<String> = self.saved_skins().iter().filter(|s| can_drag(s)).map(skin_key).collect();
+        let after: Vec<Skin> = drag.order.into_iter().filter(can_drag).collect();
+        if after.iter().map(skin_key).eq(before) {
+            return;
+        }
+        self.reorder_saved_skins(after, cx);
+    }
+
+    /// `reorderSavedSkins`: applies the order locally, saves external skins as custom ones
+    /// (`preserveExternalSkins`), then stores the custom order with `set_custom_skin_order`.
+    fn reorder_saved_skins(&mut self, ordered: Vec<Skin>, cx: &mut Context<Self>) {
+        let previous = self.skins.clone();
+        let (previous_selected, previous_original) = (self.selected.clone(), self.original.clone());
+        let keys: HashSet<Arc<str>> = ordered.iter().map(|s| s.texture_key.clone()).collect();
+        let remaining = previous
+            .iter()
+            .filter(|s| !matches!(s.source, SkinSource::Default) && !keys.contains(&s.texture_key))
+            .cloned();
+        let defaults: Vec<Skin> = previous.iter().filter(|s| matches!(s.source, SkinSource::Default)).cloned().collect();
+        let next_saved: Vec<Skin> = ordered.into_iter().chain(remaining).collect();
+        self.skins = next_saved.iter().cloned().chain(defaults.iter().cloned()).collect();
+
+        let capes = self.capes.clone();
+        let to_persist = next_saved.clone();
+        let task = crate::backend::run(async move {
+            let mut persisted = Vec::with_capacity(to_persist.len());
+            for skin in to_persist {
+                if !matches!(skin.source, SkinSource::CustomExternal) {
+                    persisted.push(skin);
+                    continue;
+                }
+                let texture = skins::normalize_skin_texture(&skins::UrlOrBlob::Url((*skin.texture).clone())).await?;
+                let cape = skin.cape_id.and_then(|id| capes.iter().find(|c| c.id == id).cloned());
+                let equipped = skin.is_equipped;
+                let variant = skin.variant;
+                let mut saved = skins::save_custom_skin(skin, texture, variant, cape, false).await?;
+                saved.source = SkinSource::Custom;
+                saved.is_equipped = equipped;
+                persisted.push(saved);
+            }
+            let order = persisted
+                .iter()
+                .filter(|s| matches!(s.source, SkinSource::Custom))
+                .map(|s| s.texture_key.to_string())
+                .collect();
+            skins::set_custom_skin_order(order).await?;
+            Ok(persisted)
+        });
+        cx.spawn(async move |this, cx| {
+            let result = task.await;
+            this.update(cx, |this, cx| {
+                match result {
+                    Ok(persisted) => {
+                        let ignoring_source = |a: &Skin, b: &Skin| {
+                            a.texture_key == b.texture_key && a.variant == b.variant && a.cape_id == b.cape_id
+                        };
+                        for (old, new) in next_saved.iter().zip(&persisted) {
+                            if std::mem::discriminant(&old.source) == std::mem::discriminant(&new.source) {
+                                continue;
+                            }
+                            if this.selected.as_ref().is_some_and(|s| ignoring_source(s, old)) {
+                                this.selected = Some(new.clone());
+                            }
+                            if this.original.as_ref().is_some_and(|s| ignoring_source(s, old)) {
+                                this.original = Some(new.clone());
+                            }
+                        }
+                        this.skins = persisted.into_iter().chain(defaults).collect();
+                    }
+                    Err(error) => {
+                        this.skins = previous;
+                        this.selected = previous_selected;
+                        this.original = previous_original;
+                        crate::ui::notify(
+                            cx,
+                            crate::ui::Toast::new(crate::ui::ToastKind::Error, "Failed to reorder skins")
+                                .text(format!("{error:#}")),
+                        );
+                        this.reload(cx);
+                    }
+                }
+                this.sync_preview(cx);
+                cx.notify();
+            })
+        })
+        .detach();
+    }
+
     fn ensure_render(&mut self, skin: &Skin, cx: &mut Context<Self>) {
         let key = skin_key(skin);
         if self.renders.contains_key(&key) || !self.rendering.insert(key.clone()) {
@@ -422,7 +609,9 @@ impl SkinsPage {
         let key = format!("{}:{}", section.key, skin_key(skin));
         let selected = skins_match(self.selected.as_ref(), Some(skin));
         let active = self.pending() && skins_match(self.original.as_ref(), Some(skin));
-        let hovered = self.hovered.as_deref() == Some(key.as_str());
+        let hovered = self.drag.is_none() && self.hovered.as_deref() == Some(key.as_str());
+        let draggable = section.saved && can_drag(skin) && self.can_reorder(cx);
+        let is_dragged = self.drag.as_ref().is_some_and(|d| d.key == skin_key(skin));
         let render = self.renders.get(&skin_key(skin)).cloned();
         let height = width * 40. / 31.;
         let border = if selected {
@@ -474,6 +663,23 @@ impl SkinsPage {
                 cx.notify();
             }))
             .on_click(cx.listener(move |this, _, _, cx| this.select(select_skin.clone(), cx)))
+            .when(draggable, |el| {
+                let target = skin_key(skin);
+                let preview = render.clone();
+                let page = cx.weak_entity();
+                el.on_drag(DraggedSkin(skin_key(skin)), move |dragged, _, _, cx| {
+                    let key = dragged.0.clone();
+                    let _ = page.update(cx, |this, cx| this.begin_drag(key, cx));
+                    cx.new(|_| SkinDragPreview { render: preview.clone(), width })
+                })
+                .on_drag_move(cx.listener(move |this, event: &gpui::DragMoveEvent<DraggedSkin>, _, cx| {
+                    if event.bounds.contains(&event.event.position) {
+                        this.drag_over(&target, cx);
+                    }
+                }))
+                .on_drop(cx.listener(|this, _: &DraggedSkin, _, cx| this.end_drag(cx)))
+            })
+            .when(is_dragged, |el| el.opacity(0.35))
             .when_some(name, |el, name| el.tooltip(Tooltip::text(name.to_string())))
             .child(match render {
                 Some(path) => div()
@@ -720,6 +926,10 @@ impl SkinsPage {
 
 impl Render for SkinsPage {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        // A drag released outside every drop target still ends the reorder.
+        if self.drag.is_some() && !cx.has_active_drag() {
+            self.end_drag(cx);
+        }
         let viewport = window.viewport_size();
         let page_width = viewport.width - crate::shell::NAV_WIDTH - crate::shell::SIDEBAR_WIDTH;
         let content = page_width - px(48.);
@@ -743,6 +953,7 @@ impl Render for SkinsPage {
             .relative()
             .size_full()
             .flex()
+            .on_drop(cx.listener(|this, _: &DraggedSkin, _, cx| this.end_drag(cx)))
             .child(div().flex_none().w(left).pt(px(24.)).pl(px(24.)).child(self.preview_column(window, cx)))
             .child(
                 div()

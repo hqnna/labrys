@@ -19,12 +19,18 @@ use crate::store::Store;
 use crate::theme::{ActiveTheme as _, Theme};
 use crate::ui::{
     Admonition, AdmonitionKind, Avatar, AvatarSource, Button, ButtonColor, ButtonKind, ButtonSize,
-    MenuItem, ModalFrame, TabsStyle, TagItem, TextSize as _, Tooltip, close_modal, compact_number,
+    MenuItem, ModalFrame, Popper, TabsStyle, TagItem, TextSize as _, Tooltip, close_modal, compact_number,
     compact_number_short, icon_sized, open_menu, open_modal, relative_time, sort_tags_for_display,
     spinner, thousands,
 };
 
 const SITE_URL: &str = "https://modrinth.com";
+
+/// `MODRINTH_USER_ID` and `OFFICIAL_ACCOUNT_IDS` from `@modrinth/utils` `users.ts`.
+const MODRINTH_USER_ID: &str = "2REoufqX";
+const OFFICIAL_ACCOUNT_IDS: [&str; 3] = [MODRINTH_USER_ID, "", "GVFjtWTf"];
+const SUPPORT_URL: &str = "https://support.modrinth.com";
+const SUPPORT_EMAIL: &str = "support@modrinth.com";
 
 /// Display order of project types (`PROJECT_TYPE_ORDER`).
 const TYPE_ORDER: [&str; 7] = ["mod", "resourcepack", "datapack", "shader", "modpack", "plugin", "server"];
@@ -444,9 +450,16 @@ impl UserPage {
 
     fn header(&self, data: &Rc<Data>, cx: &mut Context<Self>) -> AnyElement {
         let t = cx.theme().clone();
+        let modrinth_user = data.id == MODRINTH_USER_ID;
+        let official = OFFICIAL_ACCOUNT_IDS.contains(&data.id.as_str());
         let bio = string(&data.user, "bio").map(|b| b.split_whitespace().collect::<Vec<_>>().join(" ")).filter(|b| !b.is_empty()).unwrap_or_else(|| {
             if data.projects.is_empty() { "A Modrinth user.".into() } else { "A Modrinth creator.".into() }
         });
+        let summary: AnyElement = if modrinth_user {
+            official_bio(&t)
+        } else {
+            div().max_w(px(704.)).text_color(t.base).line_clamp(2).child(bio).into_any_element()
+        };
         let count = data.projects.len() as u64;
         let downloads = data.downloads();
         let joined = date(&data.user, "created");
@@ -510,7 +523,7 @@ impl UserPage {
             .border_b_1()
             .border_color(t.divider)
             .child(
-                Avatar::new(AvatarSource::from_icon(data.avatar_url.as_deref()), px(96.))
+                Avatar::new(AvatarSource::from_icon(data.avatar_url.as_deref()), px(if modrinth_user { 64. } else { 96. }))
                     .circle()
                     .tint_by(data.username.clone()),
             )
@@ -530,15 +543,23 @@ impl UserPage {
                             .gap(px(6.))
                             .child(
                                 div()
-                                    .text_size(px(24.))
-                                    .line_height(px(24.))
-                                    .font_weight(FontWeight::SEMIBOLD)
-                                    .text_color(t.contrast)
-                                    .child(data.username.clone()),
+                                    .flex()
+                                    .flex_wrap()
+                                    .items_center()
+                                    .gap(px(8.))
+                                    .child(
+                                        div()
+                                            .text_size(px(24.))
+                                            .line_height(px(24.))
+                                            .font_weight(FontWeight::SEMIBOLD)
+                                            .text_color(t.contrast)
+                                            .child(data.username.clone()),
+                                    )
+                                    .when(official, |el| el.child(official_badge(&t))),
                             )
-                            .child(div().max_w(px(704.)).text_color(t.base).line_clamp(2).child(bio)),
+                            .child(summary),
                     )
-                    .child(meta),
+                    .when(!modrinth_user, |el| el.child(meta)),
             )
             .child(div().flex().flex_none().items_center().gap(px(8.)).children(edit).child(more))
             .into_any_element()
@@ -969,27 +990,93 @@ fn earned_badges(data: &Data) -> Vec<Badge> {
     badges
 }
 
-fn badge_element(index: usize, badge: Badge, t: &Theme) -> AnyElement {
-    let mut tip = vec![badge.name.clone()];
-    tip.extend(badge.about);
-    if let Some((_, message)) = badge.link {
-        tip.push(message.to_string());
-    }
-    let link = badge.link.map(|(href, _)| href);
-    let hover = t.surface_4;
+/// The `PageHeaderBadgeItem` for official accounts: a brand pill with a check badge.
+fn official_badge(t: &Theme) -> AnyElement {
+    let pill = div()
+        .flex()
+        .items_center()
+        .gap(px(4.))
+        .px(px(8.))
+        .py(px(4.))
+        .rounded_full()
+        .border_1()
+        .border_color(t.brand_highlight)
+        .bg(t.brand_highlight)
+        .text_sm_tw()
+        .line_height(px(14.))
+        .font_weight(FontWeight::SEMIBOLD)
+        .text_color(t.brand)
+        .whitespace_nowrap()
+        .child(icon_sized("badge-check", px(16.), t.brand))
+        .child("Official Modrinth account");
+    Popper::new("user-official-badge", pill, |_| div().child("Official Modrinth account").into_any_element())
+        .into_any_element()
+}
+
+/// `profile.official-account.bio`, with the support site and email as links.
+fn official_bio(t: &Theme) -> AnyElement {
+    let text = format!(
+        "The official user account of Modrinth. Get support at {SUPPORT_URL} or via email at {SUPPORT_EMAIL}"
+    );
+    let site = text.find(SUPPORT_URL).map(|i| i..i + SUPPORT_URL.len()).unwrap_or_default();
+    let email = text.rfind(SUPPORT_EMAIL).map(|i| i..i + SUPPORT_EMAIL.len()).unwrap_or_default();
+    let link = gpui::HighlightStyle { color: Some(t.link), ..Default::default() };
+    let styled = gpui::StyledText::new(text).with_highlights([(site.clone(), link), (email.clone(), link)]);
     div()
-        .id(("user-badge", index))
+        .max_w(px(704.))
+        .text_color(t.base)
+        .line_clamp(2)
+        .child(gpui::InteractiveText::new("user-official-bio", styled).on_click(vec![site, email], |index, _, _| {
+            let target = if index == 0 { SUPPORT_URL.to_string() } else { format!("mailto:{SUPPORT_EMAIL}") };
+            let _ = open::that_detached(target);
+        }))
+        .into_any_element()
+}
+
+/// `UserBadge.vue`: the badge art, linking out when it has a link, with the styled popper
+/// listing its name, description lines, and link hint.
+fn badge_element(index: usize, badge: Badge, t: &Theme) -> AnyElement {
+    let link = badge.link.map(|(href, _)| href);
+    let link_message = badge.link.map(|(_, message)| message);
+    let hover = t.surface_4;
+    let trigger = div()
+        .id(("user-badge-link", index))
         .size(px(64.))
         .p(px(2.))
         .rounded(px(16.))
-        .tooltip(Tooltip::text(tip.join("\n")))
         .when_some(link, move |el, href| {
             el.cursor_pointer().hover(move |s| s.bg(hover)).on_click(move |_, _, _| {
                 let _ = open::that_detached(href);
             })
         })
-        .child(img(format!("badges/{}.svg", badge.file)).size_full().object_fit(gpui::ObjectFit::Contain))
-        .into_any_element()
+        .child(img(format!("badges/{}.svg", badge.file)).size_full().object_fit(gpui::ObjectFit::Contain));
+    let (name, about) = (badge.name, badge.about);
+    Popper::new(("user-badge", index), trigger, move |t| {
+        div()
+            .flex()
+            .flex_col()
+            .max_w(px(352.))
+            .gap(px(2.))
+            .line_height(px(17.5))
+            .child(div().mb(px(4.)).text_color(t.contrast).child(name.clone()))
+            .children(about.iter().map(|line| div().text_color(t.base).child(line.clone())))
+            .when_some(link_message, |el, message| {
+                el.child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(4.))
+                        .text_xs_tw()
+                        .line_height(px(15.))
+                        .text_color(t.secondary)
+                        .opacity(0.8)
+                        .child(message)
+                        .child(icon_sized("external", px(12.), t.secondary)),
+                )
+            })
+            .into_any_element()
+    })
+    .into_any_element()
 }
 
 /// `Block {username}` confirmation.

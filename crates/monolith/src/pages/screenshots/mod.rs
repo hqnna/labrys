@@ -3,6 +3,7 @@
 //! grouped by date, instance or custom group, with selection, a viewer, copy, show in folder,
 //! export, and delete.
 
+mod editor;
 mod viewer;
 
 use std::collections::{HashMap, HashSet};
@@ -15,7 +16,7 @@ use gpui::{
     Anchor, AnyElement, App, AppContext as _, ClickEvent, ClipboardItem, Context, Entity, FontWeight, Image,
     ImageFormat, InteractiveElement, IntoElement, MouseButton, ObjectFit, ParentElement, Render, SharedString,
     StatefulInteractiveElement, Styled, StyledImage as _, Window, div, img, linear_color_stop, linear_gradient,
-    prelude::FluentBuilder as _, px,
+    prelude::FluentBuilder as _, px, AnimationExt as _,
 };
 use theseus::event::{AppEvent, InstancePayloadType};
 use theseus::instance::{InstanceScreenshot, ScreenshotGroup, ScreenshotKey};
@@ -106,6 +107,103 @@ pub struct ScreenshotsPage {
     selected: HashSet<ScreenshotKey>,
     copied: HashSet<ScreenshotKey>,
     busy: bool,
+    /// The custom group whose title is being edited in place (`InlineEditableText`).
+    editing: Option<TitleEdit>,
+    /// `activeDrag`: the screenshots being dragged, the grabbed one first.
+    drag: Option<Vec<ScreenshotKey>>,
+    /// `activeDropGroupId`.
+    drop_group: Option<String>,
+    hover_open_generation: u64,
+    /// `highlightedScreenshotId`: a just-saved edit, pulsing for a moment.
+    highlighted: Option<ScreenshotKey>,
+    highlight_generation: u64,
+}
+
+/// `MAX_INSTANCE_GROUP_NAME_LENGTH`.
+const MAX_GROUP_NAME_LENGTH: usize = 256;
+/// `GROUP_HOVER_OPEN_DELAY`: a collapsed group opens after hovering it this long while dragging.
+const GROUP_HOVER_OPEN_DELAY: std::time::Duration = std::time::Duration::from_millis(750);
+
+struct TitleEdit {
+    group_id: String,
+    original: String,
+    input: Entity<TextInput>,
+    invalid: bool,
+    saving: bool,
+    _subscriptions: Vec<gpui::Subscription>,
+}
+
+/// The value carried while dragging screenshot cards.
+struct DraggedShots(Vec<ScreenshotKey>);
+
+/// `drag-preview.vue` in a `DragPreviewStack`: the grabbed card at 90% opacity, with two
+/// stacked layers and a count badge when several screenshots move together.
+struct ShotDragPreview {
+    path: PathBuf,
+    width: gpui::Pixels,
+    count: usize,
+}
+
+impl Render for ShotDragPreview {
+    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let t = cx.theme();
+        let height = self.width * 9. / 16.;
+        let layer = |inset: f32, top: f32, bg: gpui::Hsla, border: gpui::Hsla, opacity: f32| {
+            div()
+                .absolute()
+                .left(px(inset))
+                .right(px(inset))
+                .top(px(top))
+                .bottom(px(-top))
+                .rounded(px(12.))
+                .border_1()
+                .border_color(border)
+                .bg(bg)
+                .opacity(opacity)
+                .shadow(vec![gpui::BoxShadow::new(px(0.), px(4.), gpui::hsla(0., 0., 0., 0.1)).blur_radius(px(6.))])
+        };
+        let many = self.count > 1;
+        div()
+            .relative()
+            .w(self.width)
+            .h(height)
+            .when(many, |el| {
+                el.child(layer(12., 8., t.surface_2, t.surface_5, 0.6)).child(layer(6., 4., t.surface_3, t.surface_4, 0.8))
+            })
+            .child(
+                div()
+                    .relative()
+                    .size_full()
+                    .rounded(px(12.))
+                    .overflow_hidden()
+                    .border_1()
+                    .border_color(t.surface_5)
+                    .bg(t.surface_2)
+                    .opacity(0.9)
+                    .shadow(vec![
+                        gpui::BoxShadow::new(px(0.), px(10.), gpui::hsla(0., 0., 0., 0.1)).blur_radius(px(15.)),
+                        gpui::BoxShadow::new(px(0.), px(4.), gpui::hsla(0., 0., 0., 0.1)).blur_radius(px(6.)),
+                    ])
+                    .child(img(self.path.clone()).size_full().object_fit(ObjectFit::Cover)),
+            )
+            .when(many, |el| {
+                el.child(
+                    div()
+                        .absolute()
+                        .top(px(-8.))
+                        .right(px(-8.))
+                        .px(px(8.))
+                        .rounded_full()
+                        .border_1()
+                        .border_color(t.surface_5)
+                        .bg(t.surface_4)
+                        .text_sm_tw()
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(t.secondary)
+                        .child(self.count.to_string()),
+                )
+            })
+    }
 }
 
 impl ScreenshotsPage {
@@ -173,6 +271,12 @@ impl ScreenshotsPage {
             selected: HashSet::new(),
             copied: HashSet::new(),
             busy: false,
+            editing: None,
+            highlighted: None,
+            highlight_generation: 0,
+            drag: None,
+            drop_group: None,
+            hover_open_generation: 0,
         };
         this.reload(cx);
         this
@@ -212,6 +316,13 @@ impl ScreenshotsPage {
                         this.shots = shots;
                         this.groups = groups;
                         this.error = None;
+                        if let Some(key) = this.highlighted.clone() {
+                            let list = this.filtered(cx);
+                            let searching = !this.search.read(cx).text().trim().is_empty();
+                            if let Some(group) = this.grouped(&list, searching).into_iter().find(|g| g.shots.iter().any(|s| key_of(s) == key)) {
+                                this.collapsed.remove(&group.id);
+                            }
+                        }
                     }
                     Err(error) => this.error = Some(format!("{error:#}")),
                 }
@@ -327,7 +438,7 @@ fn empty_state(icon: &str, heading: &str, description: &str, actions: Vec<AnyEle
         .px(px(16.))
         .pt(px(160.))
         .pb(px(63.))
-        .child(crate::pages::home::dot_pattern(px(-31.)))
+        .child(empty_dot_pattern())
         .child(icon_sized(icon, px(72.), t.base))
         .child(
             div()
@@ -343,6 +454,43 @@ fn empty_state(icon: &str, heading: &str, description: &str, actions: Vec<AnyEle
             el.child(div().mt(px(24.)).flex().flex_wrap().justify_center().gap(px(8.)).children(actions))
         })
         .into_any_element()
+}
+
+/// `EmptyState.vue` `.dot-pattern`: `#d9d9d9` dots every 9px under a `closest-side` radial mask,
+/// at `opacity: 0.1` in dark themes. A dot only half covers its pixel, hence the 0.045 peak.
+fn empty_dot_pattern() -> impl IntoElement {
+    let (w, h) = (px(415.), px(478.));
+    div().absolute().top(px(-31.)).left(gpui::relative(0.5)).ml(-w / 2.).w(w).h(h).child(
+        gpui::canvas(
+            |_, _, _| (),
+            move |bounds, _, window, _| {
+                let dot = gpui::rgb(0xd9d9d9);
+                let (half_w, half_h) = (bounds.size.width / 2., bounds.size.height / 2.);
+                let mut y = px(4.5);
+                while y < bounds.size.height {
+                    let mut x = px(4.5);
+                    while x < bounds.size.width {
+                        let (dx, dy) = ((x - half_w) / half_w, (y - half_h) / half_h);
+                        let mask = 1. - (dx * dx + dy * dy).sqrt();
+                        if mask > 0. {
+                            let mut color: gpui::Hsla = dot.into();
+                            color.a = 0.045 * mask;
+                            window.paint_quad(gpui::fill(
+                                gpui::Bounds::new(
+                                    bounds.origin + gpui::point(x - px(0.5), y - px(0.5)),
+                                    gpui::size(px(1.), px(1.)),
+                                ),
+                                color,
+                            ));
+                        }
+                        x += px(9.);
+                    }
+                    y += px(9.);
+                }
+            },
+        )
+        .size_full(),
+    )
 }
 
 static RAIL_VISIBLE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
@@ -524,7 +672,7 @@ impl ScreenshotsPage {
         .detach();
     }
 
-    fn create_group(&mut self, cx: &mut Context<Self>) {
+    fn create_group(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.busy {
             return;
         }
@@ -537,16 +685,17 @@ impl ScreenshotsPage {
         let ids: Vec<String> = self.selected_shots().into_iter().map(|s| s.id).collect();
         self.busy = true;
         let task = crate::backend::run(async move { theseus::instance::create_screenshot_group(name, ids).await });
-        cx.spawn(async move |this, cx| {
+        cx.spawn_in(window, async move |this, cx| {
             let result = task.await;
-            let _ = this.update(cx, |this, cx| {
+            let _ = this.update_in(cx, |this, window, cx| {
                 this.busy = false;
                 match result {
                     Ok(group) => {
                         this.selected.clear();
                         this.set_prefs(|p| p.group = GroupBy::Custom, cx);
+                        this.groups.retain(|g| g.id != group.id);
                         this.groups.insert(0, group.clone());
-                        this.rename_group(group, cx);
+                        this.start_title_edit(&group, window, cx);
                     }
                     Err(error) => show_error(&error, cx),
                 }
@@ -554,6 +703,185 @@ impl ScreenshotsPage {
             });
         })
         .detach();
+    }
+
+    /// `InlineEditableText.startEditing`: focuses an in-place field with the name selected.
+    fn start_title_edit(&mut self, group: &ScreenshotGroup, window: &mut Window, cx: &mut Context<Self>) {
+        if self.editing.as_ref().is_some_and(|e| e.group_id == group.id) {
+            return;
+        }
+        let input = cx.new(|cx| {
+            let mut input = TextInput::new("", cx);
+            input.set_text(group.name.clone(), cx);
+            input.select_text(cx);
+            input
+        });
+        let changed = cx.subscribe(&input, |this, _, event: &InputEvent, cx| match event {
+            InputEvent::Submit => this.apply_title(None, cx),
+            InputEvent::Changed => cx.notify(),
+        });
+        let focus = gpui::Focusable::focus_handle(input.read(cx), cx);
+        window.focus(&focus, cx);
+        let blur = cx.on_blur(&focus, window, |this, window, cx| this.apply_title(Some(window), cx));
+        self.editing = Some(TitleEdit {
+            group_id: group.id.clone(),
+            original: group.name.clone(),
+            input,
+            invalid: false,
+            saving: false,
+            _subscriptions: vec![changed, blur],
+        });
+        cx.notify();
+    }
+
+    fn cancel_title_edit(&mut self, cx: &mut Context<Self>) {
+        if self.editing.as_ref().is_some_and(|e| !e.saving) {
+            self.editing = None;
+            cx.notify();
+        }
+    }
+
+    /// `applyValue`: an unchanged name just closes the field; an invalid or rejected one keeps
+    /// it open with a red underline.
+    fn apply_title(&mut self, window: Option<&mut Window>, cx: &mut Context<Self>) {
+        let Some(edit) = &mut self.editing else { return };
+        if edit.saving {
+            return;
+        }
+        let name = edit.input.read(cx).text().trim().to_string();
+        if name == edit.original {
+            self.editing = None;
+            cx.notify();
+            return;
+        }
+        if name.is_empty() || name.chars().count() > MAX_GROUP_NAME_LENGTH {
+            edit.invalid = true;
+            if let Some(window) = window {
+                let focus = gpui::Focusable::focus_handle(edit.input.read(cx), cx);
+                window.focus(&focus, cx);
+            }
+            cx.notify();
+            return;
+        }
+        edit.saving = true;
+        edit.invalid = false;
+        let id = edit.group_id.clone();
+        let task = crate::backend::run(async move { theseus::instance::rename_screenshot_group(id, name).await });
+        cx.spawn(async move |this, cx| {
+            let result = task.await;
+            let _ = this.update(cx, |this, cx| {
+                match result {
+                    Ok(group) => {
+                        if let Some(existing) = this.groups.iter_mut().find(|g| g.id == group.id) {
+                            *existing = group;
+                        }
+                        this.editing = None;
+                    }
+                    Err(_) => {
+                        if let Some(edit) = &mut this.editing {
+                            edit.saving = false;
+                            edit.invalid = true;
+                        }
+                    }
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    /// `handleDragStart`: dragging a selected card takes the whole selection along.
+    fn begin_drag(&mut self, keys: Vec<ScreenshotKey>, cx: &mut Context<Self>) {
+        self.drag = Some(keys);
+        self.drop_group = None;
+        cx.notify();
+    }
+
+    fn dragged_shots(&self) -> Vec<InstanceScreenshot> {
+        let Some(keys) = &self.drag else { return Vec::new() };
+        keys.iter().filter_map(|k| self.shots.iter().find(|s| key_of(s) == *k).cloned()).collect()
+    }
+
+    /// `canDropScreenshotsOnGroup`: only where at least one dragged screenshot would move.
+    fn can_drop_on(&self, group: &Group) -> bool {
+        let dragged = self.dragged_shots();
+        match self.prefs.group {
+            GroupBy::Custom => {
+                let target = group.custom_id.as_deref();
+                dragged.iter().any(|s| s.group_id.as_deref() != target)
+            }
+            GroupBy::Instance => group
+                .id
+                .strip_prefix("instance:")
+                .is_some_and(|target| dragged.iter().any(|s| s.instance_id != target)),
+            _ => false,
+        }
+    }
+
+    /// `handleDragOver`, plus the delayed opening of a collapsed group under the pointer.
+    fn set_drop_group(&mut self, id: Option<String>, cx: &mut Context<Self>) {
+        if self.drop_group == id {
+            return;
+        }
+        self.drop_group = id.clone();
+        self.hover_open_generation += 1;
+        let generation = self.hover_open_generation;
+        cx.notify();
+        let Some(id) = id.filter(|id| self.collapsed.contains(id)) else { return };
+        cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(GROUP_HOVER_OPEN_DELAY).await;
+            let _ = this.update(cx, |this, cx| {
+                if this.hover_open_generation == generation && this.drop_group.as_deref() == Some(id.as_str()) {
+                    this.collapsed.remove(&id);
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
+    }
+
+    /// `handleDragEnd`: assigns the custom group, or moves the files to the target instance.
+    fn drop_on(&mut self, group_id: Option<String>, cx: &mut Context<Self>) {
+        let dragged = self.dragged_shots();
+        let target = group_id.and_then(|id| {
+            let searching = !self.search.read(cx).text().trim().is_empty();
+            let list = self.filtered(cx);
+            self.grouped(&list, searching).into_iter().find(|g| g.id == id)
+        });
+        let allowed = target.as_ref().is_some_and(|group| self.can_drop_on(group));
+        self.end_drag(cx);
+        let Some(group) = target.filter(|_| allowed) else { return };
+        match self.prefs.group {
+            GroupBy::Custom => {
+                let updates: Vec<_> = dragged
+                    .into_iter()
+                    .filter(|s| s.group_id != group.custom_id)
+                    .map(|s| theseus::instance::ScreenshotGroupMembershipUpdate {
+                        screenshot_id: s.id,
+                        group_id: group.custom_id.clone(),
+                    })
+                    .collect();
+                let task = crate::backend::run(async move { theseus::instance::set_screenshot_group_memberships(updates).await });
+                self.run_bulk(task, true, cx);
+            }
+            GroupBy::Instance => {
+                let Some(target) = group.id.strip_prefix("instance:").map(str::to_string) else { return };
+                let keys: Vec<_> = dragged.iter().filter(|s| s.instance_id != target).map(key_of).collect();
+                let task = crate::backend::run(async move {
+                    theseus::instance::move_screenshots(&keys, &target).await?;
+                    Ok(())
+                });
+                self.run_bulk(task, true, cx);
+            }
+            _ => {}
+        }
+    }
+
+    fn end_drag(&mut self, cx: &mut Context<Self>) {
+        if self.drag.take().is_some() | self.drop_group.take().is_some() {
+            self.hover_open_generation += 1;
+            cx.notify();
+        }
     }
 
     fn ungroup_selected(&mut self, cx: &mut Context<Self>) {
@@ -565,12 +893,6 @@ impl ScreenshotsPage {
             .collect();
         let task = crate::backend::run(async move { theseus::instance::set_screenshot_group_memberships(updates).await });
         self.run_bulk(task, true, cx);
-    }
-
-    fn rename_group(&mut self, group: ScreenshotGroup, cx: &mut Context<Self>) {
-        let page = cx.weak_entity();
-        let modal = cx.new(|cx| RenameGroup::new(page, group, cx));
-        open_modal(modal, cx);
     }
 
     fn delete_group(&mut self, id: String, cx: &mut Context<Self>) {
@@ -590,19 +912,54 @@ impl ScreenshotsPage {
         open_modal(modal, cx);
     }
 
-    fn open_viewer(&mut self, shot: &InstanceScreenshot, cx: &mut Context<Self>) {
+    fn open_viewer(&mut self, shot: &InstanceScreenshot, cx: &mut Context<Self>) -> Option<Entity<viewer::Viewer>> {
         let list = self.filtered(cx);
-        let Some(index) = list.iter().position(|s| key_of(s) == key_of(shot)) else { return };
+        let index = list.iter().position(|s| key_of(s) == key_of(shot))?;
         let page = cx.entity();
         let global = self.global();
         let viewer = cx.new(|cx| viewer::Viewer::new(page, list, index, global, cx));
-        open_modal(viewer, cx);
+        open_modal(viewer.clone(), cx);
+        Some(viewer)
+    }
+
+    /// `editScreenshot`: the viewer opened straight into edit mode.
+    fn open_editor(&mut self, shot: &InstanceScreenshot, cx: &mut Context<Self>) {
+        crate::ui::close_menu(cx);
+        if let Some(viewer) = self.open_viewer(shot, cx) {
+            viewer.update(cx, |viewer, cx| viewer.edit(true, cx));
+        }
+    }
+
+    /// `saveEditMutation.onSuccess`: reload, then reveal and highlight the saved screenshot.
+    pub(super) fn edit_saved(&mut self, saved: &InstanceScreenshot, cx: &mut Context<Self>) {
+        cx.remove_asset::<gpui::ImgResourceLoader>(&gpui::Resource::Path(saved.path.clone().into()));
+        self.highlighted = Some(key_of(saved));
+        self.highlight_generation += 1;
+        let generation = self.highlight_generation;
+        self.reload(cx);
+        cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(std::time::Duration::from_millis(2400)).await;
+            let _ = this.update(cx, |this, cx| {
+                if this.highlight_generation == generation {
+                    this.highlighted = None;
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
     }
 
     fn more_menu(&mut self, shot: &InstanceScreenshot, position: gpui::Point<gpui::Pixels>, context: bool, cx: &mut Context<Self>) {
         let weak = cx.weak_entity();
         let mut items = Vec::new();
         if context {
+            let (w, s) = (weak.clone(), shot.clone());
+            items.push(
+                MenuItem::new("Edit", move |_, cx| {
+                    let _ = w.update(cx, |this, cx| this.open_editor(&s, cx));
+                })
+                .icon("edit"),
+            );
             let (w, s) = (weak.clone(), shot.clone());
             items.push(
                 MenuItem::new("Copy image", move |_, cx| {
@@ -633,73 +990,6 @@ impl ScreenshotsPage {
             .tone(|t| t.red),
         );
         open_menu(position, Anchor::TopLeft, items, cx);
-    }
-}
-
-/// Renames a custom group (the original edits the section title in place).
-struct RenameGroup {
-    page: gpui::WeakEntity<ScreenshotsPage>,
-    group: ScreenshotGroup,
-    input: Entity<TextInput>,
-}
-
-impl RenameGroup {
-    fn new(page: gpui::WeakEntity<ScreenshotsPage>, group: ScreenshotGroup, cx: &mut Context<Self>) -> Self {
-        let input = cx.new(|cx| {
-            let mut input = TextInput::new("Group name", cx);
-            input.set_text(group.name.clone(), cx);
-            input
-        });
-        cx.subscribe(&input, |this, _, event: &InputEvent, cx| match event {
-            InputEvent::Submit => this.save(cx),
-            _ => cx.notify(),
-        })
-        .detach();
-        Self { page, group, input }
-    }
-
-    fn save(&mut self, cx: &mut Context<Self>) {
-        let name = self.input.read(cx).text().trim().to_string();
-        if name.is_empty() || name.chars().count() > 32 {
-            return;
-        }
-        let id = self.group.id.clone();
-        crate::ui::close_modal(cx);
-        let _ = self.page.update(cx, |page, cx| {
-            let task = crate::backend::run(async move {
-                theseus::instance::rename_screenshot_group(id, name).await?;
-                Ok(())
-            });
-            page.run_bulk(task, false, cx);
-        });
-    }
-}
-
-impl Render for RenameGroup {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let focus = gpui::Focusable::focus_handle(self.input.read(cx), cx);
-        if window.focused(cx).is_none() {
-            window.focus(&focus, cx);
-        }
-        let empty = self.input.read(cx).text().trim().is_empty();
-        crate::ui::ModalFrame::new("Edit group name")
-            .width(px(420.))
-            .child(InputFrame::new(&self.input).clearable(false))
-            .actions(
-                div()
-                    .flex()
-                    .justify_end()
-                    .gap(px(8.))
-                    .child(Button::new("rename-cancel").label("Cancel").icon("x").on_click(|_, _, cx| crate::ui::close_modal(cx)))
-                    .child(
-                        Button::new("rename-save")
-                            .label("Save")
-                            .icon("save")
-                            .kind(ButtonKind::Colored(ButtonColor::Brand))
-                            .disabled(empty)
-                            .on_click(cx.listener(|this, _, _, cx| this.save(cx))),
-                    ),
-            )
     }
 }
 
@@ -792,7 +1082,7 @@ impl ScreenshotsPage {
                                 .icon("square-plus")
                                 .kind(ButtonKind::Outlined(None))
                                 .size(ButtonSize::Lg)
-                                .on_click(cx.listener(|this, _, _, cx| this.create_group(cx))),
+                                .on_click(cx.listener(|this, _, window, cx| this.create_group(window, cx))),
                         ),
                     ),
             )
@@ -835,7 +1125,10 @@ impl ScreenshotsPage {
         } else {
             shot.created_at.with_timezone(&Local).format("%b %-d, %Y, %-I:%M %p").to_string()
         };
-        let (s1, s2, s3, s4, s5) = (shot.clone(), shot.clone(), shot.clone(), shot.clone(), shot.clone());
+        let (s1, s2, s3, s4, s5, s6) = (shot.clone(), shot.clone(), shot.clone(), shot.clone(), shot.clone(), shot.clone());
+        let highlighted = self.highlighted.as_ref() == Some(&key);
+        let can_drag = self.prefs.group == GroupBy::Custom || (self.global() && self.prefs.group == GroupBy::Instance);
+        let dragged = self.drag.as_ref().is_some_and(|keys| keys.contains(&key));
         div()
             .id(group.clone())
             .group(group.clone())
@@ -843,13 +1136,37 @@ impl ScreenshotsPage {
             .flex_none()
             .w(width)
             .h(height)
+            .when(can_drag, |el| {
+                let mut keys = vec![key.clone()];
+                if selected {
+                    keys.extend(self.selected_shots().iter().map(key_of).filter(|k| *k != key));
+                }
+                let page = cx.weak_entity();
+                let path = shot.path.clone();
+                el.cursor(gpui::CursorStyle::OpenHand).on_drag(DraggedShots(keys), move |dragged, _, _, cx| {
+                    let keys = dragged.0.clone();
+                    let count = keys.len();
+                    let _ = page.update(cx, |this, cx| this.begin_drag(keys, cx));
+                    cx.new(|_| ShotDragPreview { path: path.clone(), width, count })
+                })
+            })
+            .when(dragged, |el| el.opacity(0.5))
             .rounded(px(12.))
             .overflow_hidden()
             .border_1()
-            .border_color(if selected { t.contrast } else { t.surface_5 })
+            .border_color(if highlighted {
+                t.brand
+            } else if selected {
+                t.contrast
+            } else {
+                t.surface_5
+            })
             .bg(t.surface_4)
             .shadow(vec![gpui::BoxShadow::new(px(0.), px(1.), gpui::hsla(0., 0., 0., 0.05)).blur_radius(px(2.))])
-            .cursor_pointer()
+            .when(highlighted, |el| {
+                el.shadow(vec![gpui::BoxShadow::new(px(0.), px(0.), t.brand).spread_radius(px(2.))])
+            })
+            .when(!can_drag, |el| el.cursor_pointer())
             .on_click(cx.listener(move |this, event: &ClickEvent, _, cx| {
                 if !this.selected.is_empty() || event.modifiers().shift {
                     this.toggle_selected(&s1, cx);
@@ -902,6 +1219,14 @@ impl ScreenshotsPage {
                                 .flex()
                                 .flex_none()
                                 .gap(px(4.))
+                                .child(
+                                    Button::icon_button(SharedString::from(format!("{group}-edit")), "edit", "Edit screenshot")
+                                        .kind(ButtonKind::Base)
+                                        .on_click(cx.listener(move |this, _, _, cx| {
+                                            cx.stop_propagation();
+                                            this.open_editor(&s6, cx);
+                                        })),
+                                )
                                 .child(
                                     Button::icon_button(
                                         SharedString::from(format!("{group}-copy")),
@@ -956,7 +1281,19 @@ impl ScreenshotsPage {
                             }),
                     ),
             )
-            .into_any_element()
+            .map(|card| {
+                if highlighted {
+                    // `animate-pulse`: opacity 1 → 0.5 → 1 every 2s.
+                    card.with_animation(
+                        SharedString::from(format!("{group}-pulse")),
+                        gpui::Animation::new(std::time::Duration::from_secs(2)).repeat(),
+                        |card, delta| card.opacity(1. - 0.5 * (delta * std::f32::consts::PI).sin()),
+                    )
+                    .into_any_element()
+                } else {
+                    card.into_any_element()
+                }
+            })
     }
 
     fn section(&self, group: &Group, width: gpui::Pixels, cols: usize, searching: bool, cx: &mut Context<Self>) -> AnyElement {
@@ -970,10 +1307,84 @@ impl ScreenshotsPage {
         let id = group.id.clone();
         let header_group: SharedString = format!("shots-header-{}", group.id).into();
         let custom = group.custom_id.clone().and_then(|id| self.groups.iter().find(|g| g.id == id).cloned());
+        let editing = self.editing.as_ref().filter(|e| Some(&e.group_id) == group.custom_id.as_ref());
+        let drop_target = matches!(self.prefs.group, GroupBy::Custom | GroupBy::Instance);
+        let show_outline = self.drop_group.as_deref() == Some(group.id.as_str()) && self.can_drop_on(group);
+
+        let title: AnyElement = match editing {
+            // `InlineEditableText` while editing: the field sizes to its text, underlined in
+            // contrast (red when the name is rejected), on the header's bottom edge.
+            Some(edit) => {
+                let text = edit.input.read(cx).text().to_string();
+                div()
+                    .id(SharedString::from(format!("{header_group}-title-edit")))
+                    .relative()
+                    .h(px(40.))
+                    .min_w(px(12.))
+                    .max_w(px(384.))
+                    .flex()
+                    .items_center()
+                    .border_b_1()
+                    .border_color(if edit.invalid { t.red } else { t.contrast })
+                    .text_base_tw()
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(t.base)
+                    .on_click(|_, _, cx| cx.stop_propagation())
+                    .on_action(cx.listener(|this, _: &crate::ui::Dismiss, _, cx| this.cancel_title_edit(cx)))
+                    .child(
+                        div()
+                            .whitespace_nowrap()
+                            .text_color(gpui::transparent_black())
+                            .child(if text.is_empty() { " ".to_string() } else { text }),
+                    )
+                    .child(div().absolute().inset_0().flex().items_center().child(edit.input.clone()))
+                    .into_any_element()
+            }
+            None => div()
+                .text_base_tw()
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(t.base)
+                .truncate()
+                .group_hover(header_group.clone(), |s| s.text_color(t.contrast))
+                .child(group.title.clone())
+                .into_any_element(),
+        };
+
+        let drop_id = group.id.clone();
+        let over_id = group.id.clone();
         div()
+            .id(SharedString::from(format!("shots-group-{}", group.id)))
+            .relative()
             .flex()
             .flex_col()
             .w_full()
+            .pb(px(12.))
+            .when(drop_target, |el| {
+                el.on_drag_move(cx.listener(move |this, event: &gpui::DragMoveEvent<DraggedShots>, _, cx| {
+                    let inside = event.bounds.contains(&event.event.position);
+                    if inside {
+                        this.set_drop_group(Some(over_id.clone()), cx);
+                    } else if this.drop_group.as_deref() == Some(over_id.as_str()) {
+                        this.set_drop_group(None, cx);
+                    }
+                }))
+                .on_drop(cx.listener(move |this, _: &DraggedShots, _, cx| this.drop_on(Some(drop_id.clone()), cx)))
+            })
+            .when(show_outline, |el| {
+                el.child(
+                    div()
+                        .absolute()
+                        .top_0()
+                        .bottom_0()
+                        .left(px(-8.))
+                        .right(px(-8.))
+                        .rounded(px(12.))
+                        .border_2()
+                        .border_dashed()
+                        .border_color(t.contrast)
+                        .opacity(0.4),
+                )
+            })
             .when(!hide_header, |el| {
                 el.child(
                     div()
@@ -989,6 +1400,7 @@ impl ScreenshotsPage {
                             div()
                                 .id(SharedString::from(format!("{header_group}-toggle")))
                                 .flex()
+                                .min_w_0()
                                 .items_center()
                                 .gap(px(8.))
                                 .cursor_pointer()
@@ -1002,17 +1414,11 @@ impl ScreenshotsPage {
                                     icon_sized(if open { "chevron-up" } else { "chevron-down" }, px(20.), t.secondary)
                                         .group_hover(header_group.clone(), |s| s.text_color(t.base)),
                                 )
-                                .child(
-                                    div()
-                                        .text_base_tw()
-                                        .font_weight(FontWeight::SEMIBOLD)
-                                        .text_color(t.base)
-                                        .group_hover(header_group.clone(), |s| s.text_color(t.contrast))
-                                        .child(group.title.clone()),
-                                )
+                                .child(title)
                                 .when(!group.shots.is_empty(), |el| {
                                     el.child(
                                         div()
+                                            .flex_none()
                                             .px(px(8.))
                                             .rounded_full()
                                             .border_1()
@@ -1037,7 +1443,10 @@ impl ScreenshotsPage {
                                         Button::icon_button(SharedString::from(format!("{header_group}-edit")), "edit", "Edit group name")
                                             .kind(ButtonKind::Quiet(None))
                                             .size(ButtonSize::Sm)
-                                            .on_click(cx.listener(move |this, _, _, cx| this.rename_group(rename.clone(), cx))),
+                                            .on_click(cx.listener(move |this, _, window, cx| {
+                                                cx.stop_propagation();
+                                                this.start_title_edit(&rename, window, cx)
+                                            })),
                                     )
                                     .child(
                                         Button::icon_button(SharedString::from(format!("{header_group}-delete")), "trash", "Delete group")
@@ -1050,7 +1459,17 @@ impl ScreenshotsPage {
                 )
             })
             .when(open && cards.is_empty() && group.custom_id.is_some(), |el| {
-                el.child(div().mt(px(10.)).text_sm_tw().text_color(t.secondary).child("Drag and drop to add screenshots."))
+                el.child(
+                    div()
+                        .mt(px(10.))
+                        .min_h(px(45.))
+                        .pl(px(2.))
+                        .pt(px(4.))
+                        .text_base_tw()
+                        .text_color(t.secondary)
+                        .opacity(0.8)
+                        .child("Drag and drop to add screenshots."),
+                )
             })
             .when(open && !cards.is_empty(), |el| {
                 el.child(div().when(!hide_header, |el| el.mt(px(10.))).flex().flex_wrap().gap(px(12.)).children(cards))
@@ -1097,7 +1516,7 @@ impl ScreenshotsPage {
                     .icon("square-plus")
                     .kind(ButtonKind::Quiet(None))
                     .disabled(busy)
-                    .on_click(cx.listener(|this, _, _, cx| this.create_group(cx))),
+                    .on_click(cx.listener(|this, _, window, cx| this.create_group(window, cx))),
             )
             .when(grouped, |el| {
                 el.child(
@@ -1132,6 +1551,9 @@ impl ScreenshotsPage {
 
 impl Render for ScreenshotsPage {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if self.drag.is_some() && !cx.has_active_drag() {
+            self.end_drag(cx);
+        }
         let viewport = window.viewport_size();
         let width = viewport.width - crate::shell::NAV_WIDTH - crate::shell::SIDEBAR_WIDTH - px(48.);
         let cols = if viewport.width >= px(1536.) {
@@ -1180,7 +1602,7 @@ impl Render for ScreenshotsPage {
             )
         } else {
             let sections: Vec<AnyElement> = groups.iter().map(|g| self.section(g, width, cols, searching, cx)).collect();
-            div().flex().flex_col().gap(px(12.)).children(sections).into_any_element()
+            div().flex().flex_col().children(sections).into_any_element()
         };
 
         let toolbar = has_shots.then(|| self.toolbar(cx));
@@ -1188,6 +1610,7 @@ impl Render for ScreenshotsPage {
         div()
             .relative()
             .size_full()
+            .on_drop(cx.listener(|this, _: &DraggedShots, _, cx| this.end_drag(cx)))
             .child(
                 div()
                     .id("screenshots-scroll")

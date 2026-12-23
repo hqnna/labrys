@@ -159,6 +159,8 @@ pub struct FriendsList {
     card_open_generation: u64,
     card_close_generation: u64,
     row_bounds: Rc<RefCell<HashMap<String, Bounds<Pixels>>>>,
+    /// Per `Section`, for the `ScrollFade` edges of its list.
+    section_scroll: [gpui::ScrollHandle; 5],
 }
 
 impl FriendsList {
@@ -197,6 +199,7 @@ impl FriendsList {
             card_open_generation: 0,
             card_close_generation: 0,
             row_bounds: Rc::default(),
+            section_scroll: Default::default(),
         };
         list.sync(cx);
         list
@@ -769,14 +772,42 @@ impl FriendsList {
             .flex_col()
             .child(button)
             .when(open, |el| {
+                // `ScrollFade`: the list's top and bottom 24px fade out while there is more to scroll.
+                let scroll = self.section_scroll[section.index()].clone();
+                let offset = -scroll.offset().y;
+                let max = scroll.max_offset().y;
+                let fade = |top: bool| {
+                    let (from, to) = (t.sidebar_fade, gpui::Hsla { a: 0., ..t.sidebar_fade });
+                    div()
+                        .absolute()
+                        .left_0()
+                        .right_0()
+                        .h(px(24.))
+                        .map(|el| if top { el.top_0() } else { el.bottom_0() })
+                        .bg(gpui::linear_gradient(
+                            if top { 180. } else { 0. },
+                            gpui::linear_color_stop(from, 0.),
+                            gpui::linear_color_stop(to, 1.),
+                        ))
+                };
                 el.child(
                     div()
-                        .id(("friends-section-rows", section.index()))
+                        .relative()
                         .mx(px(-16.))
-                        .max_h(SECTION_MAX_HEIGHT)
-                        .overflow_y_scroll()
-                        .on_scroll(cx.listener(|this, _, _, cx| this.close_card(cx)))
-                        .children(rows),
+                        .child(
+                            div()
+                                .id(("friends-section-rows", section.index()))
+                                .max_h(SECTION_MAX_HEIGHT)
+                                .overflow_y_scroll()
+                                .track_scroll(&scroll)
+                                .on_scroll(cx.listener(|this, _, _, cx| {
+                                    this.close_card(cx);
+                                    cx.notify();
+                                }))
+                                .children(rows),
+                        )
+                        .when(offset > px(0.5), |el| el.child(fade(true)))
+                        .when(max - offset > px(0.5), |el| el.child(fade(false))),
                 )
             })
             .into_any_element()
