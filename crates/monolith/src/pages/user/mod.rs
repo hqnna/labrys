@@ -512,7 +512,7 @@ impl UserPage {
                 .label("Edit")
                 .icon("edit")
                 .size(ButtonSize::Xl)
-                .on_click(|_, window, cx| crate::pages::settings::open(window, cx))
+                .on_click(|_, window, cx| crate::pages::settings::open_profile(window, cx))
         });
 
         div()
