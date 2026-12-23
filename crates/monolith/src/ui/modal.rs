@@ -280,6 +280,8 @@ impl RenderOnce for ModalFrame {
                     .when_some(self.title_element, |el, title| el.child(title))
                     .when(!has_title_element, |el| el.child(
                         div()
+                            .flex_1()
+                            .min_w_0()
                             .when(!stage, |el| {
                                 el.text_size(px(24.)).line_height(px(32.)).font_weight(FontWeight::SEMIBOLD)
                             })

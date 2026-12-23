@@ -119,6 +119,7 @@ pub fn card(
         .min_h(px(94.))
         .px(px(18.))
         .py(px(16.))
+        .rounded_t(px(19.))
         .bg(t.surface_3)
         .child(
             div()
@@ -190,6 +191,7 @@ pub fn card(
         .min_h(px(56.))
         .px(px(18.))
         .py(px(16.))
+        .rounded_b(px(19.))
         .bg(t.surface_2)
         .font_weight(FontWeight::SEMIBOLD)
         .text_color(t.secondary)

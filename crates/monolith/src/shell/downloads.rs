@@ -757,13 +757,26 @@ pub fn bar(tracker: &Entity<DownloadTracker>, cx: &mut App) -> Option<gpui::AnyE
         );
     }
 
+    // GPUI clips children to a rectangle, so the fill rounds its own corners to the bar's inner
+    // radius, and its right corners only once it reaches the bar's rounded end.
+    let fraction = if highlighted { 1. } else { progress.clamp(0., 1.) };
+    let inner_radius = px(11.);
+    let right_radius = BAR_BOUNDS
+        .get()
+        .map(|b| {
+            let inner = b.size.width - px(2.);
+            (inner_radius - (inner - inner * fraction)).max(px(0.))
+        })
+        .unwrap_or(if fraction >= 1. { inner_radius } else { px(0.) });
     el = el.h(px(32.)).rounded(px(12.)).max_w(px(384.)).child(
         div()
             .absolute()
             .top_0()
             .left_0()
             .bottom_0()
-            .w(relative(if highlighted { 1. } else { progress }))
+            .w(relative(fraction))
+            .rounded_l(inner_radius)
+            .rounded_r(right_radius)
             .when(active_count == 0 && !highlighted, |el| el.invisible())
             .bg(fill_color),
     );
@@ -792,7 +805,7 @@ pub fn bar(tracker: &Entity<DownloadTracker>, cx: &mut App) -> Option<gpui::AnyE
                 .child(div().flex().flex_none().size(px(16.)).items_center().justify_center().child(status_icon))
                 .child(div().ml(px(6.)).min_w_0().truncate().text_color(t.contrast).child(title))
                 .when(!rate.is_empty(), |el| {
-                    el.child(div().flex_none().ml(px(8.)).min_w(px(64.)).text_color(t.base).child(rate.clone()))
+                    el.child(div().flex_none().ml(px(8.)).w(px(68.)).text_right().text_color(t.base).child(rate.clone()))
                 }),
         );
     }
