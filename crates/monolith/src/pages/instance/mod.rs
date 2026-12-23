@@ -1,0 +1,497 @@
+//! The Instance page (`pages/instance/layout.vue`): header, tabs, and the tab pages.
+
+mod content;
+mod files;
+mod header;
+mod logs;
+mod screenshots;
+pub mod settings;
+mod worlds;
+
+pub use settings::open as instance_settings;
+
+use futures::StreamExt as _;
+use gpui::{
+    AnyElement, App, AppContext as _, Context, Entity, InteractiveElement, IntoElement,
+    ParentElement, Render, SharedString, StatefulInteractiveElement, Styled, Window, div,
+    prelude::FluentBuilder as _, px,
+};
+use theseus::event::AppEvent;
+
+use super::Crumb;
+use crate::router::{InstanceTab, Route};
+use crate::shell::replace_route;
+use crate::store::Store;
+use crate::theme::ActiveTheme as _;
+use crate::ui::{AvatarSource, Button, ButtonKind, ModalFrame, Tabs, close_modal, open_modal};
+
+pub struct InstancePage {
+    store: Entity<Store>,
+    id: String,
+    tab: InstanceTab,
+    content: Entity<content::ContentTab>,
+    files: Option<Entity<files::FilesTab>>,
+    screenshots: Option<Entity<screenshots::ScreenshotsTab>>,
+    worlds: Option<Entity<worlds::WorldsTab>>,
+    logs: Option<Entity<logs::LogsTab>>,
+    /// Set while `instance::run` is pending ("Starting...").
+    starting: bool,
+    /// Set after Stop is clicked until the process is gone ("Stopping...").
+    stopping: bool,
+}
+
+impl InstancePage {
+    pub fn new(route: Route, store: Entity<Store>, cx: &mut Context<Self>) -> Self {
+        let Route::Instance { id, tab } = route else { unreachable!("instance page for {route:?}") };
+        cx.observe(&store, |this, store, cx| {
+            if this.stopping && !store.read(cx).is_running(&this.id) {
+                this.stopping = false;
+            }
+            cx.notify();
+        })
+        .detach();
+        let content = cx.new(|cx| content::ContentTab::new(id.clone(), cx));
+        let mut page = Self {
+            store,
+            id,
+            tab,
+            content,
+            files: None,
+            screenshots: None,
+            worlds: None,
+            logs: None,
+            starting: false,
+            stopping: false,
+        };
+        page.ensure_tab(cx);
+        page
+    }
+
+    /// Whether this page can show `route` itself (e.g. a tab change), instead of being rebuilt.
+    pub fn accepts(&mut self, route: &Route, cx: &mut Context<Self>) -> bool {
+        match route {
+            Route::Instance { id, tab } if *id == self.id => {
+                self.tab = *tab;
+                self.ensure_tab(cx);
+                cx.notify();
+                true
+            }
+            _ => false,
+        }
+    }
+
+    fn ensure_tab(&mut self, cx: &mut Context<Self>) {
+        let id = self.id.clone();
+        match self.tab {
+            InstanceTab::Content => {}
+            InstanceTab::Files => {
+                if self.files.is_none() {
+                    self.files = Some(cx.new(|cx| files::FilesTab::new(id, cx)));
+                }
+            }
+            InstanceTab::Screenshots => {
+                if self.screenshots.is_none() {
+                    self.screenshots = Some(cx.new(|cx| screenshots::ScreenshotsTab::new(id, cx)));
+                }
+            }
+            InstanceTab::Worlds => {
+                if self.worlds.is_none() {
+                    self.worlds = Some(cx.new(|cx| worlds::WorldsTab::new(id, cx)));
+                }
+            }
+            InstanceTab::Logs => {
+                if self.logs.is_none() {
+                    self.logs = Some(cx.new(|cx| logs::LogsTab::new(id, cx)));
+                }
+            }
+        }
+    }
+
+    pub fn breadcrumbs(&self, cx: &App) -> Vec<Crumb> {
+        let store = self.store.read(cx);
+        match store.instance(&self.id) {
+            Some(meta) => vec![
+                Crumb::new(meta.instance.name.clone())
+                    .avatar(AvatarSource::from_icon(meta.instance.icon_path.as_deref())),
+            ],
+            None => vec![Crumb::new("Loading...")],
+        }
+    }
+
+    /// Content that replaces the right sidebar's default sections, if any.
+    pub fn sidebar(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> Option<AnyElement> {
+        None
+    }
+
+    /// The tabs shown on instance pages, per the app's "show … tab" settings.
+    fn visible_tabs(store: &Store) -> Vec<(InstanceTab, &'static str, &'static str)> {
+        let (files, screenshots, worlds) = store
+            .settings
+            .as_ref()
+            .map(|s| (s.show_files_tab_in_instances, s.show_screenshots_tab_in_instances, s.show_worlds_tab_in_instances))
+            .unwrap_or((true, false, true));
+        let mut tabs = vec![(InstanceTab::Content, "Content", "boxes")];
+        if files {
+            tabs.push((InstanceTab::Files, "Files", "folder-open"));
+        }
+        if screenshots {
+            tabs.push((InstanceTab::Screenshots, "Screenshots", "image"));
+        }
+        if worlds {
+            tabs.push((InstanceTab::Worlds, "Quickplay", "play"));
+        }
+        tabs.push((InstanceTab::Logs, "Logs", "terminal-square"));
+        tabs
+    }
+
+    pub(super) fn play(&mut self, cx: &mut Context<Self>) {
+        if self.starting || !require_minecraft_account(cx) {
+            return;
+        }
+        self.starting = true;
+        cx.notify();
+        let id = self.id.clone();
+        let task = crate::backend::run(async move {
+            theseus::instance::run(&id, theseus::instance::QuickPlayType::None).await
+        });
+        cx.spawn(async move |this, cx| {
+            let result = task.await;
+            this.update(cx, |this, cx| {
+                this.starting = false;
+                if let Err(error) = result {
+                    show_error("Couldn't launch the instance", &error, cx);
+                }
+                cx.notify();
+            })
+        })
+        .detach();
+    }
+
+    pub(super) fn stop(&mut self, cx: &mut Context<Self>) {
+        self.stopping = true;
+        cx.notify();
+        let id = self.id.clone();
+        let task = crate::backend::run(async move { theseus::instance::kill(&id).await });
+        cx.spawn(async move |this, cx| {
+            let result = task.await;
+            this.update(cx, |this, cx| {
+                if let Err(error) = result {
+                    this.stopping = false;
+                    show_error("Couldn't stop the instance", &error, cx);
+                }
+                cx.notify();
+            })
+        })
+        .detach();
+    }
+
+    pub(super) fn repair(&mut self, cx: &mut Context<Self>) {
+        let id = self.id.clone();
+        let task = crate::backend::run(async move { theseus::install::install_existing_instance(id, true).await });
+        cx.spawn(async move |_, cx| {
+            if let Err(error) = task.await {
+                cx.update(|cx| show_error("Couldn't repair the instance", &error, cx));
+            }
+        })
+        .detach();
+    }
+}
+
+impl Render for InstancePage {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let store = self.store.read(cx);
+        let Some(meta) = store.instance(&self.id).cloned() else {
+            return div().id("instance-page").size_full().into_any_element();
+        };
+        let tabs = Self::visible_tabs(store);
+        // A hidden tab falls back to Content, like the original's redirect.
+        if !tabs.iter().any(|(tab, ..)| *tab == self.tab) {
+            self.tab = InstanceTab::Content;
+        }
+        let selected = tabs.iter().position(|(tab, ..)| *tab == self.tab).unwrap_or(0);
+        let header = header::render(self, &meta, window, cx);
+
+        let id = self.id.clone();
+        let tab_ids: Vec<InstanceTab> = tabs.iter().map(|(tab, ..)| *tab).collect();
+        let weak = cx.weak_entity();
+        let mut nav = Tabs::new("instance-tabs", selected).on_select(move |i, _, _, cx| {
+            let tab = tab_ids[i];
+            let _ = weak.update(cx, |this, cx| {
+                this.tab = tab;
+                this.ensure_tab(cx);
+                cx.notify();
+            });
+            replace_route(Route::Instance { id: id.clone(), tab }, cx);
+        });
+        for (_, label, icon) in &tabs {
+            nav = nav.tab(*label, Some(icon));
+        }
+
+        let fill = self.tab == InstanceTab::Logs;
+        let body: AnyElement = match self.tab {
+            InstanceTab::Content => self.content.clone().into_any_element(),
+            InstanceTab::Files => self.files.clone().map(|e| e.into_any_element()).unwrap_or_else(|| div().into_any_element()),
+            InstanceTab::Screenshots => {
+                self.screenshots.clone().map(|e| e.into_any_element()).unwrap_or_else(|| div().into_any_element())
+            }
+            InstanceTab::Worlds => self.worlds.clone().map(|e| e.into_any_element()).unwrap_or_else(|| div().into_any_element()),
+            InstanceTab::Logs => self.logs.clone().map(|e| e.into_any_element()).unwrap_or_else(|| div().into_any_element()),
+        };
+
+        let selection_bar = if self.tab == InstanceTab::Content {
+            self.content.update(cx, |content, cx| content.selection_bar(cx))
+        } else {
+            None
+        };
+        let page = div()
+            .id("instance-page")
+            .size_full()
+            .overflow_y_scroll()
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .min_h_full()
+                    .child(header)
+                    .child(div().px(px(24.)).pb(px(16.)).flex().child(nav))
+                    .child(
+                        div()
+                            .px(px(24.))
+                            .pb(px(24.))
+                            .flex()
+                            .flex_col()
+                            .when(fill, |el| el.flex_1())
+                            .child(body),
+                    ),
+            );
+        div().relative().size_full().child(page).children(selection_bar).into_any_element()
+    }
+}
+
+/// Forwards theseus events to `f` for as long as the entity lives.
+pub(super) fn listen<T: 'static>(cx: &mut Context<T>, f: impl Fn(&mut T, &AppEvent, &mut Context<T>) + 'static) {
+    let mut rx = theseus::EventState::get().subscribe();
+    let (tx, mut events) = futures::channel::mpsc::unbounded();
+    let forwarder = crate::backend::runtime().spawn(async move {
+        loop {
+            match rx.recv().await {
+                Ok(event) => {
+                    if tx.unbounded_send(event).is_err() {
+                        break;
+                    }
+                }
+                Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => continue,
+                Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
+            }
+        }
+    });
+    cx.spawn(async move |this, cx| {
+        while let Some(event) = events.next().await {
+            if this.update(cx, |this, cx| f(this, &event, cx)).is_err() {
+                break;
+            }
+        }
+        forwarder.abort();
+    })
+    .detach();
+}
+
+/// Whether an event says this instance's files or metadata changed.
+pub(super) fn is_instance_event(event: &AppEvent, id: &str) -> bool {
+    matches!(event, AppEvent::Instance(payload) if payload.instance_id == id)
+}
+
+/// `EmptyState.vue`: dotted backdrop, 72px icon, heading, description, and action buttons.
+pub(super) fn empty_state(
+    icon: &str,
+    heading: &str,
+    description: &str,
+    actions: Vec<AnyElement>,
+    cx: &App,
+) -> AnyElement {
+    let t = cx.theme();
+    div()
+        .relative()
+        .mx_auto()
+        .w_full()
+        .max_w(px(448.))
+        .flex()
+        .flex_col()
+        .items_center()
+        .px(px(16.))
+        .pt(px(160.))
+        .pb(px(63.))
+        .child(crate::pages::home::dot_pattern(px(-31.)))
+        .child(crate::ui::icon_sized(icon, px(72.), t.base))
+        .child(
+            div()
+                .mt(px(24.))
+                .flex()
+                .flex_col()
+                .items_center()
+                .gap(px(8.))
+                .child(crate::ui::heading(heading.to_string(), cx))
+                .child(
+                    div()
+                        .text_size(px(16.))
+                        .line_height(px(24.))
+                        .text_color(t.base)
+                        .text_center()
+                        .child(description.to_string()),
+                ),
+        )
+        .when(!actions.is_empty(), |el| {
+            el.child(div().mt(px(24.)).flex().flex_wrap().justify_center().gap(px(8.)).children(actions))
+        })
+        .into_any_element()
+}
+
+/// A `DropdownFilterBar` quick-filter pill (compact): an `sm` ButtonFrame with `h-8 !px-3 !rounded-xl
+/// !gap-1.5 !font-medium`, outlined with primary text when off and `base` (surface-4, contrast) when on.
+pub(super) fn quick_filter(id: impl Into<gpui::ElementId>, label: &str, icon: Option<&str>, on: bool, cx: &App) -> gpui::Stateful<gpui::Div> {
+    let t = cx.theme();
+    div()
+        .id(id)
+        .flex()
+        .flex_none()
+        .items_center()
+        .gap(px(6.))
+        .h(px(32.))
+        .px(px(12.))
+        .rounded(px(12.))
+        .border_1()
+        .text_size(px(14.))
+        .line_height(px(20.))
+        .font_weight(gpui::FontWeight::MEDIUM)
+        .text_color(if on { t.contrast } else { t.base })
+        .cursor_pointer()
+        .when(on, |el| el.bg(t.surface_4).border_color(gpui::transparent_black()))
+        .when(!on, |el| el.border_color(t.surface_5))
+        .hover(|s| s.bg(t.surface_4))
+        .when_some(icon, |el, icon| el.child(crate::ui::icon_sized(icon, px(16.), t.base)))
+        .child(label.to_string())
+}
+
+/// `SplitButton`: a primary button joined to a menu button (`ButtonGroup`: squared inner corners, 1px seam).
+pub(super) fn split_button(main: Button, menu: Button) -> gpui::Div {
+    div().flex().items_center().gap(px(1.)).child(main.square_right()).child(menu.square_left())
+}
+
+/// Shows "Minecraft required" and returns false when no Minecraft account is signed in.
+pub(super) fn require_minecraft_account(cx: &mut App) -> bool {
+    if crate::shell::store(cx).read(cx).active_account().is_some() {
+        return true;
+    }
+    let view = cx.new(|_| MinecraftRequiredModal);
+    open_modal(view, cx);
+    false
+}
+
+/// `MinecraftRequiredModal` (the original's Steve artwork is omitted).
+pub struct MinecraftRequiredModal;
+
+impl Render for MinecraftRequiredModal {
+    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let t = cx.theme();
+        ModalFrame::new("Minecraft required").width(px(544.)).child(
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(24.))
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap(px(12.))
+                        .child(
+                            div()
+                                .text_size(px(20.))
+                                .line_height(px(28.))
+                                .font_weight(gpui::FontWeight::SEMIBOLD)
+                                .text_color(t.contrast)
+                                .child("Sign in to a Microsoft account"),
+                        )
+                        .child(div().text_color(t.secondary).child(
+                            "You need a Microsoft account that owns Minecraft before you can launch and play.",
+                        )),
+                )
+                .child(
+                    div()
+                        .flex()
+                        .gap(px(8.))
+                        .child(
+                            div().flex_1().child(
+                                Button::new("mc-required-support")
+                                    .label("Get support")
+                                    .icon("messages-square")
+                                    .full_width()
+                                    .on_click(|_, _, _| {
+                                        let _ = open::that_detached("https://support.modrinth.com");
+                                    }),
+                            ),
+                        )
+                        .child(
+                            div().flex_1().child(
+                                Button::new("mc-required-sign-in")
+                                    .label("Sign in to Microsoft")
+                                    .kind(ButtonKind::Colored(crate::ui::ButtonColor::Brand))
+                                    .full_width()
+                                    .on_click(|_, window, cx| {
+                                        close_modal(cx);
+                                        crate::pages::accounts::minecraft_sign_in(window, cx);
+                                    }),
+                            ),
+                        ),
+                )
+                .child(
+                    div()
+                        .flex()
+                        .justify_center()
+                        .gap(px(4.))
+                        .text_size(px(14.))
+                        .text_color(t.secondary)
+                        .child("Don’t have an account?")
+                        .child(
+                            div()
+                                .id("mc-required-get")
+                                .text_color(t.blue)
+                                .cursor_pointer()
+                                .hover(|s| s.underline())
+                                .on_click(|_, _, _| {
+                                    let _ = open::that_detached("https://www.minecraft.net/store/minecraft-java-bedrock-edition-pc");
+                                })
+                                .child("Get Minecraft"),
+                        ),
+                ),
+        )
+    }
+}
+
+/// A modal with an error message and a Close button (`ErrorModal.vue`, simplified).
+pub struct ErrorModal {
+    title: SharedString,
+    message: SharedString,
+}
+
+pub fn show_error(title: &str, error: &anyhow::Error, cx: &mut App) {
+    let view = cx.new(|_| ErrorModal { title: title.to_string().into(), message: format!("{error:#}").into() });
+    open_modal(view, cx);
+}
+
+impl Render for ErrorModal {
+    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let t = cx.theme();
+        ModalFrame::new(self.title.clone())
+            .width(px(560.))
+            .child(div().text_color(t.base).child(self.message.clone()))
+            .actions(
+                div().flex().justify_end().child(
+                    Button::new("error-close")
+                        .label("Close")
+                        .icon("x")
+                        .kind(ButtonKind::Base)
+                        .on_click(|_, _, cx| close_modal(cx)),
+                ),
+            )
+    }
+}

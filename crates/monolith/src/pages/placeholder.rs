@@ -40,8 +40,6 @@ impl Render for PlaceholderPage {
     }
 }
 
-pub fn instance_settings(_id: &str, _window: &mut Window, _cx: &mut App) {}
-
 /// A confirmation dialog with Cancel and a red confirm button.
 pub struct ConfirmModal {
     pub title: SharedString,

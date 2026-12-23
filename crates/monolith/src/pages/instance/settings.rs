@@ -1,0 +1,2272 @@
+//! The instance settings modal (`features/instances/settings-modal`): a `TabbedModal` with the
+//! instance's General, Installation, Troubleshooting, Sandboxing, Java, Window, hooks and syncing tabs.
+
+use std::cell::Cell;
+use std::collections::{HashMap, HashSet};
+use std::path::PathBuf;
+use std::rc::Rc;
+use std::time::Duration;
+
+use gpui::{
+    AnyElement, App, AppContext as _, Bounds, ClickEvent, ClipboardItem, Context, Entity, FontWeight,
+    InteractiveElement, IntoElement, MouseButton, MouseDownEvent, MouseMoveEvent, ParentElement,
+    PathPromptOptions, Pixels, Render, SharedString, StatefulInteractiveElement, Styled, Window, canvas,
+    div, prelude::FluentBuilder as _, px,
+};
+use theseus::prelude::*;
+
+use crate::store::Store;
+use crate::theme::ActiveTheme as _;
+use crate::ui::{
+    Avatar, AvatarSource, Button, ButtonColor, ButtonKind, Checkbox, Dropdown, InputEvent, InputFrame,
+    MenuItem, TextInput, Toggle, close_modal, icon_sized, open_menu, open_modal,
+};
+
+/// Opens the settings modal for instance `id` on the General tab.
+pub fn open(id: &str, _window: &mut Window, cx: &mut App) {
+    let store = crate::shell::store(cx);
+    let id = id.to_string();
+    let view = cx.new(|cx| InstanceSettings::new(id, store, cx));
+    open_modal(view, cx);
+}
+
+/// Prompts for an image and sets it as the instance icon.
+pub fn pick_icon(id: &str, cx: &mut App) {
+    let id = id.to_string();
+    let receiver = cx.prompt_for_paths(PathPromptOptions {
+        files: true,
+        directories: false,
+        multiple: false,
+        prompt: Some("Select icon".into()),
+    });
+    cx.spawn(async move |cx| {
+        let Ok(Ok(Some(paths))) = receiver.await else { return };
+        let Some(path) = paths.into_iter().next() else { return };
+        let result =
+            crate::backend::run(async move { theseus::instance::edit_icon(&id, Some(&path)).await }).await;
+        if let Err(error) = result {
+            cx.update(|cx| super::show_error("Couldn't change the icon", &error, cx));
+        }
+    })
+    .detach();
+}
+
+/// Clears the instance icon.
+pub fn remove_icon(id: &str) {
+    let id = id.to_string();
+    let _ = crate::backend::run(async move { theseus::instance::edit_icon(&id, None).await });
+}
+
+/// Duplicates the instance (`install_duplicate_instance`); the copy shows up in the library.
+pub fn duplicate(id: &str, cx: &mut App) {
+    let id = id.to_string();
+    let task = crate::backend::run(async move { theseus::install::duplicate_instance(id, None, None).await });
+    cx.spawn(async move |cx| {
+        if let Err(error) = task.await {
+            cx.update(|cx| super::show_error("Couldn't duplicate the instance", &error, cx));
+        }
+    })
+    .detach();
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Tab {
+    General,
+    Installation,
+    Troubleshooting,
+    Sandboxing,
+    Java,
+    Window,
+    Hooks,
+    Syncing,
+}
+
+impl Tab {
+    fn label(self) -> &'static str {
+        match self {
+            Tab::General => "General",
+            Tab::Installation => "Installation",
+            Tab::Troubleshooting => "Troubleshooting",
+            Tab::Sandboxing => "Sandboxing",
+            Tab::Java => "Java and memory",
+            Tab::Window => "Window",
+            Tab::Hooks => "Launch hooks",
+            Tab::Syncing => "Syncing",
+        }
+    }
+
+    fn icon(self) -> &'static str {
+        match self {
+            Tab::General => "info",
+            Tab::Installation => "wrench",
+            Tab::Troubleshooting => "bug",
+            Tab::Sandboxing => "shield",
+            Tab::Java => "coffee",
+            Tab::Window => "window",
+            Tab::Hooks => "code",
+            Tab::Syncing => "settings-2",
+        }
+    }
+}
+
+const CATEGORIES: [(&str, &[Tab]); 2] = [
+    ("Instance", &[Tab::General, Tab::Installation, Tab::Troubleshooting]),
+    ("Game", &[Tab::Sandboxing, Tab::Java, Tab::Window, Tab::Hooks, Tab::Syncing]),
+];
+
+/// A group of fields saved together, with its own "app defaults vs custom" source.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+enum Group {
+    Name,
+    Java,
+    Window,
+    Hooks,
+    Sandbox,
+    /// Syncing is "custom" when any option synced in the app is turned off for this instance.
+    Sync,
+}
+
+/// The "Edit installation" form state.
+struct InstallEdit {
+    loader: ModLoader,
+    game_version: Option<String>,
+    loader_version: Option<String>,
+    saving: bool,
+}
+
+pub struct InstanceSettings {
+    id: String,
+    store: Entity<Store>,
+    tab: Tab,
+    name: Entity<TextInput>,
+    java_path: Entity<TextInput>,
+    java_args: Entity<TextInput>,
+    env_vars: Entity<TextInput>,
+    memory_input: Entity<TextInput>,
+    width: Entity<TextInput>,
+    height: Entity<TextInput>,
+    pre_launch: Entity<TextInput>,
+    wrapper: Entity<TextInput>,
+    post_exit: Entity<TextInput>,
+    extra_path: Entity<TextInput>,
+    memory_mb: u32,
+    max_memory_mb: u32,
+    fullscreen: bool,
+    sandbox: SandboxSettings,
+    recommended_java: Option<u32>,
+    /// The app's Java for the recommended version, shown when no path is set.
+    default_java: Option<String>,
+    /// Whether the Java at the effective path works (`jre_get_jre`); `None` while unknown.
+    java_valid: Option<bool>,
+    global_sync: Option<theseus::instance::GlobalSyncedOptions>,
+    groups: Vec<theseus::instance::InstanceGroup>,
+    /// Groups switched to "custom" whose saved values may still all be unset.
+    pinned: HashSet<Group>,
+    /// Debounce generations per group; only the latest scheduled save commits.
+    generations: HashMap<Group, u64>,
+    /// Inputs filled programmatically whose next `Changed` event must not trigger a save.
+    ignore_change: HashSet<gpui::EntityId>,
+    install_edit: Option<InstallEdit>,
+    game_versions: Option<Vec<String>>,
+    loader_manifests: HashMap<&'static str, theseus::metadata::Manifest>,
+    duplicating: bool,
+    deleting: bool,
+    copying_list: bool,
+    copied_list: bool,
+    exporting_debug: bool,
+}
+
+fn input(placeholder: &str, text: String, cx: &mut Context<InstanceSettings>) -> Entity<TextInput> {
+    let placeholder = placeholder.to_string();
+    cx.new(|cx| {
+        let mut input = TextInput::new(placeholder, cx);
+        input.set_text(text, cx);
+        input
+    })
+}
+
+fn join_env(vars: &[(String, String)]) -> String {
+    vars.iter().map(|(k, v)| format!("{k}={v}")).collect::<Vec<_>>().join(" ")
+}
+
+fn parse_env(text: &str) -> Vec<(String, String)> {
+    text.split_whitespace()
+        .filter_map(|pair| pair.split_once('=').map(|(k, v)| (k.to_string(), v.to_string())))
+        .collect()
+}
+
+fn parse_args(text: &str) -> Vec<String> {
+    text.split_whitespace().map(str::to_string).collect()
+}
+
+/// Resolves the loader versions offered for `game_version` (`resolveLoaderVersions`).
+fn loader_versions(manifest: &theseus::metadata::Manifest, game_version: &str) -> Vec<String> {
+    let entry = manifest.game_versions.iter().find(|v| v.id == game_version);
+    if let Some(group) = entry.and_then(|e| e.version_group.as_ref()) {
+        return manifest
+            .version_groups
+            .iter()
+            .find(|g| &g.id == group)
+            .map(|g| g.loaders.iter().map(|l| l.id.clone()).collect())
+            .unwrap_or_default();
+    }
+    if let Some(placeholder) = manifest.game_versions.iter().find(|v| v.id == "${modrinth.gameVersion}") {
+        return placeholder.loaders.iter().map(|l| l.id.clone()).collect();
+    }
+    entry.map(|e| e.loaders.iter().map(|l| l.id.clone()).collect()).unwrap_or_default()
+}
+
+impl InstanceSettings {
+    fn new(id: String, store: Entity<Store>, cx: &mut Context<Self>) -> Self {
+        cx.observe(&store, |_, _, cx| cx.notify()).detach();
+        let (meta, settings) = {
+            let s = store.read(cx);
+            (s.instance(&id).cloned(), s.settings.clone())
+        };
+        let lo = meta.as_ref().map(|m| m.launch_overrides.clone());
+        let lo = lo.as_ref();
+        let name = meta.as_ref().map(|m| m.instance.name.clone()).unwrap_or_default();
+
+        let app_memory = settings.as_ref().map(|s| s.memory.maximum).unwrap_or(2048);
+        let memory_mb = lo.and_then(|l| l.memory).map(|m| m.maximum).unwrap_or(app_memory);
+        let java_args = lo
+            .and_then(|l| l.extra_launch_args.clone())
+            .or_else(|| settings.as_ref().map(|s| s.extra_launch_args.clone()))
+            .unwrap_or_default()
+            .join(" ");
+        let env = lo
+            .and_then(|l| l.custom_env_vars.clone())
+            .or_else(|| settings.as_ref().map(|s| s.custom_env_vars.clone()))
+            .unwrap_or_default();
+        let resolution = lo
+            .and_then(|l| l.game_resolution)
+            .or_else(|| settings.as_ref().map(|s| s.game_resolution))
+            .unwrap_or(WindowSize(854, 480));
+        let fullscreen = lo
+            .and_then(|l| l.force_fullscreen)
+            .or_else(|| settings.as_ref().map(|s| s.force_fullscreen))
+            .unwrap_or(false);
+        let hooks_custom = lo.is_some_and(|l| {
+            l.hooks.pre_launch.is_some() || l.hooks.wrapper.is_some() || l.hooks.post_exit.is_some()
+        });
+        let hooks = if hooks_custom {
+            lo.map(|l| l.hooks.clone()).unwrap_or_default()
+        } else {
+            settings.as_ref().map(|s| s.hooks.clone()).unwrap_or_default()
+        };
+        let sandbox_defaults = settings.as_ref().map(|s| s.sandbox.clone()).unwrap_or_default();
+        let sandbox = lo.map(|l| l.sandbox.apply(sandbox_defaults.clone())).unwrap_or(sandbox_defaults);
+
+        let this = Self {
+            name: input("Enter name...", name, cx),
+            java_path: input(
+                "/path/to/java",
+                lo.and_then(|l| l.java_path.clone()).unwrap_or_default(),
+                cx,
+            ),
+            java_args: input("Enter Java arguments...", java_args, cx),
+            env_vars: input("Enter environmental variables...", join_env(&env), cx),
+            memory_input: input("", memory_mb.to_string(), cx),
+            width: input("Enter width...", resolution.0.to_string(), cx),
+            height: input("Enter height...", resolution.1.to_string(), cx),
+            pre_launch: input("Enter pre-launch command...", hooks.pre_launch.clone().unwrap_or_default(), cx),
+            wrapper: input("Enter wrapper command...", hooks.wrapper.clone().unwrap_or_default(), cx),
+            post_exit: input("Enter post-exit command...", hooks.post_exit.clone().unwrap_or_default(), cx),
+            extra_path: input("Path to folder...", String::new(), cx),
+            memory_mb,
+            max_memory_mb: 16384,
+            fullscreen,
+            sandbox,
+            recommended_java: None,
+            default_java: None,
+            java_valid: None,
+            global_sync: None,
+            groups: Vec::new(),
+            pinned: HashSet::new(),
+            generations: HashMap::new(),
+            ignore_change: HashSet::new(),
+            install_edit: None,
+            game_versions: None,
+            loader_manifests: HashMap::new(),
+            duplicating: false,
+            deleting: false,
+            copying_list: false,
+            copied_list: false,
+            exporting_debug: false,
+            id,
+            store,
+            tab: Tab::General,
+        };
+        this.watch(&this.name.clone(), Group::Name, cx);
+        for input in [this.java_path.clone(), this.java_args.clone(), this.env_vars.clone()] {
+            this.watch(&input, Group::Java, cx);
+        }
+        let memory = this.memory_input.clone();
+        cx.subscribe(&memory, |this, input, event: &InputEvent, cx| {
+            if !matches!(event, InputEvent::Changed) || this.ignore_change.remove(&input.entity_id()) {
+                return;
+            }
+            if let Ok(value) = input.read(cx).text().trim().parse::<u32>() {
+                this.memory_mb = value.clamp(512, this.max_memory_mb.max(512));
+                this.schedule(Group::Java, cx);
+            }
+        })
+        .detach();
+        for input in [this.width.clone(), this.height.clone()] {
+            this.watch(&input, Group::Window, cx);
+        }
+        for input in [this.pre_launch.clone(), this.wrapper.clone(), this.post_exit.clone()] {
+            this.watch(&input, Group::Hooks, cx);
+        }
+
+        let id = this.id.clone();
+        let task = crate::backend::run(async move {
+            let max = theseus::jre::get_max_memory().await.ok().map(|kib| (kib / 1024) as u32);
+            let java = theseus::instance::get_recommended_java_version(&id).await.ok();
+            let groups = theseus::instance::list_groups().await.unwrap_or_default();
+            let default_java = match java {
+                Some(major) => theseus::jre::get_java_versions()
+                    .await
+                    .ok()
+                    .and_then(|versions| versions.get(&major).map(|v| v.path.clone())),
+                None => None,
+            };
+            let global = theseus::instance::get_global_synced_options().await.ok();
+            Ok((max, java, groups, default_java, global))
+        });
+        cx.spawn(async move |this, cx| {
+            let Ok((max, java, groups, default_java, global)) = task.await else { return Ok(()) };
+            this.update(cx, |this, cx| {
+                if let Some(max) = max {
+                    this.max_memory_mb = max;
+                }
+                this.recommended_java = java;
+                this.groups = groups;
+                this.global_sync = global;
+                if let Some(path) = &default_java {
+                    let input = this.java_path.clone();
+                    input.update(cx, |input, _| input.set_placeholder(path.clone()));
+                }
+                this.default_java = default_java;
+                this.check_java(cx);
+                cx.notify();
+            })
+        })
+        .detach();
+        this
+    }
+
+    fn watch(&self, input: &Entity<TextInput>, group: Group, cx: &mut Context<Self>) {
+        cx.subscribe(input, move |this, input, event: &InputEvent, cx| {
+            if matches!(event, InputEvent::Changed) && !this.ignore_change.remove(&input.entity_id()) {
+                this.schedule(group, cx);
+            }
+        })
+        .detach();
+    }
+
+    /// Sets an input's text without treating it as a user edit.
+    fn set_input(&mut self, input: &Entity<TextInput>, text: String, cx: &mut Context<Self>) {
+        if input.read(cx).text() == text {
+            return;
+        }
+        self.ignore_change.insert(input.entity_id());
+        input.update(cx, |input, cx| input.set_text(text, cx));
+    }
+
+    /// Saves `group` 500ms after the last change (`SAVE_DEBOUNCE_MS`).
+    fn schedule(&mut self, group: Group, cx: &mut Context<Self>) {
+        if group != Group::Name {
+            self.pinned.insert(group);
+        }
+        let generation = self.generations.entry(group).or_default();
+        *generation += 1;
+        let generation = *generation;
+        cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(Duration::from_millis(500)).await;
+            this.update(cx, |this, cx| {
+                if this.generations.get(&group) == Some(&generation) {
+                    this.commit(group, cx);
+                }
+            })
+        })
+        .detach();
+    }
+
+    fn meta<'a>(&self, cx: &'a App) -> Option<&'a InstanceMetadata> {
+        self.store.read(cx).instance(&self.id)
+    }
+
+    /// Whether `group` uses per-instance values rather than the app defaults.
+    fn is_custom(&self, group: Group, cx: &App) -> bool {
+        if self.pinned.contains(&group) {
+            return true;
+        }
+        let Some(lo) = self.meta(cx).map(|m| &m.launch_overrides) else { return false };
+        match group {
+            Group::Name => true,
+            Group::Java => {
+                lo.java_path.is_some()
+                    || lo.extra_launch_args.is_some()
+                    || lo.custom_env_vars.is_some()
+                    || lo.memory.is_some()
+            }
+            Group::Window => lo.force_fullscreen.is_some() || lo.game_resolution.is_some(),
+            Group::Hooks => lo.hooks.pre_launch.is_some() || lo.hooks.wrapper.is_some() || lo.hooks.post_exit.is_some(),
+            Group::Sandbox => !lo.sandbox.is_empty(),
+            Group::Sync => !self.unsynced(cx).is_empty(),
+        }
+    }
+
+    /// Options synced in the app but turned off for this instance (`unsyncedOptions`).
+    fn unsynced(&self, cx: &App) -> Vec<InstanceSyncedOption> {
+        let (Some(global), Some(meta)) = (self.global_sync.as_ref(), self.meta(cx)) else { return Vec::new() };
+        sync_rows()
+            .into_iter()
+            .filter(|(option, ..)| option.is_available())
+            .filter(|(option, ..)| global_synced(global, *option) && !instance_synced(&meta.synced_options, *option))
+            .map(|(option, ..)| option)
+            .collect()
+    }
+
+    /// Writes the current field values of `group` to the instance.
+    fn commit(&mut self, group: Group, cx: &mut Context<Self>) {
+        let text = |input: &Entity<TextInput>, cx: &App| input.read(cx).text().trim().to_string();
+        let non_empty = |s: String| if s.is_empty() { None } else { Some(s) };
+        let mut patch = EditInstance::default();
+        let mut overrides = InstanceLaunchOverridesPatch::default();
+        match group {
+            Group::Sync => return,
+            Group::Name => {
+                let name = text(&self.name, cx);
+                if name.is_empty() {
+                    return;
+                }
+                patch.name = Some(name);
+            }
+            Group::Java => {
+                overrides.java_path = Some(non_empty(text(&self.java_path, cx)));
+                overrides.extra_launch_args = Some(Some(parse_args(&text(&self.java_args, cx))));
+                overrides.custom_env_vars = Some(Some(parse_env(&text(&self.env_vars, cx))));
+                overrides.memory = Some(Some(MemorySettings { maximum: self.memory_mb }));
+                self.check_java(cx);
+            }
+            Group::Window => {
+                let width = text(&self.width, cx).parse::<u16>().unwrap_or(854);
+                let height = text(&self.height, cx).parse::<u16>().unwrap_or(480);
+                overrides.force_fullscreen = Some(Some(self.fullscreen));
+                overrides.game_resolution = Some(Some(WindowSize(width, height)));
+            }
+            Group::Hooks => {
+                overrides.hooks = Some(Hooks {
+                    pre_launch: non_empty(text(&self.pre_launch, cx)),
+                    wrapper: non_empty(text(&self.wrapper, cx)),
+                    post_exit: non_empty(text(&self.post_exit, cx)),
+                });
+            }
+            Group::Sandbox => {
+                let s = &self.sandbox;
+                overrides.sandbox = Some(SandboxOverrides {
+                    mode: Some(s.mode),
+                    allow_network: Some(s.allow_network),
+                    allow_downloads: Some(s.allow_downloads),
+                    allow_documents: Some(s.allow_documents),
+                    extra_paths: Some(s.extra_paths.clone()),
+                });
+            }
+        }
+        if group != Group::Name {
+            patch.launch_overrides = Some(overrides);
+        }
+        self.save(patch, cx);
+    }
+
+    fn save(&mut self, patch: EditInstance, cx: &mut Context<Self>) {
+        let id = self.id.clone();
+        let task = crate::backend::run(async move { theseus::instance::edit(&id, patch).await });
+        cx.spawn(async move |_, cx| {
+            if let Err(error) = task.await {
+                cx.update(|cx| super::show_error("Couldn't save the instance settings", &error, cx));
+            }
+        })
+        .detach();
+    }
+
+    /// "Customize": starts from the app defaults and saves them as this instance's values.
+    fn customize(&mut self, group: Group, cx: &mut Context<Self>) {
+        self.pinned.insert(group);
+        self.commit(group, cx);
+        cx.notify();
+    }
+
+    /// "Reset to app defaults": clears the overrides and shows the app values again.
+    fn reset(&mut self, group: Group, cx: &mut Context<Self>) {
+        self.pinned.remove(&group);
+        self.generations.entry(group).and_modify(|g| *g += 1);
+        let settings = self.store.read(cx).settings.clone();
+        let mut overrides = InstanceLaunchOverridesPatch::default();
+        match group {
+            Group::Name => return,
+            Group::Sync => {
+                for option in self.unsynced(cx) {
+                    let id = self.id.clone();
+                    let _ = crate::backend::run(async move {
+                        theseus::instance::set_synced_option(&id, option, true, None).await
+                    });
+                }
+                cx.notify();
+                return;
+            }
+            Group::Java => {
+                overrides.java_path = Some(None);
+                overrides.extra_launch_args = Some(None);
+                overrides.custom_env_vars = Some(None);
+                overrides.memory = Some(None);
+                if let Some(s) = &settings {
+                    self.memory_mb = s.memory.maximum;
+                    let (path, args, env, mem) = (
+                        self.java_path.clone(),
+                        self.java_args.clone(),
+                        self.env_vars.clone(),
+                        self.memory_input.clone(),
+                    );
+                    self.set_input(&path, String::new(), cx);
+                    self.set_input(&args, s.extra_launch_args.join(" "), cx);
+                    self.set_input(&env, join_env(&s.custom_env_vars), cx);
+                    self.set_input(&mem, s.memory.maximum.to_string(), cx);
+                }
+            }
+            Group::Window => {
+                overrides.force_fullscreen = Some(None);
+                overrides.game_resolution = Some(None);
+                if let Some(s) = &settings {
+                    self.fullscreen = s.force_fullscreen;
+                    let (w, h) = (self.width.clone(), self.height.clone());
+                    self.set_input(&w, s.game_resolution.0.to_string(), cx);
+                    self.set_input(&h, s.game_resolution.1.to_string(), cx);
+                }
+            }
+            Group::Hooks => {
+                overrides.hooks = Some(Hooks::default());
+                let hooks = settings.as_ref().map(|s| s.hooks.clone()).unwrap_or_default();
+                let (a, b, c) = (self.pre_launch.clone(), self.wrapper.clone(), self.post_exit.clone());
+                self.set_input(&a, hooks.pre_launch.unwrap_or_default(), cx);
+                self.set_input(&b, hooks.wrapper.unwrap_or_default(), cx);
+                self.set_input(&c, hooks.post_exit.unwrap_or_default(), cx);
+            }
+            Group::Sandbox => {
+                overrides.sandbox = Some(SandboxOverrides::default());
+                self.sandbox = settings.map(|s| s.sandbox).unwrap_or_default();
+            }
+        }
+        self.save(EditInstance { launch_overrides: Some(overrides), ..Default::default() }, cx);
+        cx.notify();
+    }
+}
+
+/// `text-lg font-semibold text-contrast` section heading.
+fn title(text: &str, cx: &App) -> gpui::Div {
+    div()
+        .text_size(px(18.))
+        .line_height(px(28.))
+        .font_weight(FontWeight::SEMIBOLD)
+        .text_color(cx.theme().contrast)
+        .child(text.to_string())
+}
+
+/// `text-secondary leading-tight` description text.
+fn description(text: &str, cx: &App) -> gpui::Div {
+    div().text_size(px(16.)).line_height(px(20.)).text_color(cx.theme().secondary).child(text.to_string())
+}
+
+/// A labelled field: title, optional description, and the control below (`flex-col gap-2.5`).
+fn field(label: &str, desc: Option<&str>, control: impl IntoElement, cx: &App) -> AnyElement {
+    div()
+        .flex()
+        .flex_col()
+        .gap(px(10.))
+        .child(
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(4.))
+                .child(title(label, cx))
+                .when_some(desc, |el, d| el.child(description(d, cx))),
+        )
+        .child(control)
+        .into_any_element()
+}
+
+/// A labelled toggle row: title and description on the left, `Toggle` on the right.
+fn toggle_row(
+    id: &'static str,
+    label: &str,
+    desc: &str,
+    on: bool,
+    disabled: bool,
+    on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    cx: &App,
+) -> AnyElement {
+    div()
+        .flex()
+        .items_center()
+        .justify_between()
+        .gap(px(16.))
+        .child(
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(4.))
+                .min_w_0()
+                .child(title(label, cx))
+                .child(para(desc, cx)),
+        )
+        .child(Toggle::new(id, on).disabled(disabled).on_click(on_click))
+        .into_any_element()
+}
+
+/// `SegmentedControl`: a `TabFrame` of size `sm` (36px track, 32px tabs, 14px medium labels).
+fn segmented(
+    id: &'static str,
+    options: &[&str],
+    selected: usize,
+    on_select: impl Fn(usize, &mut Window, &mut App) + 'static,
+    cx: &App,
+) -> AnyElement {
+    let t = cx.theme().clone();
+    // color-mix(in srgb, brand 30%, surface-3)
+    let active_bg: gpui::Hsla = {
+        let (b, s): (gpui::Rgba, gpui::Rgba) = (t.brand.into(), t.surface_3.into());
+        gpui::Rgba { r: b.r * 0.3 + s.r * 0.7, g: b.g * 0.3 + s.g * 0.7, b: b.b * 0.3 + s.b * 0.7, a: 1. }.into()
+    };
+    let on_select = Rc::new(on_select);
+    let mut row = div()
+        .flex()
+        .items_center()
+        .h(px(36.))
+        .gap(px(2.))
+        .p(px(1.))
+        .rounded(px(12.))
+        .border_1()
+        .border_color(t.surface_5);
+    for (i, label) in options.iter().enumerate() {
+        let active = i == selected;
+        let on_select = on_select.clone();
+        row = row.child(
+            div()
+                .id((id, i))
+                .flex()
+                .items_center()
+                .justify_center()
+                .h(px(32.))
+                .px(px(12.))
+                .rounded(px(10.))
+                .text_size(px(14.))
+                .line_height(px(20.))
+                .font_weight(FontWeight::MEDIUM)
+                .cursor_pointer()
+                .text_color(if active { t.brand } else { t.contrast })
+                .when(active, |el| el.bg(active_bg))
+                .on_click(move |_, window, cx| on_select(i, window, cx))
+                .child(label.to_string()),
+        );
+    }
+    div().flex().child(row).into_any_element()
+}
+
+impl InstanceSettings {
+    /// `SettingsSourceHeader`: whether `group` uses the app defaults, with Customize / Reset.
+    fn source_header(&self, group: Group, heading: &str, cx: &mut Context<Self>) -> AnyElement {
+        let t = cx.theme().clone();
+        let custom = self.is_custom(group, cx);
+        let buttons = if custom {
+            div().flex_none().child(
+                Button::new("source-reset")
+                    .label("Reset to app defaults")
+                    .icon("rotate-clockwise")
+                    .on_click(cx.listener(move |this, _, _, cx| this.reset(group, cx))),
+            )
+        } else {
+            div()
+                .flex()
+                .flex_none()
+                .items_center()
+                .gap(px(8.))
+                .child(Button::new("source-app").label("App settings").icon("settings").on_click(|_, window, cx| {
+                    close_modal(cx);
+                    crate::pages::settings::open(window, cx);
+                }))
+                .child(
+                    Button::new("source-customize")
+                        .label("Customize")
+                        .icon("edit")
+                        .kind(ButtonKind::Colored(ButtonColor::Brand))
+                        .on_click(cx.listener(move |this, _, _, cx| this.customize(group, cx))),
+                )
+        };
+        div()
+            .flex()
+            .items_center()
+            .justify_between()
+            .gap(px(16.))
+            .pb(px(24.))
+            .border_b_1()
+            .border_color(t.surface_5)
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(4.))
+                    .min_w_0()
+                    .child(title(heading, cx))
+                    .child(div().text_color(t.secondary).child(if custom {
+                        "Using custom settings for this instance"
+                    } else {
+                        "Using the defaults from your app settings."
+                    })),
+            )
+            .child(buttons)
+            .into_any_element()
+    }
+
+    /// Wraps a group's fields: dimmed to 60% and inert while using the app defaults.
+    fn source_body(&self, group: Group, gap: Pixels, children: Vec<AnyElement>, cx: &App) -> AnyElement {
+        let custom = self.is_custom(group, cx);
+        div()
+            .id("source-body")
+            .flex()
+            .flex_col()
+            .gap(gap)
+            .when(!custom, |el| el.opacity(0.6).block_mouse_except_scroll())
+            .children(children)
+            .into_any_element()
+    }
+
+    /// A source header followed by its fields (`flex flex-col gap-6`).
+    fn sourced(
+        &self,
+        group: Group,
+        heading: &str,
+        gap: Pixels,
+        children: Vec<AnyElement>,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(24.))
+            .child(self.source_header(group, heading, cx))
+            .child(self.source_body(group, gap, children, cx))
+            .into_any_element()
+    }
+
+    fn sidebar(&self, cx: &mut Context<Self>) -> AnyElement {
+        let t = cx.theme().clone();
+        let mut nav = div()
+            .id("settings-nav")
+            .flex_none()
+            .w(px(250.))
+            .h_full()
+            .flex()
+            .flex_col()
+            .gap(px(4.))
+            .px(px(16.))
+            .pt(px(16.))
+            .pb(px(16.))
+            .overflow_y_scroll()
+            .border_r_1()
+            .border_color(t.surface_5);
+        for (index, (category, tabs)) in CATEGORIES.into_iter().enumerate() {
+            nav = nav.child(
+                div()
+                    .flex_none()
+                    .pb(px(6.))
+                    .when(index > 0, |el| el.mt(px(12.)))
+                    .text_size(px(14.))
+                    .line_height(px(20.))
+                    .font_weight(FontWeight::EXTRA_BOLD)
+                    .text_color(t.secondary)
+                    .child(category.to_uppercase()),
+            );
+            for &tab in tabs {
+                let active = tab == self.tab;
+                let group = SharedString::from(format!("settings-tab-{tab:?}"));
+                nav = nav.child(
+                    div()
+                        .id(SharedString::from(format!("settings-tab-{tab:?}")))
+                        .group(group.clone())
+                        .flex()
+                        .flex_none()
+                        .items_center()
+                        .gap(px(8.))
+                        .px(px(16.))
+                        .py(px(10.))
+                        .rounded(px(14.))
+                        .text_size(px(16.))
+                        .line_height(px(20.))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .cursor_pointer()
+                        .when(active, |el| el.bg(crate::theme::with_alpha(t.brand, 0.3)).text_color(t.brand))
+                        .when(!active, |el| el.text_color(t.base).hover(|s| s.bg(t.surface_4).text_color(t.contrast)))
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.tab = tab;
+                            if tab == Tab::Installation {
+                                this.load_versions(cx);
+                            }
+                            cx.notify();
+                        }))
+                        .child(
+                            icon_sized(tab.icon(), px(20.), if active { t.brand } else { t.base })
+                                .when(!active, |el| el.group_hover(group.clone(), |s| s.text_color(t.contrast))),
+                        )
+                        .child(div().flex_1().min_w_0().truncate().child(tab.label()))
+                        .when(tab == Tab::Sandboxing, |el| {
+                            el.child(
+                                div()
+                                    .flex_none()
+                                    .rounded_full()
+                                    .bg(t.brand_highlight)
+                                    .px(px(6.))
+                                    .py(px(2.))
+                                    .text_size(px(12.))
+                                    .line_height(px(16.))
+                                    .font_weight(FontWeight::BOLD)
+                                    .text_color(t.brand)
+                                    .child("Beta"),
+                            )
+                        }),
+                );
+            }
+        }
+        nav.into_any_element()
+    }
+}
+
+impl Render for InstanceSettings {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let t = cx.theme().clone();
+        let Some(meta) = self.meta(cx).cloned() else {
+            return div().into_any_element();
+        };
+        let viewport = window.viewport_size();
+        let height = px(800.).min(viewport.height - px(96.));
+        let body = match self.tab {
+            Tab::General => self.general(&meta, cx),
+            Tab::Installation => self.installation(&meta, cx),
+            Tab::Troubleshooting => self.troubleshooting(cx),
+            Tab::Sandboxing => self.sandboxing(cx),
+            Tab::Java => self.java(cx),
+            Tab::Window => self.window_tab(cx),
+            Tab::Hooks => self.hooks(cx),
+            Tab::Syncing => self.syncing(&meta, cx),
+        };
+        div()
+            .flex()
+            .flex_col()
+            .w(px(1080.))
+            .max_w(viewport.width - px(96.))
+            .h(height)
+            .bg(t.surface_3)
+            .rounded(px(20.))
+            .border_1()
+            .border_color(t.surface_5)
+            .overflow_hidden()
+            .shadow(vec![
+                gpui::BoxShadow::new(px(4.), px(4.), gpui::hsla(0., 0., 0., 0.08))
+                    .blur_radius(px(26.))
+                    .spread_radius(px(10.)),
+            ])
+            .child(
+                div()
+                    .flex()
+                    .flex_none()
+                    .items_center()
+                    .justify_between()
+                    .gap(px(16.))
+                    .p(px(24.))
+                    .border_b_1()
+                    .border_color(t.surface_5)
+                    .child(
+                        div()
+                            .flex()
+                            .min_w_0()
+                            .items_center()
+                            .gap(px(10.))
+                            .text_size(px(24.))
+                            .line_height(px(32.))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(t.base)
+                            .child(div().min_w_0().truncate().child(meta.instance.name.clone()))
+                            .child(icon_sized("chevron-right", px(24.), t.base))
+                            .child(div().text_color(t.contrast).child("Settings")),
+                    )
+                    .child(Button::icon_button("settings-close", "x", "Close").on_click(|_, _, cx| close_modal(cx))),
+            )
+            .child(
+                div()
+                    .flex()
+                    .flex_1()
+                    .min_h_0()
+                    .child(self.sidebar(cx))
+                    .child(
+                        div()
+                            .id("settings-content")
+                            .flex_1()
+                            .min_w_0()
+                            .h_full()
+                            .bg(t.surface_2)
+                            .overflow_y_scroll()
+                            .px(px(24.))
+                            .pt(px(24.))
+                            .pb(px(24.))
+                            .child(body),
+                    ),
+            )
+            .into_any_element()
+    }
+}
+
+/// A plain `<p class="m-0">` paragraph in the primary text colour.
+fn para(text: &str, cx: &App) -> gpui::Div {
+    div().text_size(px(16.)).line_height(px(19.)).text_color(cx.theme().base).child(text.to_string())
+}
+
+/// `mt-6 flex flex-col gap-2.5` settings section.
+fn section(children: Vec<AnyElement>) -> AnyElement {
+    div().mt(px(24.)).flex().flex_col().gap(px(10.)).children(children).into_any_element()
+}
+
+const LOADERS: [ModLoader; 5] =
+    [ModLoader::Vanilla, ModLoader::Fabric, ModLoader::Forge, ModLoader::NeoForge, ModLoader::Quilt];
+
+impl InstanceSettings {
+    fn general(&mut self, meta: &InstanceMetadata, cx: &mut Context<Self>) -> AnyElement {
+        let t = cx.theme().clone();
+        let id = self.id.clone();
+        let icon = AvatarSource::from_icon(meta.instance.icon_path.as_deref());
+        let has_icon = meta.instance.icon_path.is_some();
+        let picker = div()
+            .flex()
+            .items_center()
+            .gap(px(10.))
+            .child(
+                div()
+                    .id("icon-preview")
+                    .group("icon-preview")
+                    .relative()
+                    .size(px(124.))
+                    .flex_none()
+                    .child(Avatar::new(icon, px(124.)).tint_by(meta.instance.name.clone()))
+                    .when(has_icon, |el| {
+                        let id = id.clone();
+                        el.child(
+                            div()
+                                .absolute()
+                                .top(px(6.))
+                                .right(px(6.))
+                                .invisible()
+                                .group_hover("icon-preview", |s| s.visible())
+                                .child(
+                                    Button::icon_button("icon-remove", "x", "Remove image")
+                                        .on_click(move |_, _, _| remove_icon(&id)),
+                                ),
+                        )
+                    }),
+            )
+            .child(
+                div().flex().flex_col().gap(px(6.)).child({
+                    let id = id.clone();
+                    Button::new("icon-upload")
+                        .label("Upload")
+                        .icon("upload")
+                        .kind(ButtonKind::Outlined(None))
+                        .on_click(move |_, _, cx| pick_icon(&id, cx))
+                }),
+            );
+
+        let installed = meta.instance.install_stage.as_str() == "installed";
+        let installing = self.store.read(cx).active_job(&self.id).is_some();
+        let channel = meta.instance.update_channel;
+        let channel_index = match channel {
+            ReleaseChannel::Release => 0,
+            ReleaseChannel::Beta => 1,
+            ReleaseChannel::Alpha => 2,
+        };
+        let weak = cx.weak_entity();
+
+        let mut groups: Vec<AnyElement> = Vec::new();
+        for group in self.groups.clone() {
+            let checked = meta.group_ids.contains(&group.id);
+            let weak = weak.clone();
+            let gid = group.id.clone();
+            groups.push(
+                Checkbox::new(SharedString::from(format!("group-{}", group.id)), checked)
+                    .label(group.name.clone())
+                    .on_click(move |_, _, cx| {
+                        let gid = gid.clone();
+                        let _ = weak.update(cx, |this, cx| {
+                            let Some(meta) = this.meta(cx) else { return };
+                            let mut ids = meta.group_ids.clone();
+                            if checked {
+                                ids.retain(|g| *g != gid);
+                            } else {
+                                ids.push(gid);
+                            }
+                            this.save(EditInstance { group_ids: Some(ids), ..Default::default() }, cx);
+                        });
+                    })
+                    .into_any_element(),
+            );
+        }
+
+        let mut col = div()
+            .flex_1()
+            .min_w_0()
+            .child(title("Name", cx))
+            .child(div().flex().child(div().w_full().max_w(px(448.)).child(InputFrame::new(&self.name))));
+        if !groups.is_empty() {
+            col = col.child(section(vec![
+                title("Groups", cx).into_any_element(),
+                div().flex().flex_col().gap(px(8.)).children(groups).into_any_element(),
+            ]));
+        }
+        if installed {
+            let dup_tooltip = if installing {
+                Some("Cannot duplicate while installing.")
+            } else if meta.quarantined {
+                Some("Locked instances cannot be duplicated.")
+            } else {
+                None
+            };
+            let mut button = Button::new("duplicate")
+                .label("Duplicate")
+                .icon("copy")
+                .disabled(installing || meta.quarantined || self.duplicating)
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.duplicating = true;
+                    cx.notify();
+                    let id = this.id.clone();
+                    let task = crate::backend::run(async move {
+                        theseus::install::duplicate_instance(id, None, None).await
+                    });
+                    cx.spawn(async move |this, cx| {
+                        let result = task.await;
+                        this.update(cx, |this, cx| {
+                            this.duplicating = false;
+                            if let Err(error) = result {
+                                super::show_error("Couldn't duplicate the instance", &error, cx);
+                            }
+                            cx.notify();
+                        })
+                    })
+                    .detach();
+                }));
+            if let Some(tip) = dup_tooltip {
+                button = button.tooltip(tip);
+            }
+            col = col.child(section(vec![
+                title("Duplicate", cx).into_any_element(),
+                div().flex().child(button).into_any_element(),
+                para("Creates a copy of this instance, including worlds, configs, mods, etc.", cx).into_any_element(),
+            ]));
+        }
+        let channel_desc = match channel {
+            ReleaseChannel::Release => "Only release versions will be shown as available updates.",
+            ReleaseChannel::Beta => "Release and beta versions will be shown as available updates.",
+            ReleaseChannel::Alpha => "Release, beta, and alpha versions will be shown as available updates.",
+        };
+        col = col.child(section(vec![
+            title("Update channel", cx).into_any_element(),
+            segmented(
+                "update-channel",
+                &["Release", "Beta", "Alpha"],
+                channel_index,
+                {
+                    let weak = weak.clone();
+                    move |i, _, cx| {
+                        let channel = [ReleaseChannel::Release, ReleaseChannel::Beta, ReleaseChannel::Alpha][i];
+                        let _ = weak.update(cx, |this, cx| {
+                            this.save(EditInstance { update_channel: Some(channel), ..Default::default() }, cx)
+                        });
+                    }
+                },
+                cx,
+            ),
+            para(channel_desc, cx).into_any_element(),
+        ]));
+        let delete_id = self.id.clone();
+        col = col.child(section(vec![
+            title("Delete instance", cx).into_any_element(),
+            div()
+                .flex()
+                .child(
+                    Button::new("delete-instance")
+                        .label(if self.deleting { "Deleting..." } else { "Delete instance" })
+                        .icon("trash")
+                        .kind(ButtonKind::Colored(ButtonColor::Red))
+                        .disabled(self.deleting)
+                        .on_click(move |_, window, cx| crate::pages::home::confirm_delete(&delete_id, window, cx)),
+                )
+                .into_any_element(),
+            para(
+                "Permanently deletes an instance from your device, including your worlds, configs, and all installed content. Be careful, as once you delete a instance there is no way to recover it.",
+                cx,
+            )
+            .into_any_element(),
+        ]));
+        let _ = t;
+        div().flex().items_start().child(col).child(picker.ml(px(40.))).into_any_element()
+    }
+
+    /// Loads the Minecraft version list and the current loader's manifest for the edit form.
+    fn load_versions(&mut self, cx: &mut Context<Self>) {
+        if self.game_versions.is_none() {
+            let task = crate::backend::run(async move { theseus::metadata::get_minecraft_versions().await });
+            cx.spawn(async move |this, cx| {
+                let result = task.await;
+                this.update(cx, |this, cx| {
+                    match result {
+                        Ok(manifest) => {
+                            this.game_versions = Some(
+                                manifest
+                                    .versions
+                                    .into_iter()
+                                    .filter(|v| v.ty == minecraft_meta_manifest::minecraft::VersionType::Release)
+                                    .map(|v| v.id.0)
+                                    .collect(),
+                            )
+                        }
+                        Err(error) => tracing::warn!("couldn't load Minecraft versions: {error:#}"),
+                    }
+                    cx.notify();
+                })
+            })
+            .detach();
+        }
+        let loader = self
+            .install_edit
+            .as_ref()
+            .map(|e| e.loader)
+            .or_else(|| self.meta(cx).map(|m| m.applied_content_set.loader));
+        if let Some(loader) = loader {
+            self.load_manifest(loader, cx);
+        }
+    }
+
+    fn load_manifest(&mut self, loader: ModLoader, cx: &mut Context<Self>) {
+        let key = loader.as_meta_str();
+        if loader == ModLoader::Vanilla || self.loader_manifests.contains_key(key) {
+            return;
+        }
+        let task = crate::backend::run(async move { theseus::metadata::get_loader_versions(key).await });
+        cx.spawn(async move |this, cx| {
+            let result = task.await;
+            this.update(cx, |this, cx| {
+                match result {
+                    Ok(manifest) => {
+                        this.loader_manifests.insert(key, manifest);
+                    }
+                    Err(error) => tracing::warn!("couldn't load {key} versions: {error:#}"),
+                }
+                this.fix_loader_version();
+                cx.notify();
+            })
+        })
+        .detach();
+    }
+
+    /// The game versions offered for `loader`: releases that the loader supports.
+    fn versions_for(&self, loader: ModLoader) -> Vec<String> {
+        let all = self.game_versions.clone().unwrap_or_default();
+        if loader == ModLoader::Vanilla {
+            return all;
+        }
+        let Some(manifest) = self.loader_manifests.get(loader.as_meta_str()) else { return Vec::new() };
+        all.into_iter()
+            .filter(|v| manifest.game_versions.iter().any(|g| &g.id == v))
+            .collect()
+    }
+
+    /// Keeps the form's loader version valid for its loader and game version.
+    fn fix_loader_version(&mut self) {
+        let Some(edit) = self.install_edit.as_ref() else { return };
+        let (loader, game) = (edit.loader, edit.game_version.clone());
+        let options = match (self.loader_manifests.get(loader.as_meta_str()), game.as_deref()) {
+            (Some(manifest), Some(game)) => loader_versions(manifest, game),
+            _ => Vec::new(),
+        };
+        let edit = self.install_edit.as_mut().unwrap();
+        if loader == ModLoader::Vanilla {
+            edit.loader_version = None;
+        } else if !edit.loader_version.as_ref().is_some_and(|v| options.contains(v)) {
+            edit.loader_version = options.first().cloned();
+        }
+    }
+
+    fn save_installation(&mut self, cx: &mut Context<Self>) {
+        let Some(edit) = self.install_edit.as_mut() else { return };
+        edit.saving = true;
+        let patch = EditInstance {
+            content_set_patch: Some(AppliedContentSetPatch {
+                game_version: edit.game_version.clone(),
+                loader: Some(edit.loader),
+                loader_version: Some(edit.loader_version.clone()),
+                ..Default::default()
+            }),
+            ..Default::default()
+        };
+        let id = self.id.clone();
+        let task = crate::backend::run(async move {
+            theseus::instance::edit(&id, patch).await?;
+            theseus::install::install_existing_instance(id, true).await?;
+            Ok::<_, anyhow::Error>(())
+        });
+        cx.notify();
+        cx.spawn(async move |this, cx| {
+            let result = task.await;
+            this.update(cx, |this, cx| {
+                match result {
+                    Ok(()) => this.install_edit = None,
+                    Err(error) => {
+                        if let Some(edit) = this.install_edit.as_mut() {
+                            edit.saving = false;
+                        }
+                        super::show_error("Couldn't change the installation", &error, cx);
+                    }
+                }
+                cx.notify();
+            })
+        })
+        .detach();
+    }
+
+    fn info_row(label: &str, value: String, cx: &App) -> AnyElement {
+        let t = cx.theme();
+        div()
+            .flex()
+            .justify_between()
+            .gap(px(16.))
+            .line_height(px(18.))
+            .child(div().text_color(t.base).child(label.to_string()))
+            .child(div().text_color(t.contrast).font_weight(FontWeight::SEMIBOLD).child(value))
+            .into_any_element()
+    }
+
+    fn installation(&mut self, meta: &InstanceMetadata, cx: &mut Context<Self>) -> AnyElement {
+        let t = cx.theme().clone();
+        let set = &meta.applied_content_set;
+        let linked = !matches!(meta.link, InstanceLink::Unmanaged);
+        let locked = meta.content_locked || self.store.read(cx).active_job(&self.id).is_some();
+        let mut col = div().flex().flex_col().gap(px(24.));
+
+        if let Some(edit) = self.install_edit.as_ref() {
+            let loader = edit.loader;
+            let versions = self.versions_for(loader);
+            let game_index = edit.game_version.as_ref().and_then(|g| versions.iter().position(|v| v == g));
+            let loader_options = match (self.loader_manifests.get(loader.as_meta_str()), edit.game_version.as_deref()) {
+                (Some(manifest), Some(game)) => loader_versions(manifest, game),
+                _ => Vec::new(),
+            };
+            let loader_index = edit.loader_version.as_ref().and_then(|l| loader_options.iter().position(|v| v == l));
+            let saving = edit.saving;
+            let weak = cx.weak_entity();
+            let platform = segmented(
+                "edit-platform",
+                &["Vanilla", "Fabric", "Forge", "NeoForge", "Quilt"],
+                LOADERS.iter().position(|l| *l == loader).unwrap_or(0),
+                {
+                    let weak = weak.clone();
+                    move |i, _, cx| {
+                        let _ = weak.update(cx, |this, cx| {
+                            let loader = LOADERS[i];
+                            if let Some(edit) = this.install_edit.as_mut() {
+                                edit.loader = loader;
+                            }
+                            this.load_manifest(loader, cx);
+                            let versions = this.versions_for(loader);
+                            if let Some(edit) = this.install_edit.as_mut()
+                                && !edit.game_version.as_ref().is_some_and(|g| versions.contains(g))
+                                && !versions.is_empty()
+                            {
+                                edit.game_version = versions.first().cloned();
+                            }
+                            this.fix_loader_version();
+                            cx.notify();
+                        });
+                    }
+                },
+                cx,
+            );
+            let game_dropdown = {
+                let weak = weak.clone();
+                let options: Vec<SharedString> = versions.iter().map(|v| v.clone().into()).collect();
+                Dropdown::new("edit-game-version", options, game_index)
+                    .placeholder("Select game version")
+                    .width(px(448.))
+                    .on_select(move |i, _, cx| {
+                        let version = versions.get(i).cloned();
+                        let _ = weak.update(cx, |this, cx| {
+                            if let Some(edit) = this.install_edit.as_mut() {
+                                edit.game_version = version;
+                            }
+                            this.fix_loader_version();
+                            cx.notify();
+                        });
+                    })
+            };
+            let label = |text: &str, control: AnyElement| {
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(10.))
+                    .child(div().font_weight(FontWeight::SEMIBOLD).text_color(t.contrast).child(text.to_string()))
+                    .child(control)
+            };
+            let mut form = div()
+                .flex()
+                .flex_col()
+                .gap(px(12.))
+                .p(px(16.))
+                .rounded(px(20.))
+                .border_1()
+                .border_color(t.surface_5)
+                .child(label("Platform", platform))
+                .child(label("Game version", game_dropdown.into_any_element()));
+            if loader != ModLoader::Vanilla {
+                let weak = weak.clone();
+                let options: Vec<SharedString> = loader_options.iter().map(|v| v.clone().into()).collect();
+                let list = loader_options.clone();
+                form = form.child(label(
+                    &format!("{} version", loader.display_name()),
+                    Dropdown::new("edit-loader-version", options, loader_index)
+                        .placeholder("Select loader version")
+                        .width(px(448.))
+                        .on_select(move |i, _, cx| {
+                            let version = list.get(i).cloned();
+                            let _ = weak.update(cx, |this, cx| {
+                                if let Some(edit) = this.install_edit.as_mut() {
+                                    edit.loader_version = version;
+                                }
+                                cx.notify();
+                            });
+                        })
+                        .into_any_element(),
+                ));
+            }
+            let changed = edit.loader != set.loader
+                || edit.game_version.as_deref() != Some(set.game_version.as_str())
+                || (loader != ModLoader::Vanilla && edit.loader_version != set.loader_version);
+            let can_save =
+                changed && edit.game_version.is_some() && (loader == ModLoader::Vanilla || edit.loader_version.is_some());
+            form = form.child(
+                div()
+                    .flex()
+                    .gap(px(8.))
+                    .child(
+                        Button::new("install-save")
+                            .label(if saving { "Saving..." } else { "Save" })
+                            .icon("save")
+                            .kind(ButtonKind::Colored(ButtonColor::Brand))
+                            .disabled(saving || !can_save)
+                            .on_click(cx.listener(|this, _, _, cx| this.save_installation(cx))),
+                    )
+                    .child(Button::new("install-cancel").label("Cancel").icon("x").kind(ButtonKind::Outlined(None)).disabled(saving).on_click(
+                        cx.listener(|this, _, _, cx| {
+                            this.install_edit = None;
+                            cx.notify();
+                        }),
+                    )),
+            );
+            col = col.child(
+                div().flex().flex_col().gap(px(10.)).child(title("Edit installation", cx)).child(form),
+            );
+        } else {
+            let mut rows = vec![
+                Self::info_row("Platform", set.loader.display_name().to_string(), cx),
+                Self::info_row("Game version", set.game_version.clone(), cx),
+            ];
+            if set.loader != ModLoader::Vanilla {
+                rows.push(Self::info_row(
+                    &format!("{} version", set.loader.display_name()),
+                    set.loader_version.clone().unwrap_or_else(|| "Unknown".into()),
+                    cx,
+                ));
+            }
+            let card = div()
+                .flex()
+                .flex_col()
+                .gap(px(10.))
+                .p(px(16.))
+                .rounded(px(20.))
+                .bg(t.surface_3)
+                .border_1()
+                .border_color(t.surface_5)
+                .children(rows);
+            let mut info = div().flex().flex_col().gap(px(10.)).child(title("Installation info", cx)).child(card);
+            if !linked {
+                info = info
+                    .child(
+                        div().flex().gap(px(8.)).child(
+                            Button::new("install-edit")
+                                .label("Edit")
+                                .icon("pencil")
+                                .kind(ButtonKind::Colored(ButtonColor::Orange))
+                                .disabled(locked)
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    let Some(meta) = this.meta(cx).cloned() else { return };
+                                    let set = meta.applied_content_set;
+                                    this.install_edit = Some(InstallEdit {
+                                        loader: set.loader,
+                                        game_version: Some(set.game_version),
+                                        loader_version: set.loader_version,
+                                        saving: false,
+                                    });
+                                    this.load_versions(cx);
+                                    cx.notify();
+                                })),
+                        ),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .items_start()
+                            .gap(px(8.))
+                            .child(div().mt(px(2.)).child(icon_sized("circle-alert", px(20.), t.orange)))
+                            .child(div().flex_1().min_w_0().child(para(
+                                "We don't recommend editing your installation settings after installing content. If you want to edit them, be cautious as it may cause issues.",
+                                cx,
+                            ))),
+                    );
+            }
+            col = col.child(info);
+        }
+
+        if set.loader == ModLoader::Vanilla {
+            return col.into_any_element();
+        }
+        let repairing = self.store.read(cx).active_job(&self.id).is_some();
+        let repair_id = self.id.clone();
+        col = col.child(
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(10.))
+                .child(title("Repair instance", cx))
+                .child(
+                    div().flex().child(
+                        Button::new("repair")
+                            .label(if repairing { "Repairing..." } else { "Repair" })
+                            .icon("hammer")
+                            .disabled(repairing || meta.quarantined)
+                            .on_click(move |_, _, cx| {
+                                let id = repair_id.clone();
+                                let task = crate::backend::run(async move {
+                                    theseus::install::install_existing_instance(id, true).await
+                                });
+                                cx.spawn(async move |cx| {
+                                    if let Err(error) = task.await {
+                                        cx.update(|cx| super::show_error("Couldn't repair the instance", &error, cx));
+                                    }
+                                })
+                                .detach();
+                            }),
+                    ),
+                )
+                .child(para(
+                    "Reinstalls Minecraft dependencies and checks for corruption. This may resolve issues if your game is not launching due to launcher-related errors.",
+                    cx,
+                )),
+        );
+        col.into_any_element()
+    }
+
+    fn copy_content_list(&mut self, format: theseus::instance::ContentListFormat, cx: &mut Context<Self>) {
+        self.copying_list = true;
+        self.copied_list = false;
+        cx.notify();
+        let id = self.id.clone();
+        let task = crate::backend::run(async move {
+            theseus::instance::get_content_list(&id, theseus::instance::ContentListOptions { format }).await
+        });
+        cx.spawn(async move |this, cx| {
+            let result = task.await;
+            this.update(cx, |this, cx| {
+                this.copying_list = false;
+                match result {
+                    Ok(text) => {
+                        cx.write_to_clipboard(ClipboardItem::new_string(text));
+                        this.copied_list = true;
+                    }
+                    Err(error) => super::show_error("Couldn't copy the content list", &error, cx),
+                }
+                cx.notify();
+            })
+        })
+        .detach();
+    }
+
+    fn export_debug_info(&mut self, cx: &mut Context<Self>) {
+        let name = self.meta(cx).map(|m| m.instance.name.clone()).unwrap_or_default();
+        let dir = dirs_download().unwrap_or_else(std::env::temp_dir);
+        let receiver = cx.prompt_for_new_path(&dir, Some(&format!("{name} debug info.zip")));
+        cx.spawn(async move |this, cx| {
+            let Ok(Ok(Some(path))) = receiver.await else { return Ok(()) };
+            this.update(cx, |this, cx| {
+                this.exporting_debug = true;
+                cx.notify();
+            })?;
+            let id = this.read_with(cx, |this, _| this.id.clone())?;
+            let result = crate::backend::run(async move {
+                theseus::debug_info::export_instance_debug_info(
+                    &id,
+                    path,
+                    tokio_util::sync::CancellationToken::new(),
+                    |_| {},
+                )
+                .await
+            })
+            .await;
+            this.update(cx, |this, cx| {
+                this.exporting_debug = false;
+                if let Err(error) = result {
+                    super::show_error("Couldn't export debug info", &error, cx);
+                }
+                cx.notify();
+            })
+        })
+        .detach();
+    }
+
+    fn troubleshooting(&mut self, cx: &mut Context<Self>) -> AnyElement {
+        use theseus::instance::ContentListFormat;
+        let t = cx.theme().clone();
+        let weak = cx.weak_entity();
+        let copy_icon = if self.copied_list { "check" } else { "copy" };
+        let split = div().flex().child(super::split_button(
+            Button::new("copy-content-list")
+                .label("Copy content list")
+                .icon(copy_icon)
+                .disabled(self.copying_list)
+                .on_click(cx.listener(|this, _, _, cx| this.copy_content_list(ContentListFormat::Detailed, cx))),
+            Button::new("content-list-formats")
+                .icon("chevron-down")
+                .tooltip("More list formats")
+                .disabled(self.copying_list)
+                .on_click(move |event: &ClickEvent, _, cx| {
+                    let item = |label: &str, format: ContentListFormat| {
+                        let weak = weak.clone();
+                        MenuItem::new(label.to_string(), move |_, cx| {
+                            let _ = weak.update(cx, |this, cx| this.copy_content_list(format, cx));
+                        })
+                    };
+                    open_menu(
+                        event.position(),
+                        gpui::Anchor::TopLeft,
+                        vec![
+                            item("Project names", ContentListFormat::Names),
+                            item("File names", ContentListFormat::FileNames),
+                            item("Project links", ContentListFormat::Urls),
+                            item("Markdown links", ContentListFormat::Markdown),
+                        ],
+                        cx,
+                    );
+                }),
+        ));
+        let _ = t;
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(24.))
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(10.))
+                    .child(title("Content list", cx))
+                    .child(split)
+                    .child(description(
+                        "Copy a link listing everything installed in this instance, handy when asking for help.",
+                        cx,
+                    )),
+            )
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(10.))
+                    .child(title("Debug info", cx))
+                    .child(
+                        div().flex().child(
+                            Button::new("export-debug")
+                                .label("Export debug info")
+                                .icon(if self.exporting_debug { "spinner" } else { "download" })
+                                .disabled(self.exporting_debug)
+                                .on_click(cx.listener(|this, _, _, cx| this.export_debug_info(cx))),
+                        ),
+                    )
+                    .child(description("Export this instance's logs and diagnostic data to a ZIP file to share.", cx)),
+            )
+            .into_any_element()
+    }
+}
+
+fn dirs_download() -> Option<PathBuf> {
+    std::env::var_os("HOME").map(|home| PathBuf::from(home).join("Downloads")).filter(|p| p.is_dir())
+}
+
+impl InstanceSettings {
+    fn update_sandbox(&mut self, f: impl FnOnce(&mut SandboxSettings), cx: &mut Context<Self>) {
+        f(&mut self.sandbox);
+        self.pinned.insert(Group::Sandbox);
+        self.commit(Group::Sandbox, cx);
+        cx.notify();
+    }
+
+    fn sandboxing(&mut self, cx: &mut Context<Self>) -> AnyElement {
+        let t = cx.theme().clone();
+        let s = self.sandbox.clone();
+        let sandboxed = s.mode != SandboxMode::Never;
+        let weak = cx.weak_entity();
+        let toggle = |id: &'static str, label: &str, desc: &str, on: bool, f: fn(&mut SandboxSettings)| {
+            let weak = weak.clone();
+            toggle_row(
+                id,
+                label,
+                desc,
+                on,
+                false,
+                move |_, _, cx| {
+                    let _ = weak.update(cx, |this, cx| this.update_sandbox(f, cx));
+                },
+                cx,
+            )
+        };
+        let admonition = div()
+            .flex()
+            .items_start()
+            .gap(px(8.))
+            .p(px(16.))
+            .rounded(px(16.))
+            .border_1()
+            .border_color(t.blue)
+            .bg(t.blue_bg)
+            .child(div().mt(px(2.)).child(icon_sized("info", px(20.), t.blue)))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .line_height(px(24.))
+                    .text_color(t.contrast)
+                    .child(
+                        "The sandbox isolates Minecraft, limiting mods to your system files, .minecraft, and anything we allow or you allow below. Some mods may not work if the sandbox blocks access they need. ",
+                    )
+                    .child(
+                        div()
+                            .id("sandbox-learn-more")
+                            .flex()
+                            .items_center()
+                            .gap(px(6.))
+                            .font_weight(FontWeight::MEDIUM)
+                            .text_color(t.blue)
+                            .cursor_pointer()
+                            .hover(|s| s.underline())
+                            .on_click(|_, _, _| {
+                                let _ = open::that_detached(
+                                    "https://support.modrinth.com/en/articles/18689688-understanding-sandboxing",
+                                );
+                            })
+                            .child("Learn more")
+                            .child(icon_sized("external", px(16.), t.blue)),
+                    ),
+            );
+        let mode = toggle(
+            "sandbox-mode",
+            "Sandbox instance",
+            "Launch this instance in a sandbox to restrict what mods can access.",
+            sandboxed,
+            |s| s.mode = if s.mode == SandboxMode::Never { SandboxMode::Always } else { SandboxMode::Never },
+        );
+
+        let mut paths = div().flex().flex_col().gap(px(8.));
+        for (i, path) in s.extra_paths.iter().enumerate() {
+            paths = paths.child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(8.))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .truncate()
+                            .px(px(12.))
+                            .py(px(8.))
+                            .rounded(px(12.))
+                            .bg(t.surface_4)
+                            .text_color(t.base)
+                            .child(path.clone()),
+                    )
+                    .child(Button::icon_button(("sandbox-path-remove", i), "x", "Remove").on_click(cx.listener(
+                        move |this, _, _, cx| this.update_sandbox(|s| { s.extra_paths.remove(i); }, cx),
+                    ))),
+            );
+        }
+        let can_add = !self.extra_path.read(cx).text().trim().is_empty();
+        let add_row = div()
+            .flex()
+            .items_center()
+            .gap(px(8.))
+            .child(div().flex_1().min_w_0().child(InputFrame::new(&self.extra_path).medium()))
+            .child(
+                Button::icon_button("sandbox-browse", "folder-search", "Browse for a folder")
+                    .size(crate::ui::ButtonSize::Lg)
+                    .on_click(cx.listener(|_, _, _, cx| {
+                        let receiver = cx.prompt_for_paths(PathPromptOptions {
+                            files: false,
+                            directories: true,
+                            multiple: false,
+                            prompt: Some("Browse for a folder".into()),
+                        });
+                        cx.spawn(async move |this, cx| {
+                            let Ok(Ok(Some(paths))) = receiver.await else { return Ok(()) };
+                            let Some(path) = paths.into_iter().next() else { return Ok(()) };
+                            this.update(cx, |this, cx| {
+                                let input = this.extra_path.clone();
+                                this.set_input(&input, path.to_string_lossy().to_string(), cx);
+                                cx.notify();
+                            })
+                        })
+                        .detach();
+                    })),
+            )
+            .child(
+                Button::new("sandbox-add")
+                    .label("Add")
+                    .icon("plus")
+                    .kind(ButtonKind::Colored(ButtonColor::Brand))
+                    .size(crate::ui::ButtonSize::Lg)
+                    .disabled(!can_add)
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        let path = this.extra_path.read(cx).text().trim().to_string();
+                        if path.is_empty() {
+                            return;
+                        }
+                        let input = this.extra_path.clone();
+                        this.set_input(&input, String::new(), cx);
+                        this.update_sandbox(|s| s.extra_paths.push(path), cx);
+                    })),
+            );
+        let folders = div()
+            .flex()
+            .flex_col()
+            .gap(px(10.))
+            .child(
+                div().flex().flex_col().gap(px(4.)).child(title("Access other folders", cx)).child(para(
+                    "Allows mods to read or modify files you choose. Only add folders you’re comfortable giving them access to.",
+                    cx,
+                )),
+            )
+            .child(add_row)
+            .child(paths);
+        let permissions = div()
+            .pt(px(24.))
+            .border_t_1()
+            .border_color(t.surface_5)
+            .child(
+                div()
+                    .id("sandbox-permissions")
+                    .when(!sandboxed, |el| el.opacity(0.6).block_mouse_except_scroll())
+                    .child(
+                        div()
+                            .text_size(px(20.))
+                            .line_height(px(28.))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(t.contrast)
+                            .child("Sandbox settings"),
+                    )
+                    .child(
+                        div()
+                            .mt(px(16.))
+                            .flex()
+                            .flex_col()
+                            .gap(px(24.))
+                            .child(toggle(
+                                "sandbox-network",
+                                "Access network",
+                                "Allows connections to the internet, multiplayer servers, and online services.",
+                                s.allow_network,
+                                |s| s.allow_network = !s.allow_network,
+                            ))
+                            .child(toggle(
+                                "sandbox-downloads",
+                                "Read-only access to downloads folder",
+                                "Allows mods to read files in your Downloads folder.",
+                                s.allow_downloads,
+                                |s| s.allow_downloads = !s.allow_downloads,
+                            ))
+                            .child(toggle(
+                                "sandbox-documents",
+                                "Read-only access to documents folder",
+                                "Allows mods to read files in your Documents folder.",
+                                s.allow_documents,
+                                |s| s.allow_documents = !s.allow_documents,
+                            ))
+                            .child(folders),
+                    ),
+            );
+        let fields = vec![
+            div().flex().flex_col().gap(px(16.)).child(admonition).child(mode).into_any_element(),
+            permissions.into_any_element(),
+        ];
+        self.sourced(Group::Sandbox, "Sandboxing settings", px(24.), fields, cx)
+    }
+
+    fn set_memory(&mut self, mb: u32, cx: &mut Context<Self>) {
+        let max = self.max_memory_mb.max(512);
+        let mb = (512 + ((mb.saturating_sub(512) as f32 / 64.).round() as u32) * 64).clamp(512, max);
+        if mb == self.memory_mb {
+            return;
+        }
+        self.memory_mb = mb;
+        let input = self.memory_input.clone();
+        self.set_input(&input, mb.to_string(), cx);
+        self.schedule(Group::Java, cx);
+        cx.notify();
+    }
+
+    /// `MemorySlider`: "512 MB", a track up to the system memory, "<max> GB", and a number input.
+    fn memory_slider(&self, cx: &mut Context<Self>) -> AnyElement {
+        let t = cx.theme().clone();
+        let max = self.max_memory_mb.max(513);
+        let fraction = ((self.memory_mb.saturating_sub(512)) as f32 / (max - 512) as f32).clamp(0., 1.);
+        let bounds: Rc<Cell<Bounds<Pixels>>> = Rc::new(Cell::new(Bounds::default()));
+        let value_at = {
+            let bounds = bounds.clone();
+            move |x: Pixels| {
+                let b = bounds.get();
+                let f = ((x - b.origin.x) / b.size.width.max(px(1.))).clamp(0., 1.);
+                512 + (f * (max - 512) as f32) as u32
+            }
+        };
+        let down = value_at.clone();
+        let track = div()
+            .id("memory-slider")
+            .relative()
+            .flex_1()
+            .h(px(24.))
+            .flex()
+            .items_center()
+            .cursor_pointer()
+            .child({
+                let bounds = bounds.clone();
+                canvas(move |b, _, _| bounds.set(b), |_, _, _, _| {}).absolute().size_full()
+            })
+            .child(
+                div()
+                    .w_full()
+                    .h(px(6.))
+                    .rounded_full()
+                    .bg(t.surface_5)
+                    .child(div().h_full().w(gpui::relative(fraction)).rounded_full().bg(t.brand)),
+            )
+            .child(
+                div()
+                    .absolute()
+                    .left(gpui::relative(fraction))
+                    .ml(px(-9.))
+                    .size(px(18.))
+                    .rounded_full()
+                    .bg(t.brand),
+            )
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(move |this, e: &MouseDownEvent, _, cx| this.set_memory(down(e.position.x), cx)),
+            )
+            .on_mouse_move(cx.listener(move |this, e: &MouseMoveEvent, _, cx| {
+                if e.pressed_button == Some(MouseButton::Left) {
+                    this.set_memory(value_at(e.position.x), cx);
+                }
+            }));
+        div()
+            .flex()
+            .items_center()
+            .gap(px(16.))
+            .child(div().flex_none().text_color(t.secondary).child("512 MB"))
+            .child(track)
+            .child(
+                div()
+                    .flex_none()
+                    .text_color(t.secondary)
+                    .child(format!("{:.1} GB", self.max_memory_mb as f32 / 1024.)),
+            )
+            .child(div().flex_none().w(px(96.)).child(InputFrame::new(&self.memory_input).medium()))
+            .into_any_element()
+    }
+
+    /// The path launches use: the instance's override, else the app's Java for the recommended version.
+    fn effective_java(&self, cx: &App) -> Option<String> {
+        let typed = self.java_path.read(cx).text().trim().to_string();
+        if typed.is_empty() { self.default_java.clone() } else { Some(typed) }
+    }
+
+    fn check_java(&mut self, cx: &mut Context<Self>) {
+        let Some(path) = self.effective_java(cx) else {
+            self.java_valid = None;
+            return;
+        };
+        let task = crate::backend::run(async move { Ok(theseus::jre::check_jre(PathBuf::from(path)).await.is_ok()) });
+        cx.spawn(async move |this, cx| {
+            let valid = task.await.unwrap_or(false);
+            this.update(cx, |this, cx| {
+                this.java_valid = Some(valid);
+                cx.notify();
+            })
+        })
+        .detach();
+    }
+
+    fn set_java_path(&mut self, path: String, cx: &mut Context<Self>) {
+        let input = self.java_path.clone();
+        input.update(cx, |input, cx| input.set_text(path, cx));
+    }
+
+    /// "Detect": lists the installed Java runtimes of the recommended version to pick from.
+    fn detect_java(&mut self, position: gpui::Point<Pixels>, cx: &mut Context<Self>) {
+        let version = self.recommended_java;
+        let task = crate::backend::run(async move { theseus::jre::find_filtered_jres(version).await });
+        cx.spawn(async move |this, cx| {
+            let jres = task.await.unwrap_or_default();
+            this.update(cx, |_, cx| {
+                let weak = cx.weak_entity();
+                let mut items: Vec<MenuItem> = jres
+                    .into_iter()
+                    .map(|jre| {
+                        let weak = weak.clone();
+                        let path = jre.path.clone();
+                        MenuItem::new(format!("Java {} — {}", jre.version, jre.path), move |_, cx| {
+                            let path = path.clone();
+                            let _ = weak.update(cx, |this, cx| this.set_java_path(path, cx));
+                        })
+                    })
+                    .collect();
+                if items.is_empty() {
+                    items.push(MenuItem::new("No Java installations found", |_, _| {}).disabled(true));
+                }
+                open_menu(position, gpui::Anchor::TopRight, items, cx);
+            })
+        })
+        .detach();
+    }
+
+    fn java_menu(&mut self, position: gpui::Point<Pixels>, cx: &mut Context<Self>) {
+        let weak = cx.weak_entity();
+        let mut items = vec![MenuItem::new("Browse", {
+            let weak = weak.clone();
+            move |_, cx| {
+                let receiver = cx.prompt_for_paths(PathPromptOptions {
+                    files: true,
+                    directories: false,
+                    multiple: false,
+                    prompt: Some("Select Java".into()),
+                });
+                let weak = weak.clone();
+                cx.spawn(async move |cx| {
+                    let Ok(Ok(Some(paths))) = receiver.await else { return };
+                    let Some(path) = paths.into_iter().next() else { return };
+                    let _ = weak.update(cx, |this, cx| this.set_java_path(path.to_string_lossy().to_string(), cx));
+                })
+                .detach();
+            }
+        })
+        .icon("folder-search")];
+        if let Some(version) = self.recommended_java {
+            items.push(
+                MenuItem::new(format!("Install Java {version}"), move |_, cx| {
+                    let weak = weak.clone();
+                    let task = crate::backend::run(async move { theseus::jre::auto_install_java(version).await });
+                    cx.spawn(async move |cx| match task.await {
+                        Ok(path) => {
+                            let _ = weak.update(cx, |this, cx| this.set_java_path(path.to_string_lossy().to_string(), cx));
+                        }
+                        Err(error) => cx.update(|cx| super::show_error("Couldn't install Java", &error, cx)),
+                    })
+                    .detach();
+                })
+                .icon("download"),
+            );
+        }
+        open_menu(position, gpui::Anchor::TopRight, items, cx);
+    }
+
+    fn java(&mut self, cx: &mut Context<Self>) -> AnyElement {
+        let t = cx.theme().clone();
+        let mut install = div().flex().flex_col().gap(px(10.)).child(
+            div().flex().flex_col().gap(px(4.)).child(title("Java installation", cx)).when_some(
+                self.recommended_java,
+                |el, version| {
+                    el.child(description(
+                        &format!("Java {version} is recommended for the Minecraft version of this instance."),
+                        cx,
+                    ))
+                },
+            ),
+        );
+        let status = match self.java_valid {
+            Some(true) => div()
+                .flex()
+                .items_center()
+                .gap(px(6.))
+                .text_color(t.green)
+                .child(icon_sized("check-circle", px(16.), t.green))
+                .child("Valid")
+                .into_any_element(),
+            Some(false) => div()
+                .flex()
+                .items_center()
+                .gap(px(6.))
+                .text_color(t.red)
+                .child(icon_sized("x-circle", px(16.), t.red))
+                .child("Invalid")
+                .into_any_element(),
+            None => div().into_any_element(),
+        };
+        install = install.child(
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(16.))
+                .p(px(16.))
+                .rounded(px(16.))
+                .border_1()
+                .border_color(t.surface_5)
+                .child(InputFrame::new(&self.java_path).medium())
+                .child(
+                    div().flex().items_center().justify_between().child(status).child(super::split_button(
+                        Button::new("java-detect")
+                            .label("Detect")
+                            .icon("search")
+                            .on_click(cx.listener(|this, event: &ClickEvent, _, cx| {
+                                this.detect_java(event.position(), cx)
+                            })),
+                        Button::new("java-more")
+                            .icon("chevron-down")
+                            .tooltip("More options")
+                            .on_click(cx.listener(|this, event: &ClickEvent, _, cx| this.java_menu(event.position(), cx))),
+                    )),
+                ),
+        );
+        let fields = vec![
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(10.))
+                .child(title("Memory allocation", cx))
+                .child(self.memory_slider(cx))
+                .into_any_element(),
+            install.into_any_element(),
+            field("Java arguments", None, InputFrame::new(&self.java_args).medium(), cx),
+            field("Environment variables", None, InputFrame::new(&self.env_vars).medium(), cx),
+        ];
+        self.sourced(Group::Java, "Java and memory settings", px(24.), fields, cx)
+    }
+
+    /// A label and description on the left, `control` on the right (`flex items-center justify-between`).
+    fn setting_row(label: &str, desc: &str, control: impl IntoElement, cx: &App) -> AnyElement {
+        div()
+            .flex()
+            .items_center()
+            .justify_between()
+            .gap(px(16.))
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(4.))
+                    .min_w_0()
+                    .child(title(label, cx))
+                    .child(para(desc, cx)),
+            )
+            .child(control)
+            .into_any_element()
+    }
+
+    fn window_tab(&mut self, cx: &mut Context<Self>) -> AnyElement {
+        let fullscreen = self.fullscreen;
+        let size_input = |input: &Entity<TextInput>| {
+            div()
+                .id(SharedString::from(format!("size-{}", input.entity_id())))
+                .flex_none()
+                .w(px(233.))
+                .when(fullscreen, |el| el.opacity(0.5).block_mouse_except_scroll())
+                .child(InputFrame::new(input))
+        };
+        let fields = vec![
+            toggle_row(
+                "window-fullscreen",
+                "Fullscreen",
+                "Make the game start in full screen when launched (using options.txt).",
+                fullscreen,
+                false,
+                cx.listener(|this, _, _, cx| {
+                    this.fullscreen = !this.fullscreen;
+                    this.pinned.insert(Group::Window);
+                    this.commit(Group::Window, cx);
+                    cx.notify();
+                }),
+                cx,
+            ),
+            Self::setting_row("Width", "The width of the game window when launched.", size_input(&self.width), cx),
+            Self::setting_row("Height", "The height of the game window when launched.", size_input(&self.height), cx),
+        ];
+        self.sourced(Group::Window, "Window settings", px(24.), fields, cx)
+    }
+
+    fn hooks(&mut self, cx: &mut Context<Self>) -> AnyElement {
+        let t = cx.theme().clone();
+        let vars = [
+            "$INST_NAME: The name of the instance",
+            "$INST_ID: The name of the instance's folder",
+            "$INST_DIR: The absolute path to the instance's folder",
+            "$INST_MC_DIR: An alias for $INST_DIR",
+            "$INST_JAVA: The absolute path to the java binary",
+            "$INST_JAVA_ARGS: The JVM Arguments provided to the game",
+        ];
+        let hook = |label: &str, input: &Entity<TextInput>, desc: &str| {
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(10.))
+                .child(title(label, cx))
+                .child(InputFrame::new(input).medium())
+                .child(description(desc, cx))
+                .into_any_element()
+        };
+        let fields = vec![
+            hook("Pre-launch", &self.pre_launch, "Ran before the instance is launched."),
+            hook("Wrapper", &self.wrapper, "Wrapper command for launching Minecraft."),
+            hook("Post-exit", &self.post_exit, "Ran after the game closes."),
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(4.))
+                .text_color(t.base)
+                .child("Hooks run in the working directory of the instance, with the following variables:")
+                .child(
+                    div().flex().flex_col().pl(px(24.)).children(vars.iter().map(|v| {
+                        div()
+                            .flex()
+                            .gap(px(8.))
+                            .line_height(px(18.))
+                            .text_color(t.contrast)
+                            .child("•")
+                            .child(v.to_string())
+                    })),
+                )
+                .into_any_element(),
+        ];
+        self.sourced(Group::Hooks, "Launch hooks settings", px(24.), fields, cx)
+    }
+
+    fn syncing(&mut self, meta: &InstanceMetadata, cx: &mut Context<Self>) -> AnyElement {
+        let t = cx.theme().clone();
+        let mut rows: Vec<AnyElement> = Vec::new();
+        for (i, (option, label, desc, off_in_app)) in sync_rows().into_iter().enumerate() {
+            if !option.is_available() {
+                continue;
+            }
+            let global = self.global_sync.as_ref().is_none_or(|g| global_synced(g, option));
+            let instance = instance_synced(&meta.synced_options, option);
+            let on = global && instance;
+            let id = self.id.clone();
+            let row = toggle_row(
+                ["sync-0", "sync-1", "sync-2", "sync-3", "sync-4", "sync-5", "sync-6"][i],
+                label,
+                if global { desc } else { off_in_app },
+                on,
+                !global,
+                move |_, _, cx| {
+                    let id = id.clone();
+                    let task = crate::backend::run(async move {
+                        theseus::instance::set_synced_option(&id, option, !instance, None).await
+                    });
+                    cx.spawn(async move |cx| {
+                        if let Err(error) = task.await {
+                            cx.update(|cx| super::show_error("Couldn't change syncing", &error, cx));
+                        }
+                    })
+                    .detach();
+                },
+                cx,
+            );
+            rows.push(row);
+        }
+        let _ = t;
+        self.sourced(Group::Sync, "Syncing settings", px(16.), rows, cx)
+    }
+}
+
+/// The syncing rows in the original's order: option, label, description, "off in app settings" note.
+fn sync_rows() -> [(InstanceSyncedOption, &'static str, &'static str, &'static str); 6] {
+    [
+        (
+            InstanceSyncedOption::GameOptions,
+            "Sync game settings",
+            "Use the synced options.txt for this instance.",
+            "Game settings syncing is turned off in app settings.",
+        ),
+        (
+            InstanceSyncedOption::MultiplayerServers,
+            "Sync multiplayer servers",
+            "Use your synced server list in this instance.",
+            "Multiplayer server syncing is turned off in app settings.",
+        ),
+        (
+            InstanceSyncedOption::ResourcePacks,
+            "Sync resource packs",
+            "Use your synced resource packs in this instance.",
+            "Resource pack syncing is turned off in app settings.",
+        ),
+        (
+            InstanceSyncedOption::DataPacks,
+            "Sync data packs",
+            "Use your synced data packs in this instance.",
+            "Data pack syncing is turned off in app settings.",
+        ),
+        (
+            InstanceSyncedOption::CommandHistory,
+            "Sync command history",
+            "Use your synced command history in this instance.",
+            "Command history syncing is turned off in app settings.",
+        ),
+        (
+            InstanceSyncedOption::CreativeHotbars,
+            "Sync saved creative hotbars",
+            "Use your synced creative hotbars in this instance.",
+            "Saved creative hotbar syncing is turned off in app settings.",
+        ),
+    ]
+}
+
+fn global_synced(global: &theseus::instance::GlobalSyncedOptions, option: InstanceSyncedOption) -> bool {
+    match option {
+        InstanceSyncedOption::GameOptions => global.game_options,
+        InstanceSyncedOption::CommandHistory => global.command_history,
+        InstanceSyncedOption::MultiplayerServers => global.multiplayer_servers,
+        InstanceSyncedOption::CreativeHotbars => global.creative_hotbars,
+        InstanceSyncedOption::Screenshots => global.screenshots,
+        InstanceSyncedOption::ResourcePacks => global.resource_packs,
+        InstanceSyncedOption::DataPacks => global.data_packs,
+    }
+}
+
+fn instance_synced(synced: &InstanceSyncedOptions, option: InstanceSyncedOption) -> bool {
+    match option {
+        InstanceSyncedOption::GameOptions => synced.game_options,
+        InstanceSyncedOption::CommandHistory => synced.command_history,
+        InstanceSyncedOption::MultiplayerServers => synced.multiplayer_servers,
+        InstanceSyncedOption::CreativeHotbars => synced.creative_hotbars,
+        InstanceSyncedOption::Screenshots => synced.screenshots,
+        InstanceSyncedOption::ResourcePacks => synced.resource_packs,
+        InstanceSyncedOption::DataPacks => synced.data_packs,
+    }
+}

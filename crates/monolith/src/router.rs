@@ -24,6 +24,8 @@ pub enum ProjectTab {
 pub enum InstanceTab {
     #[default]
     Content,
+    Files,
+    Screenshots,
     Worlds,
     Logs,
 }
