@@ -6,8 +6,11 @@ mod controls;
 mod dropdown;
 mod input;
 mod menu;
+mod markdown;
 mod modal;
+mod pagination;
 mod tabs;
+mod tags;
 mod tooltip;
 
 pub use avatar::*;
@@ -16,8 +19,11 @@ pub use controls::*;
 pub use dropdown::*;
 pub use input::*;
 pub use menu::*;
+pub use markdown::*;
 pub use modal::*;
+pub use pagination::*;
 pub use tabs::*;
+pub use tags::*;
 pub use tooltip::*;
 
 use std::time::Duration;
