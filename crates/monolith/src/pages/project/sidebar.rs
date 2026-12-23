@@ -43,7 +43,7 @@ fn tag_row(tags: Vec<AnyElement>) -> impl IntoElement {
 }
 
 /// `EnvironmentTags.vue`: labels for v3 environment values.
-fn environment_tags(environments: &[String]) -> Vec<(&'static str, &'static str)> {
+pub(super) fn environment_tags(environments: &[String]) -> Vec<(&'static str, &'static str)> {
     const TAGS: [(&str, &str, &[&str]); 6] = [
         ("client", "Client-side", &["client_only", "client_only_server_optional", "client_or_server", "client_or_server_prefers_both"]),
         ("server", "Server-side", &["server_only", "server_only_client_optional", "client_or_server", "client_or_server_prefers_both"]),
