@@ -4610,6 +4610,7 @@ dependencies = [
  "bytes",
  "chrono",
  "dashmap",
+ "dirs 7.0.0",
  "futures",
  "gpui",
  "gpui_http_client",

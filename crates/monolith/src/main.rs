@@ -9,10 +9,11 @@ mod pages;
 mod store;
 mod theme;
 mod ui;
+mod window_state;
 
 use gpui::{
-    App, AppContext, Bounds, QuitMode, TaskExt, TitlebarOptions, WindowBackgroundAppearance,
-    WindowBounds, WindowDecorations, WindowKind, WindowOptions, px, size,
+    App, AppContext, QuitMode, TitlebarOptions, WindowBackgroundAppearance,
+    WindowDecorations, WindowKind, WindowOptions, px, size,
 };
 
 /// The directory name under the platform data dir, e.g. `~/.local/share/monolith`.
@@ -56,10 +57,10 @@ fn main() -> anyhow::Result<()> {
             })
             .detach();
 
-            let bounds = Bounds::centered(None, size(px(1280.), px(800.)), cx);
+            let window_bounds = window_state::initial(size(px(1280.), px(800.)), cx);
             let window = cx.open_window(
                 WindowOptions {
-                    window_bounds: Some(WindowBounds::Windowed(bounds)),
+                    window_bounds: Some(window_bounds),
                     window_min_size: Some(size(px(1100.), px(700.))),
                     titlebar: Some(TitlebarOptions {
                         title: Some("Monolith".into()),
@@ -71,7 +72,12 @@ fn main() -> anyhow::Result<()> {
                     kind: WindowKind::Normal,
                     ..Default::default()
                 },
-                move |window, cx| cx.new(|cx| shell::Shell::new(store, window, cx)),
+                move |window, cx| {
+                    cx.new(|cx| {
+                        cx.observe_window_bounds(window, |_, window, _| window_state::save(window)).detach();
+                        shell::Shell::new(store, window, cx)
+                    })
+                },
             );
             cx.spawn(async move |cx| {
                 if let Err(error) = window.await {

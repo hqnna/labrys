@@ -12,6 +12,7 @@ base64 = { workspace = true }
 bytes = { workspace = true }
 chrono = { workspace = true }
 dashmap = { workspace = true }
+dirs = { workspace = true }
 futures = { workspace = true }
 gpui = "0.3.0"
 hkdf = { workspace = true }
