@@ -2,6 +2,7 @@
 
 mod assets;
 mod backend;
+mod deep_link;
 mod oauth;
 mod router;
 mod shell;
@@ -26,6 +27,9 @@ fn main() -> anyhow::Result<()> {
         return Ok(());
     }
     theseus::install_crypto_provider();
+    if deep_link::forward_or_serve() {
+        return Ok(());
+    }
 
     let runtime = backend::init_runtime();
     let _ = theseus::start_logger(APP_IDENTIFIER);

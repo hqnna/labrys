@@ -58,16 +58,22 @@ impl Shell {
     pub fn new(store: Entity<Store>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let handle = ShellHandle(cx.weak_entity());
         cx.set_global(handle);
-        cx.observe(&store, |_, _, cx| cx.notify()).detach();
+        let mut opening_command_handled = false;
+        cx.observe(&store, move |_, store, cx| {
+            if !opening_command_handled && store.read(cx).ready {
+                opening_command_handled = true;
+                crate::deep_link::handle_opening_command();
+            }
+            cx.notify()
+        })
+        .detach();
         let overlay = ui::overlay(cx);
         cx.observe(&overlay, |_, _, cx| cx.notify()).detach();
-        cx.subscribe_in(&store, window, |_, _, event, window, _| match event {
+        cx.subscribe_in(&store, window, |_, _, event, window, cx| match event {
             StoreEvent::MinimizeWindow => window.minimize_window(),
             StoreEvent::FocusWindow => window.activate_window(),
             StoreEvent::Warning(message) => tracing::warn!("{message}"),
-            StoreEvent::Command(command) => {
-                tracing::info!("Command: {}", serde_json::to_string(command).unwrap_or_default())
-            }
+            StoreEvent::Command(command) => crate::deep_link::run(command, window, cx),
         })
         .detach();
         let page = Page::new(&Route::Home, &store, cx);

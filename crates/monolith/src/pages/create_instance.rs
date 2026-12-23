@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use gpui::{
     AnyElement, App, AppContext as _, Context, Entity, FontWeight, InteractiveElement, IntoElement,
     ParentElement, PathPromptOptions, Render, SharedString, StatefulInteractiveElement, Styled,
-    Subscription, Transformation, Window, div, prelude::FluentBuilder as _, px,
+    Subscription, Task, Transformation, Window, div, prelude::FluentBuilder as _, px,
 };
 use theseus::metadata::Manifest;
 use theseus::pack::import::ImportLauncherType;
@@ -340,31 +340,13 @@ impl CreateInstanceModal {
                 this.busy = true;
                 cx.notify();
             });
-            let preview_path = path.clone();
-            let preview = crate::backend::run(async move {
-                theseus::pack::install_from::get_instance_from_pack(CreatePackLocation::FromFile {
-                    path: preview_path,
-                })
-                .await
-            })
-            .await;
-            let _ = this.update_in(cx, |this, window, cx| {
+            let opened = cx.update(|_, cx| open_pack_file(path, warn, cx));
+            if let Ok(opened) = opened {
+                opened.await;
+            }
+            let _ = this.update(cx, |this, cx| {
                 this.busy = false;
                 cx.notify();
-                match preview {
-                    Ok(pack) if warn && (pack.unknown_file || !pack.external_files_in_modpack.is_empty()) => {
-                        let file_name = path
-                            .file_name()
-                            .map(|n| n.to_string_lossy().to_string())
-                            .unwrap_or_default();
-                        let files = pack.external_files_in_modpack.clone();
-                        let modal = cx.new(|_| UnknownPackWarning { path, file_name, files });
-                        open_modal(modal, cx);
-                        let _ = window;
-                    }
-                    Ok(_) => install_pack_file(path, cx),
-                    Err(error) => tracing::error!("Could not read the modpack: {error:#}"),
-                }
             });
         })
         .detach();
@@ -1241,6 +1223,28 @@ fn finish_job(result: anyhow::Result<theseus::install::InstallJobSnapshot>, cx: 
         }
         Err(error) => tracing::error!("Could not create the instance: {error:#}"),
     }
+}
+
+/// Installs the `.mrpack` at `path` as a new instance, first warning about files that
+/// aren't from Modrinth when `warn` is set.
+pub fn open_pack_file(path: PathBuf, warn: bool, cx: &mut App) -> Task<()> {
+    let preview_path = path.clone();
+    let preview = crate::backend::run(async move {
+        theseus::pack::install_from::get_instance_from_pack(CreatePackLocation::FromFile { path: preview_path }).await
+    });
+    cx.spawn(async move |cx| {
+        let preview = preview.await;
+        cx.update(|cx| match preview {
+            Ok(pack) if warn && (pack.unknown_file || !pack.external_files_in_modpack.is_empty()) => {
+                let file_name = path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+                let files = pack.external_files_in_modpack.clone();
+                let modal = cx.new(|_| UnknownPackWarning { path, file_name, files });
+                open_modal(modal, cx);
+            }
+            Ok(_) => install_pack_file(path, cx),
+            Err(error) => tracing::error!("Could not read the modpack: {error:#}"),
+        });
+    })
 }
 
 fn install_pack_file(path: PathBuf, cx: &mut App) {
