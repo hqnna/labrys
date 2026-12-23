@@ -553,11 +553,18 @@ impl InstanceSettings {
         match group {
             Group::Name => return,
             Group::Sync => {
-                for option in self.unsynced(cx) {
-                    let id = self.id.clone();
-                    let _ = crate::backend::run(async move {
-                        theseus::instance::set_synced_option(&id, option, true, None).await
-                    });
+                // `requestResync`: confirm first, resolving the creative hotbars if they differ.
+                let options = self.unsynced(cx);
+                if options.is_empty() {
+                    cx.notify();
+                    return;
+                }
+                let name = self.store.read(cx).instance(&self.id).map(|m| m.instance.name.clone()).unwrap_or_default();
+                if options.contains(&InstanceSyncedOption::CreativeHotbars) {
+                    check_hotbars(self.id.clone(), name, Some(options), cx);
+                } else {
+                    let modal = ResyncModal { instance_id: self.id.clone(), options };
+                    open_modal(cx.new(|_| modal), cx);
                 }
                 cx.notify();
                 return;
@@ -1744,12 +1751,23 @@ impl InstanceSettings {
                             .child(icon_sized("external", px(16.), t.blue)),
                     ),
             );
-        let mode = toggle(
+        // Turning the sandbox off asks for confirmation first (`DisableSandboxModal`).
+        let mode_weak = cx.weak_entity();
+        let mode = toggle_row(
             "sandbox-mode",
             "Sandbox instance",
             "Launch this instance in a sandbox to restrict what mods can access.",
             sandboxed,
-            |s| s.mode = if s.mode == SandboxMode::Never { SandboxMode::Always } else { SandboxMode::Never },
+            false,
+            move |_, _, cx| {
+                if sandboxed {
+                    let settings = mode_weak.clone();
+                    open_modal(cx.new(|_| DisableSandboxModal { settings, acknowledged: [false; 3] }), cx);
+                } else {
+                    let _ = mode_weak.update(cx, |this, cx| this.update_sandbox(|s| s.mode = SandboxMode::Always, cx));
+                }
+            },
+            cx,
         );
 
         let mut paths = div().flex().flex_col().gap(px(8.));
@@ -2243,6 +2261,7 @@ impl InstanceSettings {
             let instance = instance_synced(&meta.synced_options, option);
             let on = global && instance;
             let id = self.id.clone();
+            let name = meta.instance.name.clone();
             let row = toggle_row(
                 ["sync-0", "sync-1", "sync-2", "sync-3", "sync-4", "sync-5", "sync-6"][i],
                 label,
@@ -2250,16 +2269,13 @@ impl InstanceSettings {
                 on,
                 !global,
                 move |_, _, cx| {
-                    let id = id.clone();
-                    let task = crate::backend::run(async move {
-                        theseus::instance::set_synced_option(&id, option, !instance, None).await
-                    });
-                    cx.spawn(async move |cx| {
-                        if let Err(error) = task.await {
-                            cx.update(|cx| super::show_error("Couldn't change syncing", &error, cx));
-                        }
-                    })
-                    .detach();
+                    let enable = !instance;
+                    if enable && option == InstanceSyncedOption::CreativeHotbars {
+                        // `setSynced`: joining hotbars may need the user to pick a side.
+                        check_hotbars(id.clone(), name.clone(), None, cx);
+                    } else {
+                        set_synced(id.clone(), vec![option], enable, None, cx);
+                    }
                 },
                 cx,
             );
@@ -2267,6 +2283,325 @@ impl InstanceSettings {
         }
         let _ = t;
         self.sourced(Group::Sync, "Syncing settings", px(16.), rows, cx)
+    }
+}
+
+/// Turns syncing on or off for `options` (in order), with the hotbar resolution if one was chosen.
+fn set_synced(
+    instance_id: String,
+    options: Vec<InstanceSyncedOption>,
+    enabled: bool,
+    resolution: Option<theseus::instance::SyncedOptionJoinResolution>,
+    cx: &mut App,
+) {
+    let task = crate::backend::run(async move {
+        for option in options {
+            let resolution = if option == InstanceSyncedOption::CreativeHotbars { resolution } else { None };
+            theseus::instance::set_synced_option(&instance_id, option, enabled, resolution).await?;
+        }
+        Ok(())
+    });
+    cx.spawn(async move |cx| {
+        if let Err(error) = task.await {
+            cx.update(|cx| super::show_error("Couldn't change syncing", &error, cx));
+        }
+    })
+    .detach();
+}
+
+/// `hotbarsNeedResolution`: asks for the join preview, then either syncs right away, opens the
+/// resync confirmation, or opens "Choose creative hotbars". `resync` holds the options of a resync.
+fn check_hotbars(instance_id: String, name: String, resync: Option<Vec<InstanceSyncedOption>>, cx: &mut App) {
+    let id = instance_id.clone();
+    let task = crate::backend::run(async move {
+        Ok(theseus::instance::get_synced_option_join_preview(&id, InstanceSyncedOption::CreativeHotbars).await?)
+    });
+    cx.spawn(async move |cx| {
+        let result = task.await;
+        cx.update(|cx| match result {
+            Ok(preview) if preview.action == theseus::instance::SyncedOptionJoinAction::RequiresResolution => {
+                let modal = HotbarConflictModal { instance_id, name, resync };
+                open_modal(cx.new(|_| modal), cx);
+            }
+            Ok(_) => match resync {
+                Some(options) => {
+                    let modal = ResyncModal { instance_id, options };
+                    open_modal(cx.new(|_| modal), cx);
+                }
+                None => set_synced(instance_id, vec![InstanceSyncedOption::CreativeHotbars], true, None, cx),
+            },
+            Err(error) => super::show_error("Couldn't change syncing", &error, cx),
+        })
+    })
+    .detach();
+}
+
+/// The list name of a synced option, for the resync warning.
+fn sync_list_name(option: InstanceSyncedOption) -> &'static str {
+    match option {
+        InstanceSyncedOption::GameOptions => "game settings",
+        InstanceSyncedOption::MultiplayerServers => "multiplayer servers",
+        InstanceSyncedOption::ResourcePacks => "resource packs",
+        InstanceSyncedOption::DataPacks => "data packs",
+        InstanceSyncedOption::CommandHistory => "command history",
+        InstanceSyncedOption::CreativeHotbars => "saved creative hotbars",
+        InstanceSyncedOption::Screenshots => "screenshots",
+    }
+}
+
+/// `Intl.ListFormat` (long, conjunction): "a, b, and c".
+fn join_list(items: &[&str]) -> String {
+    match items {
+        [] => String::new(),
+        [a] => a.to_string(),
+        [a, b] => format!("{a} and {b}"),
+        [rest @ .., last] => format!("{}, and {last}", rest.join(", ")),
+    }
+}
+
+/// "Resync this instance?"
+struct ResyncModal {
+    instance_id: String,
+    options: Vec<InstanceSyncedOption>,
+}
+
+impl Render for ResyncModal {
+    fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+        let names: Vec<&str> = self.options.iter().map(|o| sync_list_name(*o)).collect();
+        let (id, options) = (self.instance_id.clone(), self.options.clone());
+        crate::ui::ModalFrame::new("Resync this instance?")
+            .width(px(500.))
+            .child(
+                crate::ui::Admonition::new(crate::ui::AdmonitionKind::Warning)
+                    .header("This instance's synced data will be replaced")
+                    .child(format!(
+                        "It will go back to using your synced {}, and any changes made in this instance since it stopped syncing will be overwritten.",
+                        join_list(&names)
+                    )),
+            )
+            .actions(
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .justify_end()
+                    .gap(px(8.))
+                    .child(
+                        Button::new("resync-cancel")
+                            .label("Cancel")
+                            .icon("x")
+                            .kind(ButtonKind::Outlined(None))
+                            .on_click(|_, _, cx| close_modal(cx)),
+                    )
+                    .child(
+                        Button::new("resync-confirm")
+                            .label("Resync")
+                            .icon("rotate-clockwise")
+                            .kind(ButtonKind::Colored(ButtonColor::Orange))
+                            .on_click(move |_, _, cx| {
+                                close_modal(cx);
+                                set_synced(id.clone(), options.clone(), true, None, cx);
+                            }),
+                    ),
+            )
+    }
+}
+
+/// "Choose creative hotbars": the instance's and the synced hotbars differ.
+struct HotbarConflictModal {
+    instance_id: String,
+    name: String,
+    resync: Option<Vec<InstanceSyncedOption>>,
+}
+
+impl Render for HotbarConflictModal {
+    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let t = cx.theme();
+        let resolve = |resolution: theseus::instance::SyncedOptionJoinResolution, id: String, resync: Option<Vec<InstanceSyncedOption>>| {
+            move |_: &ClickEvent, _: &mut Window, cx: &mut App| {
+                close_modal(cx);
+                let options = resync.clone().unwrap_or_else(|| vec![InstanceSyncedOption::CreativeHotbars]);
+                set_synced(id.clone(), options, true, Some(resolution), cx);
+            }
+        };
+        crate::ui::ModalFrame::new("Choose creative hotbars")
+            .width(px(560.))
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(12.))
+                    .text_color(t.base)
+                    .child(format!(
+                        "{} and your synced version have different creative hotbars. Choose which one to use across your instances.",
+                        self.name
+                    ))
+                    .child(
+                        div()
+                            .text_color(t.secondary)
+                            .child("The version being replaced will be backed up before anything changes."),
+                    ),
+            )
+            .actions(
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .justify_end()
+                    .gap(px(8.))
+                    .child(
+                        Button::new("hotbars-cancel")
+                            .label("Cancel")
+                            .icon("x")
+                            .kind(ButtonKind::Outlined(None))
+                            .on_click(|_, _, cx| close_modal(cx)),
+                    )
+                    .child(
+                        Button::new("hotbars-use-instance")
+                            .label("Overwrite others")
+                            .icon("edit")
+                            .kind(ButtonKind::Colored(ButtonColor::Orange))
+                            .on_click(resolve(
+                                theseus::instance::SyncedOptionJoinResolution::UseInstance,
+                                self.instance_id.clone(),
+                                self.resync.clone(),
+                            )),
+                    )
+                    .child(
+                        Button::new("hotbars-use-synced")
+                            .label("Use synced")
+                            .icon("rotate-counter-clockwise")
+                            .kind(ButtonKind::Colored(ButtonColor::Brand))
+                            .on_click(resolve(
+                                theseus::instance::SyncedOptionJoinResolution::UseSynced,
+                                self.instance_id.clone(),
+                                self.resync.clone(),
+                            )),
+                    ),
+            )
+    }
+}
+
+/// `DisableSandboxModal`: every risk has to be acknowledged before the sandbox can be turned off.
+struct DisableSandboxModal {
+    settings: gpui::WeakEntity<InstanceSettings>,
+    acknowledged: [bool; 3],
+}
+
+impl Render for DisableSandboxModal {
+    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let t = cx.theme().clone();
+        const RISKS: [(&str, &str); 3] = [
+            ("Read, change, or delete your files", "Your documents, photos, and other files could be stolen or erased."),
+            ("Steal your passwords and logins", "Your Discord, browser passwords, and banking credentials could be stolen."),
+            ("Take over your Minecraft account", "Someone could gain access to your account, impersonate you, or lock you out."),
+        ];
+        let mut risks = div().flex().flex_col().gap(px(10.)).child(
+            div().font_weight(FontWeight::SEMIBOLD).line_height(px(24.)).text_color(t.contrast).child("A malicious mod could:"),
+        );
+        for (i, (title, desc)) in RISKS.into_iter().enumerate() {
+            let checked = self.acknowledged[i];
+            risks = risks.child(
+                div()
+                    .id(("sandbox-risk", i))
+                    .flex()
+                    .items_start()
+                    .gap(px(8.))
+                    .p(px(12.))
+                    .rounded(px(18.))
+                    .border_1()
+                    .border_color(t.surface_5)
+                    .bg(t.surface_4)
+                    .cursor_pointer()
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.acknowledged[i] = !this.acknowledged[i];
+                        cx.notify();
+                    }))
+                    .child(div().mt(px(2.)).child(Checkbox::new(("sandbox-risk-check", i), checked).on_click({
+                        let weak = cx.weak_entity();
+                        move |_, _, cx| {
+                            let _ = weak.update(cx, |this, cx| {
+                                this.acknowledged[i] = !this.acknowledged[i];
+                                cx.notify();
+                            });
+                        }
+                    })))
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .flex_1()
+                            .min_w_0()
+                            .gap(px(4.))
+                            .child(div().font_weight(FontWeight::SEMIBOLD).line_height(px(24.)).text_color(t.contrast).child(title))
+                            .child(div().text_size(px(14.)).line_height(px(20.)).text_color(t.base).child(desc)),
+                    ),
+            );
+        }
+        let link = |id: &'static str, label: &'static str, url: &'static str| {
+            div()
+                .id(id)
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(t.blue)
+                .cursor_pointer()
+                .hover(|s| s.underline())
+                .on_click(move |_, _, _| {
+                    let _ = open::that_detached(url);
+                })
+                .child(label)
+        };
+        let all = self.acknowledged.iter().all(|a| *a);
+        let settings = self.settings.clone();
+        crate::ui::ModalFrame::new("Disable the sandbox?")
+            .width(px(544.))
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(24.))
+                    .child(div().line_height(px(24.)).text_color(t.base).child(
+                        "If someone online or a mod asks you to disable the sandbox, they may be trying to gain access to your personal data. Before disabling it, confirm that you understand the risks below.",
+                    ))
+                    .child(risks)
+                    .child(
+                        div()
+                            .flex()
+                            .flex_wrap()
+                            .line_height(px(24.))
+                            .text_color(t.base)
+                            .child("If you have any questions,\u{a0}")
+                            .child(link("sandbox-support", "contact support", "https://support.modrinth.com"))
+                            .child("\u{a0}or read our\u{a0}")
+                            .child(link(
+                                "sandbox-article",
+                                "help article",
+                                "https://support.modrinth.com/en/articles/18689688-understanding-sandboxing",
+                            ))
+                            .child("\u{a0}before continuing."),
+                    ),
+            )
+            .actions(
+                div()
+                    .flex()
+                    .justify_end()
+                    .gap(px(8.))
+                    .child(
+                        Button::new("sandbox-keep")
+                            .label("Cancel")
+                            .icon("x")
+                            .kind(ButtonKind::Outlined(None))
+                            .on_click(|_, _, cx| close_modal(cx)),
+                    )
+                    .child(
+                        Button::new("sandbox-disable")
+                            .label("Disable sandbox")
+                            .icon("shield-off")
+                            .kind(ButtonKind::Colored(ButtonColor::Red))
+                            .disabled(!all)
+                            .on_click(move |_, _, cx| {
+                                close_modal(cx);
+                                let _ = settings.update(cx, |this, cx| this.update_sandbox(|s| s.mode = SandboxMode::Never, cx));
+                            }),
+                    ),
+            )
     }
 }
 
