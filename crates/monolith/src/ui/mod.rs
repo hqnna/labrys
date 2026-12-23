@@ -57,6 +57,25 @@ use gpui::{
 
 use crate::theme::ActiveTheme as _;
 
+thread_local! {
+    static PLATFORM: std::cell::RefCell<Option<std::rc::Rc<dyn gpui::Platform>>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Keeps the platform so [`hide_cursor`] can reach it; called once from `main`.
+pub fn set_platform(platform: std::rc::Rc<dyn gpui::Platform>) {
+    PLATFORM.with(|cell| *cell.borrow_mut() = Some(platform));
+}
+
+/// Hides the system cursor until the pointer moves again, like CSS `cursor: none` when
+/// called on every pointer move over an element.
+pub fn hide_cursor() {
+    PLATFORM.with(|cell| {
+        if let Some(platform) = cell.borrow().as_ref() {
+            platform.hide_cursor_until_mouse_moves();
+        }
+    });
+}
+
 pub fn init(cx: &mut App) {
     input::init(cx);
     text_area::init(cx);

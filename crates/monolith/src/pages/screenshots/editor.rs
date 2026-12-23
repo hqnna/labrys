@@ -1,36 +1,54 @@
 //! `ImageViewerEditor` in edit mode (`editor.vue`, `toolbar.vue`, `controls.vue`,
-//! `use-image-editor.ts`): select/move/resize, crop, pen, highlight, eraser, arrow, rectangle,
-//! ellipse, text and censor annotations with undo/redo and zoom, exported as a cropped PNG and
-//! saved as a copy or over the original with `save_edited_screenshot`.
+//! `use-image-editor.ts`): select, multi-select, move, resize and rotate, crop, pen, highlight,
+//! element and area eraser, arrow, rectangle, ellipse, text and censor annotations with undo/redo,
+//! zoom and panning, exported as a cropped PNG and saved as a copy or over the original with
+//! `save_edited_screenshot`.
+//!
+//! Annotations are kept the way fabric keeps them: each has its own geometry plus a transform
+//! (move, scale, rotation) and the area eraser's holes in its own plane. The annotation layer is
+//! rendered with resvg both on screen and for the saved PNG, so the two always match.
 
 use std::cell::Cell;
 use std::path::Path;
 use std::rc::Rc;
+use std::sync::{Arc, OnceLock};
 
 use anyhow::Context as _;
 use gpui::{
-    Anchor, App, AppContext as _, Bounds, Context, Entity, EventEmitter, FocusHandle, FontWeight, Hsla,
-    InteractiveElement, IntoElement, KeyDownEvent, LineCap, LineJoin, MouseButton, MouseDownEvent, MouseMoveEvent,
-    MouseUpEvent, ObjectFit, ParentElement, PathBuilder, PathStyle, Pixels, Point, Render, ScrollEvent,
-    SharedString, StatefulInteractiveElement, StrokeOptions, Styled, StyledImage as _, TextAlign, TextRun, Window,
-    canvas, div, img, linear_color_stop, linear_gradient, point, prelude::FluentBuilder as _, px, size,
+    App, AppContext as _, Focusable as _, Bounds, Context, Entity, EventEmitter, FocusHandle, FontWeight, Hsla, InteractiveElement,
+    IntoElement, KeyDownEvent, KeyUpEvent, LineCap, LineJoin, Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent,
+    MouseUpEvent, ObjectFit, ParentElement, PathBuilder, PathStyle, Pixels, Point, Render, RenderImage, ScrollEvent,
+    SharedString, StatefulInteractiveElement, StrokeOptions, Styled, StyledImage as _, TextRun, Window, canvas, div,
+    img, linear_color_stop, linear_gradient, point, prelude::FluentBuilder as _, px, size,
 };
 use theseus::instance::{InstanceScreenshot, ScreenshotEditSaveMode};
 
 use crate::theme::ActiveTheme as _;
 use crate::ui::{
-    Button, ButtonColor, ButtonKind, InputEvent, MenuItem, SegmentedControl, TextInput, TextSize as _,
-    Tooltip, open_menu,
+    Button, ButtonColor, ButtonKind, InputEvent, MenuItem, Placement, SegmentedControl, TextInput, TextSize as _,
+    Tooltip, open_menu_at,
 };
 
 const MIN_ZOOM: f32 = 0.25;
 const MAX_ZOOM: f32 = 4.;
 const SELECTION: u32 = 0x1bd96a;
+/// `styleObjectControls`: circle controls, 3px padding, a 2px border and the rotate handle
+/// 28px above the box.
 const CONTROL_SIZE: f32 = 14.;
 const CONTROL_PADDING: f32 = 3.;
-const TEXT_LINE_HEIGHT: f32 = 1.16;
-/// Where Inter's baseline sits in a `TEXT_LINE_HEIGHT` line, as a multiple of the font size.
-const TEXT_BASELINE: f32 = 0.943;
+const BORDER_SCALE: f32 = 2.;
+const ROTATE_SIZE: f32 = 10.;
+const ROTATE_OFFSET: f32 = 28.;
+/// fabric's own control style, which the multi-selection (`ActiveSelection`) keeps.
+const GROUP_COLOR: u32 = 0xb2ccff;
+const GROUP_CONTROL_SIZE: f32 = 13.;
+const GROUP_ROTATE_OFFSET: f32 = 40.;
+/// fabric `Text`: `lineHeight`, `_fontSizeMult` and `_fontSizeFraction`.
+const LINE_HEIGHT: f32 = 1.16;
+const FONT_SIZE_MULT: f32 = 1.13;
+const FONT_SIZE_FRACTION: f32 = 0.222;
+/// Pixels the viewport scrolls per wheel line, as WebKit scrolls the original's `overflow-auto` viewport.
+const WHEEL_LINE: f32 = 43.;
 
 type Pt = Point<f32>;
 
@@ -96,14 +114,99 @@ impl Rect {
         points.iter().fold(Self { x: first.x, y: first.y, w: 0., h: 0. }, |r, p| r.union_point(*p))
     }
 
-    fn map(&self, p: Pt, to: &Rect) -> Pt {
-        let sx = if self.w > 0. { to.w / self.w } else { 1. };
-        let sy = if self.h > 0. { to.h / self.h } else { 1. };
-        point(to.x + (p.x - self.x) * sx, to.y + (p.y - self.y) * sy)
+    fn center(&self) -> Pt {
+        point(self.x + self.w / 2., self.y + self.h / 2.)
+    }
+
+    fn corners(&self) -> [Pt; 4] {
+        [
+            point(self.x, self.y),
+            point(self.x + self.w, self.y),
+            point(self.x + self.w, self.y + self.h),
+            point(self.x, self.y + self.h),
+        ]
+    }
+
+    fn overlaps(&self, o: &Rect) -> bool {
+        self.x <= o.x + o.w && self.x + self.w >= o.x && self.y <= o.y + o.h && self.y + self.h >= o.y
     }
 }
 
-/// One annotation. Coordinates are image pixels.
+/// A 2D affine transform `[a b c d e f]`, as canvas and SVG write it: `x' = a·x + c·y + e`.
+#[derive(Clone, Copy, PartialEq, Debug)]
+struct Mat([f32; 6]);
+
+impl Mat {
+    const ID: Self = Self([1., 0., 0., 1., 0., 0.]);
+
+    fn translate(x: f32, y: f32) -> Self {
+        Self([1., 0., 0., 1., x, y])
+    }
+
+    fn rotate(radians: f32) -> Self {
+        let (s, c) = radians.sin_cos();
+        Self([c, s, -s, c, 0., 0.])
+    }
+
+    fn scale(x: f32, y: f32) -> Self {
+        Self([x, 0., 0., y, 0., 0.])
+    }
+
+    /// `m` applied around `center`.
+    fn about(center: Pt, m: Self) -> Self {
+        Self::translate(-center.x, -center.y).then(m).then(Self::translate(center.x, center.y))
+    }
+
+    /// This transform followed by `o`.
+    fn then(self, o: Self) -> Self {
+        let [a, b, c, d, e, f] = self.0;
+        let [oa, ob, oc, od, oe, of] = o.0;
+        Self([
+            oa * a + oc * b,
+            ob * a + od * b,
+            oa * c + oc * d,
+            ob * c + od * d,
+            oa * e + oc * f + oe,
+            ob * e + od * f + of,
+        ])
+    }
+
+    fn apply(&self, p: Pt) -> Pt {
+        let [a, b, c, d, e, f] = self.0;
+        point(a * p.x + c * p.y + e, b * p.x + d * p.y + f)
+    }
+
+    fn invert(&self) -> Self {
+        let [a, b, c, d, e, f] = self.0;
+        let det = a * d - b * c;
+        if det.abs() < 1e-12 {
+            return Self::ID;
+        }
+        let (ia, ib, ic, id) = (d / det, -b / det, -c / det, a / det);
+        Self([ia, ib, ic, id, -(ia * e + ic * f), -(ib * e + id * f)])
+    }
+
+    /// fabric's `qrDecompose` without skew: rotation, then signed scale on each axis.
+    fn angle(&self) -> f32 {
+        self.0[1].atan2(self.0[0])
+    }
+
+    fn scale_x(&self) -> f32 {
+        self.0[0].hypot(self.0[1])
+    }
+
+    fn scale_y(&self) -> f32 {
+        let [a, b, c, d, ..] = self.0;
+        (a * d - b * c) / self.scale_x().max(1e-12)
+    }
+
+    fn svg(&self) -> String {
+        let [a, b, c, d, e, f] = self.0;
+        format!("matrix({a} {b} {c} {d} {e} {f})")
+    }
+}
+
+/// One annotation's geometry, in its own plane.
 #[derive(Clone, PartialEq, Debug)]
 enum Shape {
     Pen { points: Vec<Pt>, color: u32, width: f32, highlight: bool },
@@ -127,64 +230,31 @@ impl Shape {
         }
     }
 
-    /// The bounding box fabric hit-tests and outlines; `text_width` is the measured text width.
+    /// The box fabric hit-tests and outlines (`width`/`height` plus the stroke), before the
+    /// object's transform; `text_width` is the measured width of the widest text line.
     fn bbox(&self, text_width: f32) -> Rect {
         match self {
             Self::Pen { points, width, .. } => Rect::of_points(points).inflate(width / 2.),
             Self::Rectangle { rect, width, .. } | Self::Ellipse { rect, width, .. } => {
                 Rect { w: rect.w + width, h: rect.h + width, ..*rect }
             }
+            // The `Group` of the `Line` and the head `Triangle`: the head counts with its whole
+            // rotated box (4w × 5w plus its default 1px `strokeWidth`).
             Self::Arrow { from, to, width, .. } => {
                 let mut r = Rect::of_points(&[*from, *to]).inflate(width / 2.);
-                for p in arrow_head(*from, *to, *width) {
-                    r = r.union_point(p);
+                let angle = (to.y - from.y).atan2(to.x - from.x) + std::f32::consts::FRAC_PI_2;
+                let (s, c) = angle.sin_cos();
+                let (hw, hh) = ((width * 4. + 1.) / 2., (width * 5. + 1.) / 2.);
+                for (x, y) in [(-hw, -hh), (hw, -hh), (hw, hh), (-hw, hh)] {
+                    r = r.union_point(point(to.x + x * c - y * s, to.y + x * s + y * c));
                 }
                 r
             }
             Self::Text { at, text, size, .. } => {
-                let lines = text.split('\n').count().max(1) as f32;
-                Rect { x: at.x, y: at.y, w: text_width.max(1.), h: size * TEXT_LINE_HEIGHT * lines }
+                let lines = text.split('\n').count().max(1);
+                Rect { x: at.x, y: at.y, w: text_width.max(2.), h: text_height(*size, lines) }
             }
             Self::Censor { rect, .. } => *rect,
-        }
-    }
-
-    fn translate(&mut self, d: Pt) {
-        let mv = |p: &mut Pt| *p = point(p.x + d.x, p.y + d.y);
-        match self {
-            Self::Pen { points, .. } => points.iter_mut().for_each(mv),
-            Self::Rectangle { rect, .. } | Self::Ellipse { rect, .. } | Self::Censor { rect, .. } => {
-                rect.x += d.x;
-                rect.y += d.y;
-            }
-            Self::Arrow { from, to, .. } => {
-                mv(from);
-                mv(to);
-            }
-            Self::Text { at, .. } => mv(at),
-        }
-    }
-
-    /// Scales the shape so its bounding box `from` becomes `to`.
-    fn map(&mut self, from: &Rect, to: &Rect) {
-        let map_rect = |r: &mut Rect| {
-            let a = from.map(point(r.x, r.y), to);
-            let b = from.map(point(r.x + r.w, r.y + r.h), to);
-            *r = Rect::from_points(a, b);
-        };
-        match self {
-            Self::Pen { points, .. } => points.iter_mut().for_each(|p| *p = from.map(*p, to)),
-            Self::Rectangle { rect, .. } | Self::Ellipse { rect, .. } | Self::Censor { rect, .. } => map_rect(rect),
-            Self::Arrow { from: a, to: b, .. } => {
-                *a = from.map(*a, to);
-                *b = from.map(*b, to);
-            }
-            Self::Text { at, size, .. } => {
-                *at = from.map(*at, to);
-                if from.h > 0. {
-                    *size = (*size * to.h / from.h).max(1.);
-                }
-            }
         }
     }
 
@@ -229,6 +299,50 @@ impl Shape {
     }
 }
 
+/// An annotation: its geometry, its transform into the image, and the area eraser's holes
+/// (polygons in the shape's plane), fabric's inverted `clipPath`.
+#[derive(Clone, PartialEq, Debug)]
+struct Obj {
+    shape: Shape,
+    m: Mat,
+    holes: Vec<Vec<Pt>>,
+}
+
+impl Obj {
+    fn new(shape: Shape) -> Self {
+        Self { shape, m: Mat::ID, holes: Vec::new() }
+    }
+
+    /// The transformed corners of the object's box, in image pixels (fabric's `aCoords`).
+    fn corners(&self, text_width: f32) -> [Pt; 4] {
+        self.shape.bbox(text_width).corners().map(|p| self.m.apply(p))
+    }
+
+    fn contains(&self, p: Pt, text_width: f32) -> bool {
+        self.shape.bbox(text_width).contains(self.m.invert().apply(p))
+    }
+
+    /// `getBoundingRect`: the axis-aligned bounds of the transformed box.
+    fn aabb(&self, text_width: f32) -> Rect {
+        Rect::of_points(&self.corners(text_width))
+    }
+}
+
+/// Height of a text box (`calcTextHeight`): the last line has no line spacing.
+fn text_height(size: f32, lines: usize) -> f32 {
+    size * FONT_SIZE_MULT + (lines.max(1) - 1) as f32 * size * FONT_SIZE_MULT * LINE_HEIGHT
+}
+
+/// Top of text line `i` within the text box.
+fn text_line_top(size: f32, i: usize) -> f32 {
+    i as f32 * size * FONT_SIZE_MULT * LINE_HEIGHT
+}
+
+/// Baseline of text line `i` within the text box (`_renderTextCommon`).
+fn text_baseline(size: f32, i: usize) -> f32 {
+    text_line_top(size, i) + size * FONT_SIZE_MULT * (1. - FONT_SIZE_FRACTION)
+}
+
 /// The arrow head `Triangle` (width 4w, height 5w) centred on the end point, pointing away from the start.
 fn arrow_head(from: Pt, to: Pt, width: f32) -> [Pt; 3] {
     let (dx, dy) = (to.x - from.x, to.y - from.y);
@@ -251,6 +365,26 @@ fn ellipse_points(rect: &Rect, inset: f32) -> Vec<Pt> {
             point(cx + rx * a.cos(), cy + ry * a.sin())
         })
         .collect()
+}
+
+/// One stretch of the area eraser's mask (`createAreaEraserMask`): a capsule around the segment
+/// from `a` to `b`, or a circle when they meet.
+fn eraser_capsule(a: Pt, b: Pt, radius: f32) -> Vec<Pt> {
+    const STEPS: usize = 16;
+    let (dx, dy) = (b.x - a.x, b.y - a.y);
+    let len = dx.hypot(dy);
+    let base = if len > 0. { dy.atan2(dx) } else { 0. };
+    let arc = |c: Pt, from: f32, out: &mut Vec<Pt>| {
+        for i in 0..=STEPS {
+            let t = from + std::f32::consts::PI * i as f32 / STEPS as f32;
+            out.push(point(c.x + radius * t.cos(), c.y + radius * t.sin()));
+        }
+    };
+    let mut points = Vec::with_capacity(2 * STEPS + 2);
+    let half = std::f32::consts::FRAC_PI_2;
+    arc(b, base - half, &mut points);
+    arc(a, base + half, &mut points);
+    points
 }
 
 fn hsla_of(c: u32, alpha: f32) -> Hsla {
@@ -295,13 +429,31 @@ fn rgb_to_hsv(c: u32) -> (f32, f32, f32) {
 /// Fabric's resize handles: (horizontal, vertical) side, -1 = left/top, 1 = right/bottom.
 const HANDLES: [(i8, i8); 8] = [(-1, -1), (0, -1), (1, -1), (1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0)];
 
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Control {
+    Scale(i8, i8),
+    Rotate,
+}
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum TransformKind {
+    Move,
+    Control(Control),
+}
+
 enum Gesture {
     Draw { start: Pt },
     Crop { start: Pt, previous: Rect },
     CropMove { last: Pt },
-    Resize { handle: (i8, i8), bbox: Rect, original: Option<Shape> },
-    Move { last: Pt },
+    CropResize { handle: (i8, i8), rect: Rect },
+    /// Moving, scaling or rotating the selection: the box's start transform and every
+    /// selected object's start transform.
+    Transform { kind: TransformKind, start: Pt, box_m: Mat, objects: Vec<Mat>, moved: bool, edit_on_release: bool },
+    /// The drag-to-select box (`_groupSelector`), from this image point.
+    BoxSelect { start: Pt, current: Pt },
     Erase,
+    AreaErase { last: Pt, erased: bool },
+    Pan { start: Point<Pixels>, scroll: Pt },
     Slider,
     Saturation,
     Hue,
@@ -333,14 +485,77 @@ impl View {
     }
 }
 
+/// A selection box on screen, the way fabric lays out controls (`calcOCoords`): centre,
+/// rotation, and the box size including padding.
+#[derive(Clone, Copy, Debug)]
+struct ControlBox {
+    center: Pt,
+    angle: f32,
+    w: f32,
+    h: f32,
+    group: bool,
+}
+
+impl ControlBox {
+    fn at(&self, x: f32, y: f32) -> Pt {
+        let (s, c) = self.angle.sin_cos();
+        point(self.center.x + x * c - y * s, self.center.y + x * s + y * c)
+    }
+
+    fn handle(&self, control: Control) -> Pt {
+        match control {
+            Control::Scale(hx, hy) => self.at(hx as f32 * self.w / 2., hy as f32 * self.h / 2.),
+            Control::Rotate => {
+                self.at(0., -self.h / 2. - if self.group { GROUP_ROTATE_OFFSET } else { ROTATE_OFFSET })
+            }
+        }
+    }
+
+    fn controls(&self) -> impl Iterator<Item = Control> {
+        HANDLES.into_iter().map(|(x, y)| Control::Scale(x, y)).chain([Control::Rotate])
+    }
+
+    /// `findControl`: the control whose square (`cornerSize`, the rotate handle's `sizeX`) is under `p`.
+    fn control_at(&self, p: Pt) -> Option<Control> {
+        let (s, c) = self.angle.sin_cos();
+        self.controls().collect::<Vec<_>>().into_iter().rev().find(|&control| {
+            let size = match (control, self.group) {
+                (_, true) => GROUP_CONTROL_SIZE,
+                (Control::Rotate, false) => ROTATE_SIZE,
+                _ => CONTROL_SIZE,
+            };
+            let h = self.handle(control);
+            let (dx, dy) = (p.x - h.x, p.y - h.y);
+            let (lx, ly) = (dx * c + dy * s, -dx * s + dy * c);
+            lx.abs() <= size / 2. && ly.abs() <= size / 2.
+        })
+    }
+}
+
+/// The text being typed into: the caret as a byte offset, and whether the whole text is selected.
+#[derive(Clone, Copy, PartialEq, Debug)]
+struct TextEdit {
+    caret: usize,
+    all: bool,
+}
+
+/// The rasterized annotation layer currently on screen.
+struct Layer {
+    key: (u64, u32, [i32; 4]),
+    image: Arc<RenderImage>,
+    bounds: Bounds<Pixels>,
+}
+
 pub struct ImageEditor {
     shot: InstanceScreenshot,
     width: f32,
     height: f32,
-    shapes: Vec<Shape>,
+    objects: Vec<Obj>,
+    /// Bumped whenever `objects` changes, to know when to rasterize again.
+    generation: u64,
     draft: Option<Shape>,
     crop: Rect,
-    history: Vec<(Vec<Shape>, Rect)>,
+    history: Vec<(Vec<Obj>, Rect)>,
     history_index: usize,
     tool: Tool,
     color: u32,
@@ -353,26 +568,35 @@ pub struct ImageEditor {
     default_eraser: f32,
     default_font_size: f32,
     eraser_area: bool,
-    selected: Option<usize>,
-    /// The selected text is being typed into; `true` while its whole text is still selected.
-    editing_text: Option<bool>,
+    /// The selected objects, in stacking order.
+    selected: Vec<usize>,
+    /// The multi-selection's own box (`ActiveSelection`): its plane rectangle and transform.
+    group: Option<(Rect, Mat)>,
+    editing_text: Option<TextEdit>,
     text_widths: Vec<f32>,
     zoom: f32,
     fit: bool,
     fit_scale: f32,
+    /// The viewport's scroll offset, like `scrollLeft`/`scrollTop`.
     scroll: Pt,
+    space_down: bool,
     gesture: Option<Gesture>,
     pointer: Option<Point<Pixels>>,
+    shift: bool,
     picker: Option<(f32, f32, f32)>,
     hex: Entity<TextInput>,
+    value_input: Entity<TextInput>,
+    layer: Option<Layer>,
     swatch_bounds: Rc<Cell<Bounds<Pixels>>>,
     slider_bounds: Rc<Cell<Bounds<Pixels>>>,
     sv_bounds: Rc<Cell<Bounds<Pixels>>>,
     hue_bounds: Rc<Cell<Bounds<Pixels>>>,
     save_bounds: Rc<Cell<Bounds<Pixels>>>,
+    save_menu_open: bool,
+    save_menu_was_open: bool,
     saving: bool,
     focus: FocusHandle,
-    _hex_subscription: gpui::Subscription,
+    _subscriptions: Vec<gpui::Subscription>,
 }
 
 impl EventEmitter<EditorEvent> for ImageEditor {}
@@ -386,8 +610,9 @@ impl ImageEditor {
     pub fn new(shot: InstanceScreenshot, cx: &mut Context<Self>) -> Self {
         let (width, height) = image::image_dimensions(&shot.path).map(|(w, h)| (w as f32, h as f32)).unwrap_or((1., 1.));
         let hex = cx.new(|cx| TextInput::new("", cx).with_filter(|c| c.is_ascii_hexdigit()));
-        let subscription = cx.subscribe(&hex, |this: &mut Self, input, _: &InputEvent, cx| {
-            {
+        let value_input = cx.new(|cx| TextInput::new("", cx).with_filter(|c| c.is_ascii_digit()));
+        let subscriptions = vec![
+            cx.subscribe(&hex, |this: &mut Self, input, _: &InputEvent, cx| {
                 let text = input.read(cx).text().to_string();
                 if let (6, Ok(value)) = (text.len(), u32::from_str_radix(&text, 16)) {
                     if this.picker.is_some() && value != this.color {
@@ -395,14 +620,39 @@ impl ImageEditor {
                         this.update_color(value, cx);
                     }
                 }
-            }
-        });
+            }),
+            // `handlePropertyInput`: every edit is applied at once, rounded and clamped, and the
+            // field shows the applied value.
+            cx.subscribe(&value_input, |this: &mut Self, input, event: &InputEvent, cx| {
+                if !matches!(event, InputEvent::Changed) {
+                    return;
+                }
+                let Some(size_kind) = this.property_value_kind() else { return };
+                let text = input.read(cx).text().to_string();
+                let (min, max) = if size_kind { (12., 120.) } else { (1., 40.) };
+                let value = text.parse::<f32>().unwrap_or(0.).round().clamp(min, max);
+                if value != this.property_value() {
+                    this.update_value(value, cx);
+                }
+                let shown = (value as u32).to_string();
+                if text != shown {
+                    input.update(cx, |input, cx| input.set_text(shown, cx));
+                }
+            }),
+            cx.observe(&crate::ui::overlay(cx), |this: &mut Self, overlay, cx| {
+                if this.save_menu_open && overlay.read(cx).menu.is_none() {
+                    this.save_menu_open = false;
+                    cx.notify();
+                }
+            }),
+        ];
         let crop = Rect { x: 0., y: 0., w: width, h: height };
         let mut this = Self {
             shot,
             width,
             height,
-            shapes: Vec::new(),
+            objects: Vec::new(),
+            generation: 0,
             draft: None,
             crop,
             history: vec![(Vec::new(), crop)],
@@ -418,25 +668,32 @@ impl ImageEditor {
             default_eraser: 24.,
             default_font_size: 30.,
             eraser_area: false,
-            selected: None,
+            selected: Vec::new(),
+            group: None,
             editing_text: None,
             text_widths: Vec::new(),
             zoom: 1.,
             fit: true,
             fit_scale: 1.,
             scroll: point(0., 0.),
+            space_down: false,
             gesture: None,
             pointer: None,
+            shift: false,
             picker: None,
             hex,
+            value_input,
+            layer: None,
             swatch_bounds: Rc::default(),
             slider_bounds: Rc::default(),
             sv_bounds: Rc::default(),
             hue_bounds: Rc::default(),
             save_bounds: Rc::default(),
+            save_menu_open: false,
+            save_menu_was_open: false,
             saving: false,
             focus: cx.focus_handle(),
-            _hex_subscription: subscription,
+            _subscriptions: subscriptions,
         };
         this.sync_properties();
         this
@@ -459,32 +716,59 @@ impl ImageEditor {
         Rect { x: left, y: top, w: right - left, h: bottom - top }
     }
 
+    fn changed(&mut self) {
+        self.generation += 1;
+    }
+
+    /// The viewport (`px-6 pb-[5.75rem] pt-[4.75rem]`, `overflow-auto`): the image is centred
+    /// while it fits and scrolls once it doesn't.
     fn view(&self, window: &Window) -> View {
         let viewport = window.viewport_size();
         let (vw, vh) = (f32::from(viewport.width), f32::from(viewport.height));
         let (aw, ah) = ((vw - 48.).max(1.), (vh - 76. - 92.).max(1.));
-        let fit_scale = (aw / self.width).min(ah / self.height);
-        let zoom = if self.fit { fit_scale } else { self.zoom };
+        let zoom = self.current_zoom();
         let (dw, dh) = (self.width * zoom, self.height * zoom);
-        let x = if dw <= aw { 24. + (aw - dw) / 2. } else { 24. - self.scroll.x.clamp(0., dw - aw) };
-        let y = if dh <= ah { 76. + (ah - dh) / 2. } else { 76. - self.scroll.y.clamp(0., dh - ah) };
+        let (sx, sy) = self.clamped_scroll(window);
+        let x = if dw <= aw { 24. + (aw - dw) / 2. } else { 24. - sx };
+        let y = if dh <= ah { 76. + (ah - dh) / 2. } else { 76. - sy };
         View { origin: point(x, y), zoom }
+    }
+
+    fn max_scroll(&self, window: &Window) -> Pt {
+        let viewport = window.viewport_size();
+        let zoom = self.current_zoom();
+        point(
+            (self.width * zoom + 48. - f32::from(viewport.width)).max(0.),
+            (self.height * zoom + 168. - f32::from(viewport.height)).max(0.),
+        )
+    }
+
+    fn clamped_scroll(&self, window: &Window) -> (f32, f32) {
+        let max = self.max_scroll(window);
+        (self.scroll.x.clamp(0., max.x), self.scroll.y.clamp(0., max.y))
+    }
+
+    fn set_scroll(&mut self, scroll: Pt, window: &Window) {
+        let max = self.max_scroll(window);
+        self.scroll = point(scroll.x.clamp(0., max.x), scroll.y.clamp(0., max.y));
     }
 
     fn current_zoom(&self) -> f32 {
         if self.fit { self.fit_scale } else { self.zoom }
     }
 
-    fn set_zoom(&mut self, zoom: f32, cx: &mut Context<Self>) {
+    /// `setZoom`: the scroll offset stays where it is, as the browser keeps `scrollLeft`.
+    fn set_zoom(&mut self, zoom: f32, window: &Window, cx: &mut Context<Self>) {
+        let (sx, sy) = self.clamped_scroll(window);
         self.fit = false;
         self.zoom = zoom.clamp(MIN_ZOOM, MAX_ZOOM);
-        let viewport_center = point(self.width * self.zoom / 2., self.height * self.zoom / 2.);
-        self.scroll = viewport_center;
+        self.set_scroll(point(sx, sy), window);
         cx.notify();
     }
 
     fn set_fit(&mut self, cx: &mut Context<Self>) {
         self.fit = true;
+        self.scroll = point(0., 0.);
         cx.notify();
     }
 
@@ -493,13 +777,22 @@ impl ImageEditor {
     }
 
     fn bbox(&self, i: usize) -> Rect {
-        self.shapes[i].bbox(self.text_width(i))
+        self.objects[i].shape.bbox(self.text_width(i))
     }
 
+    fn single(&self) -> Option<usize> {
+        match self.selected.as_slice() {
+            [i] => Some(*i),
+            _ => None,
+        }
+    }
+
+    /// `selectedPropertyKind ?? (selectionCount === 0 ? tool : undefined)`.
     fn property_kind(&self) -> Option<Tool> {
-        match self.selected {
-            Some(i) => Some(self.shapes[i].kind()),
-            None => Some(self.tool),
+        match self.selected.as_slice() {
+            [] => Some(self.tool),
+            [i] => Some(self.objects[*i].shape.kind()),
+            _ => None,
         }
     }
 
@@ -513,18 +806,22 @@ impl ImageEditor {
         }
     }
 
+    fn property_value(&self) -> f32 {
+        if self.property_value_kind() == Some(true) { self.font_size } else { self.stroke }
+    }
+
     fn has_color_property(&self) -> bool {
         match self.property_kind() {
             Some(Tool::Pen | Tool::Highlight | Tool::Arrow | Tool::Rectangle | Tool::Ellipse | Tool::Text) => true,
-            Some(Tool::Censor) => self.selected.is_none(),
+            Some(Tool::Censor) => self.selected.is_empty(),
             _ => false,
         }
     }
 
     /// `syncSelectionProperties`.
     fn sync_properties(&mut self) {
-        if let Some(i) = self.selected {
-            let shape = &self.shapes[i];
+        if let Some(i) = self.single() {
+            let shape = &self.objects[i].shape;
             if let Some(c) = shape.color() {
                 self.color = c;
             }
@@ -538,6 +835,9 @@ impl ImageEditor {
             }
             return;
         }
+        if !self.selected.is_empty() {
+            return;
+        }
         self.color = if self.tool == Tool::Censor { self.default_censor_color } else { self.default_color };
         match self.tool {
             Tool::Text => self.font_size = self.default_font_size,
@@ -547,31 +847,43 @@ impl ImageEditor {
         }
     }
 
+    /// `updateColor`: only a single selection or the tool defaults change.
     fn update_color(&mut self, c: u32, cx: &mut Context<Self>) {
         self.color = c;
-        match self.selected {
-            Some(i) => self.shapes[i].set_color(c),
-            None if self.tool == Tool::Censor => self.default_censor_color = c,
-            None => self.default_color = c,
+        match self.selected.as_slice() {
+            [i] => {
+                self.objects[*i].shape.set_color(c);
+                self.changed();
+            }
+            [] if self.tool == Tool::Censor => self.default_censor_color = c,
+            [] => self.default_color = c,
+            _ => {}
         }
         cx.notify();
     }
 
     fn update_value(&mut self, value: f32, cx: &mut Context<Self>) {
+        let single = self.single();
         if self.property_value_kind() == Some(true) {
             self.font_size = value;
-            match self.selected {
+            match single {
                 Some(i) => {
-                    if let Shape::Text { size, .. } = &mut self.shapes[i] {
+                    if let Shape::Text { size, .. } = &mut self.objects[i].shape {
                         *size = value;
                     }
+                    self.changed();
                 }
-                None => self.default_font_size = value,
+                None if self.selected.is_empty() => self.default_font_size = value,
+                None => {}
             }
         } else {
             self.stroke = value;
-            match self.selected {
-                Some(i) => self.shapes[i].set_stroke_width(value),
+            match single {
+                Some(i) => {
+                    self.objects[i].shape.set_stroke_width(value);
+                    self.changed();
+                }
+                None if !self.selected.is_empty() => {}
                 None if self.tool == Tool::Highlight => self.default_highlight = value,
                 None if self.tool == Tool::Eraser => self.default_eraser = value,
                 None => self.default_width = value,
@@ -581,7 +893,7 @@ impl ImageEditor {
     }
 
     fn record_history(&mut self, cx: &mut Context<Self>) {
-        let entry = (self.shapes.clone(), self.crop);
+        let entry = (self.objects.clone(), self.crop);
         self.history.truncate(self.history_index + 1);
         if self.history.last() != Some(&entry) {
             self.history.push(entry);
@@ -591,11 +903,12 @@ impl ImageEditor {
     }
 
     fn restore(&mut self, index: usize, cx: &mut Context<Self>) {
-        let Some((shapes, crop)) = self.history.get(index).cloned() else { return };
-        self.shapes = shapes;
+        let Some((objects, crop)) = self.history.get(index).cloned() else { return };
+        self.objects = objects;
+        self.changed();
         self.crop = crop;
         self.history_index = index;
-        self.selected = None;
+        self.clear_selection();
         self.editing_text = None;
         self.gesture = None;
         self.draft = None;
@@ -615,12 +928,81 @@ impl ImageEditor {
         }
     }
 
+    fn clear_selection(&mut self) {
+        self.selected.clear();
+        self.group = None;
+    }
+
+    fn select_one(&mut self, i: usize) {
+        self.selected = vec![i];
+        self.group = None;
+    }
+
+    /// `ActiveSelection` of `indices`: a box around their bounds, axis-aligned to start with.
+    fn select_many(&mut self, mut indices: Vec<usize>) {
+        indices.sort_unstable();
+        indices.dedup();
+        match indices.len() {
+            0 => self.clear_selection(),
+            1 => self.select_one(indices[0]),
+            _ => {
+                let mut bounds: Option<Rect> = None;
+                for &i in &indices {
+                    let r = self.objects[i].aabb(self.text_width(i));
+                    bounds = Some(match bounds {
+                        None => r,
+                        Some(b) => r.corners().into_iter().fold(b, Rect::union_point),
+                    });
+                }
+                self.group = Some((bounds.unwrap_or_default(), Mat::ID));
+                self.selected = indices;
+            }
+        }
+    }
+
+    /// The selection's control box on screen.
+    fn control_box(&self, view: View) -> Option<ControlBox> {
+        let (rect, m, group) = match (self.single(), self.group) {
+            (Some(i), _) => (self.bbox(i), self.objects[i].m, false),
+            (None, Some((rect, m))) => (rect, m, true),
+            _ => return None,
+        };
+        Some(self.box_on_screen(rect, m, group, view))
+    }
+
+    fn box_on_screen(&self, rect: Rect, m: Mat, group: bool, view: View) -> ControlBox {
+        let center = view.screen(m.apply(rect.center()));
+        let padding = if group { 0. } else { CONTROL_PADDING };
+        ControlBox {
+            center: point(f32::from(center.x), f32::from(center.y)),
+            angle: m.angle(),
+            w: rect.w * m.scale_x().abs() * view.zoom + 2. * padding,
+            h: rect.h * m.scale_y().abs() * view.zoom + 2. * padding,
+            group,
+        }
+    }
+
+    /// The box being transformed, in its own plane, and its transform.
+    fn selection_box(&self) -> Option<(Rect, Mat)> {
+        match (self.single(), self.group) {
+            (Some(i), _) => Some((self.bbox(i), self.objects[i].m)),
+            (None, Some(group)) => Some(group),
+            _ => None,
+        }
+    }
+
+    /// `searchPossibleTargets`: the topmost annotation whose box contains `p`.
+    fn object_at(&self, p: Pt) -> Option<usize> {
+        (0..self.objects.len()).rev().find(|&i| self.objects[i].contains(p, self.text_width(i)))
+    }
+
     fn finish_text_editing(&mut self, cx: &mut Context<Self>) {
         if self.editing_text.take().is_some() {
-            if let Some(i) = self.selected {
-                if matches!(&self.shapes[i], Shape::Text { text, .. } if text.is_empty()) {
-                    self.shapes.remove(i);
-                    self.selected = None;
+            if let Some(i) = self.single() {
+                if matches!(&self.objects[i].shape, Shape::Text { text, .. } if text.is_empty()) {
+                    self.objects.remove(i);
+                    self.changed();
+                    self.clear_selection();
                 }
             }
             self.record_history(cx);
@@ -629,13 +1011,15 @@ impl ImageEditor {
 
     fn set_tool(&mut self, tool: Tool, cx: &mut Context<Self>) {
         self.finish_text_editing(cx);
-        if let Some(Gesture::Crop { previous, .. }) = self.gesture.take() {
-            self.crop = previous;
+        match self.gesture.take() {
+            Some(Gesture::Crop { previous, .. }) => self.crop = previous,
+            Some(Gesture::AreaErase { erased: true, .. } | Gesture::Erase) => self.record_history(cx),
+            _ => {}
         }
         self.draft = None;
         self.tool = tool;
         if tool != Tool::Select {
-            self.selected = None;
+            self.clear_selection();
         }
         self.picker = None;
         self.sync_properties();
@@ -643,29 +1027,146 @@ impl ImageEditor {
     }
 
     fn delete_selection(&mut self, cx: &mut Context<Self>) {
-        if let Some(i) = self.selected.take() {
-            self.editing_text = None;
-            self.shapes.remove(i);
-            self.record_history(cx);
-            self.sync_properties();
+        if self.selected.is_empty() {
+            return;
         }
+        self.editing_text = None;
+        let mut indices = std::mem::take(&mut self.selected);
+        self.group = None;
+        indices.sort_unstable();
+        for i in indices.into_iter().rev() {
+            self.objects.remove(i);
+        }
+        self.changed();
+        self.record_history(cx);
+        self.sync_properties();
     }
 
-    fn erase_at(&mut self, p: Pt, cx: &mut Context<Self>) {
-        let radius = if self.eraser_area { self.stroke / 2. } else { 0. };
-        if let Some(i) = (0..self.shapes.len()).rev().find(|&i| self.bbox(i).inflate(radius).contains(p)) {
-            self.shapes.remove(i);
-            self.selected = None;
+    /// `eraseAtPoint`: removes the topmost annotation under the eraser.
+    fn erase_at(&mut self, p: Pt, cx: &mut Context<Self>) -> bool {
+        if let Some(i) = self.object_at(p) {
+            self.objects.remove(i);
+            self.changed();
+            self.clear_selection();
             cx.notify();
+            return true;
         }
+        false
     }
 
-    fn handle_at(&self, bounds: Bounds<Pixels>, pos: Point<Pixels>) -> Option<(i8, i8)> {
-        HANDLES.into_iter().find(|&h| {
-            let c = handle_center(bounds, h);
-            let (dx, dy) = (f32::from(pos.x - c.x), f32::from(pos.y - c.y));
-            dx * dx + dy * dy <= 12. * 12.
-        })
+    /// `eraseAreaWithPath`, a stretch at a time: every annotation the brush touches gets the
+    /// stretch as a hole in its own plane.
+    fn erase_area(&mut self, a: Pt, b: Pt) -> bool {
+        let capsule = eraser_capsule(a, b, self.stroke.max(1.) / 2.);
+        let bounds = Rect::of_points(&capsule);
+        let mut erased = false;
+        for i in 0..self.objects.len() {
+            if bounds.overlaps(&self.objects[i].aabb(self.text_width(i))) {
+                let inverse = self.objects[i].m.invert();
+                self.objects[i].holes.push(capsule.iter().map(|p| inverse.apply(*p)).collect());
+                erased = true;
+            }
+        }
+        if erased {
+            self.changed();
+        }
+        erased
+    }
+
+    /// Whether the system cursor is hidden for a brush outline (`hasBrushCursor`).
+    fn has_brush(&self) -> bool {
+        matches!(self.tool, Tool::Pen | Tool::Highlight) || (self.tool == Tool::Eraser && self.eraser_area)
+    }
+
+    fn is_typing(&self, window: &Window, cx: &App) -> bool {
+        self.hex.read(cx).is_focused(window) || self.value_input.read(cx).is_focused(window)
+    }
+
+    /// `setCursorByClick`: the caret position nearest to image point `p` in text object `i`.
+    fn caret_at(&self, i: usize, p: Pt, window: &Window) -> usize {
+        let Shape::Text { at, text, size, .. } = &self.objects[i].shape else { return 0 };
+        let local = self.objects[i].m.invert().apply(p);
+        let lines: Vec<&str> = text.split('\n').collect();
+        let step = size * FONT_SIZE_MULT * LINE_HEIGHT;
+        let line = (((local.y - at.y) / step).floor().max(0.) as usize).min(lines.len() - 1);
+        let start: usize = lines[..line].iter().map(|l| l.len() + 1).sum();
+        let x = local.x - at.x;
+        let content = lines[line];
+        let best = content
+            .char_indices()
+            .map(|(b, _)| b)
+            .chain([content.len()])
+            .min_by(|&a, &b| {
+                let da = (measure(window, &content[..a], *size) - x).abs();
+                let db = (measure(window, &content[..b], *size) - x).abs();
+                da.total_cmp(&db)
+            })
+            .unwrap_or(0);
+        start + best
+    }
+
+    fn start_transform(&mut self, kind: TransformKind, p: Pt, edit_on_release: bool) {
+        let Some((_, box_m)) = self.selection_box() else { return };
+        let objects = self.selected.iter().map(|&i| self.objects[i].m).collect();
+        self.gesture = Some(Gesture::Transform { kind, start: p, box_m, objects, moved: false, edit_on_release });
+    }
+
+    /// fabric's `__onMouseDown` with the selection tool: controls of the active selection, then
+    /// shift-click to add or remove, dragging the selection, or the drag-to-select box.
+    fn select_down(&mut self, p: Pt, pos: Pt, shift: bool, window: &mut Window, cx: &mut Context<Self>) {
+        let view = self.view(window);
+        if self.editing_text.is_none() {
+            if let Some(control) = self.control_box(view).and_then(|b| b.control_at(pos)) {
+                self.start_transform(TransformKind::Control(control), p, false);
+                return;
+            }
+        }
+        if self.editing_text.is_some() {
+            if let Some(i) = self.single().filter(|&i| self.object_at(p) == Some(i)) {
+                self.editing_text = Some(TextEdit { caret: self.caret_at(i, p, window), all: false });
+                return;
+            }
+            self.finish_text_editing(cx);
+        }
+        let in_group = self.group.is_some_and(|(rect, m)| rect.contains(m.invert().apply(p)));
+        let hit = self.object_at(p);
+        if shift && !self.selected.is_empty() && (hit.is_some() || in_group) {
+            let member = (0..self.objects.len())
+                .rev()
+                .find(|&i| self.selected.contains(&i) && self.objects[i].contains(p, self.text_width(i)));
+            if let Some(target) = member.or(hit) {
+                if self.selected.contains(&target) {
+                    if self.selected.len() > 1 {
+                        let rest = self.selected.iter().copied().filter(|&i| i != target).collect();
+                        self.select_many(rest);
+                    }
+                } else {
+                    let mut all = self.selected.clone();
+                    all.push(target);
+                    self.select_many(all);
+                }
+                self.sync_properties();
+            }
+            return;
+        }
+        if in_group {
+            self.start_transform(TransformKind::Move, p, false);
+            return;
+        }
+        match hit {
+            Some(i) => {
+                let was_selected = self.single() == Some(i);
+                self.select_one(i);
+                self.sync_properties();
+                let text = matches!(self.objects[i].shape, Shape::Text { .. });
+                self.start_transform(TransformKind::Move, p, was_selected && text);
+            }
+            None => {
+                self.clear_selection();
+                self.sync_properties();
+                self.gesture = Some(Gesture::BoxSelect { start: p, current: p });
+            }
+        }
     }
 
     fn pointer_down(&mut self, event: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
@@ -673,42 +1174,35 @@ impl ImageEditor {
             return;
         }
         self.picker = None;
+        window.focus(&self.focus, cx);
+        if event.button == MouseButton::Middle || (event.button == MouseButton::Left && self.space_down) {
+            let (sx, sy) = self.clamped_scroll(window);
+            self.gesture = Some(Gesture::Pan { start: event.position, scroll: point(sx, sy) });
+            cx.notify();
+            return;
+        }
+        if event.button != MouseButton::Left {
+            return;
+        }
         let view = self.view(window);
         let p = view.image(event.position);
-        let was_editing = self.editing_text.is_some();
+        let pos = point(f32::from(event.position.x), f32::from(event.position.y));
         match self.tool {
-            Tool::Select => {
-                if let Some(i) = self.selected {
-                    let bbox = self.bbox(i);
-                    if let Some(handle) = self.handle_at(view.rect(&bbox), event.position) {
-                        self.finish_text_editing(cx);
-                        if self.selected.is_some() {
-                            self.gesture = Some(Gesture::Resize { handle, bbox, original: Some(self.shapes[i].clone()) });
-                        }
-                        return;
-                    }
-                }
-                let hit = (0..self.shapes.len()).rev().find(|&i| self.bbox(i).contains(p));
-                if was_editing && hit == self.selected {
-                    return;
-                }
-                self.finish_text_editing(cx);
-                let hit = (0..self.shapes.len()).rev().find(|&i| self.bbox(i).contains(p));
-                self.selected = hit;
-                if let Some(i) = hit {
-                    if event.click_count >= 2 && matches!(self.shapes[i], Shape::Text { .. }) {
-                        self.editing_text = Some(false);
-                    } else {
-                        self.gesture = Some(Gesture::Move { last: p });
-                    }
-                }
-                self.sync_properties();
-            }
+            Tool::Select => self.select_down(p, pos, event.modifiers.shift, window, cx),
             Tool::Crop => {
                 if !self.is_full_crop() {
-                    let bounds = view.rect(&self.crop);
-                    if let Some(handle) = self.handle_at(bounds, event.position) {
-                        self.gesture = Some(Gesture::Resize { handle, bbox: self.crop, original: None });
+                    let crop_box = ControlBox {
+                        center: {
+                            let c = view.screen(self.crop.center());
+                            point(f32::from(c.x), f32::from(c.y))
+                        },
+                        angle: 0.,
+                        w: self.crop.w * view.zoom + 2. * CONTROL_PADDING,
+                        h: self.crop.h * view.zoom + 2. * CONTROL_PADDING,
+                        group: false,
+                    };
+                    if let Some(Control::Scale(hx, hy)) = crop_box.control_at(pos) {
+                        self.gesture = Some(Gesture::CropResize { handle: (hx, hy), rect: self.crop });
                         return;
                     }
                     let tolerance = 10. / view.zoom;
@@ -723,21 +1217,29 @@ impl ImageEditor {
                 self.gesture = Some(Gesture::Crop { start: p, previous: self.crop });
                 self.crop = self.sanitize_crop(Rect { x: p.x, y: p.y, w: 1., h: 1. });
             }
+            Tool::Eraser if self.eraser_area => {
+                let erased = self.erase_area(p, p);
+                self.gesture = Some(Gesture::AreaErase { last: p, erased });
+            }
             Tool::Eraser => {
                 self.gesture = Some(Gesture::Erase);
                 self.erase_at(p, cx);
             }
             Tool::Text => {
-                if was_editing {
-                    self.finish_text_editing(cx);
-                    self.selected = None;
-                    self.sync_properties();
-                    cx.notify();
-                    return;
+                if let (Some(_), Some(i)) = (self.editing_text, self.single()) {
+                    if self.object_at(p) == Some(i) {
+                        self.editing_text = Some(TextEdit { caret: self.caret_at(i, p, window), all: false });
+                        cx.notify();
+                        return;
+                    }
                 }
-                self.shapes.push(Shape::Text { at: p, text: "Text".into(), color: self.color, size: self.font_size });
-                self.selected = Some(self.shapes.len() - 1);
-                self.editing_text = Some(true);
+                self.finish_text_editing(cx);
+                let text = "Text".to_string();
+                let caret = text.len();
+                self.objects.push(Obj::new(Shape::Text { at: p, text, color: self.color, size: self.font_size }));
+                self.changed();
+                self.select_one(self.objects.len() - 1);
+                self.editing_text = Some(TextEdit { caret, all: true });
             }
             tool => {
                 let (color, width) = (self.color, self.stroke);
@@ -757,9 +1259,10 @@ impl ImageEditor {
         cx.notify();
     }
 
-    fn pointer_move(&mut self, pos: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
+    fn pointer_move(&mut self, pos: Point<Pixels>, modifiers: Modifiers, window: &mut Window, cx: &mut Context<Self>) {
         let view = self.view(window);
         let p = view.image(pos);
+        self.shift = modifiers.shift;
         let fraction = |b: Bounds<Pixels>, inset: f32| {
             let w = f32::from(b.size.width) - inset;
             ((f32::from(pos.x - b.origin.x) - inset / 2.) / w.max(1.)).clamp(0., 1.)
@@ -792,8 +1295,8 @@ impl ImageEditor {
                 self.crop.x = (c.x + d.x).clamp(0., self.width - c.w);
                 self.crop.y = (c.y + d.y).clamp(0., self.height - c.h);
             }
-            Some(Gesture::Resize { handle, bbox, original }) => {
-                let (b, h) = (*bbox, *handle);
+            Some(Gesture::CropResize { handle, rect }) => {
+                let (b, h) = (*rect, *handle);
                 let (mut x0, mut y0, mut x1, mut y1) = (b.x, b.y, b.x + b.w, b.y + b.h);
                 match h.0 {
                     -1 => x0 = p.x.min(x1 - 1.),
@@ -805,23 +1308,52 @@ impl ImageEditor {
                     1 => y1 = p.y.max(y0 + 1.),
                     _ => {}
                 }
-                let to = Rect { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
-                match (original.clone(), self.selected) {
-                    (Some(mut shape), Some(i)) => {
-                        shape.map(&b, &to);
-                        self.shapes[i] = shape;
+                self.crop = self.sanitize_crop(Rect { x: x0, y: y0, w: x1 - x0, h: y1 - y0 });
+            }
+            Some(Gesture::Transform { kind, start, box_m, objects, moved, .. }) => {
+                let (kind, start, box_m) = (*kind, *start, *box_m);
+                if (p.x - start.x).abs() * view.zoom > 0. || (p.y - start.y).abs() * view.zoom > 0. {
+                    *moved = true;
+                }
+                let objects = objects.clone();
+                let Some((rect, _)) = self.selection_box() else { return };
+                let group = self.group.is_some();
+                let next = match kind {
+                    TransformKind::Move => box_m.then(Mat::translate(p.x - start.x, p.y - start.y)),
+                    TransformKind::Control(Control::Rotate) => {
+                        let c = box_m.apply(rect.center());
+                        let delta = (p.y - c.y).atan2(p.x - c.x) - (start.y - c.y).atan2(start.x - c.x);
+                        box_m.then(Mat::about(c, Mat::rotate(delta)))
                     }
-                    _ => self.crop = self.sanitize_crop(to),
+                    TransformKind::Control(Control::Scale(hx, hy)) => {
+                        scaled(rect, box_m, (hx, hy), p, if group { 0. } else { CONTROL_PADDING / view.zoom }, modifiers.shift)
+                    }
+                };
+                let delta = box_m.invert().then(next);
+                for (k, &i) in self.selected.iter().enumerate() {
+                    self.objects[i].m = objects[k].then(delta);
+                }
+                if let Some((_, m)) = self.group.as_mut() {
+                    *m = next;
+                }
+                self.changed();
+            }
+            Some(Gesture::BoxSelect { current, .. }) => *current = p,
+            Some(Gesture::Erase) => {
+                self.erase_at(p, cx);
+            }
+            Some(Gesture::AreaErase { last, .. }) => {
+                let from = *last;
+                let erased = self.erase_area(from, p);
+                if let Some(Gesture::AreaErase { last, erased: any }) = self.gesture.as_mut() {
+                    *last = p;
+                    *any |= erased;
                 }
             }
-            Some(Gesture::Move { last }) => {
-                let d = point(p.x - last.x, p.y - last.y);
-                *last = p;
-                if let Some(i) = self.selected {
-                    self.shapes[i].translate(d);
-                }
+            Some(Gesture::Pan { start, scroll }) => {
+                let next = point(scroll.x - f32::from(pos.x - start.x), scroll.y - f32::from(pos.y - start.y));
+                self.set_scroll(next, window);
             }
-            Some(Gesture::Erase) => self.erase_at(p, cx),
             Some(Gesture::Slider) => {
                 let (min, max) = if self.property_value_kind() == Some(true) { (12., 120.) } else { (1., 40.) };
                 let t = fraction(self.slider_bounds.get(), 14.);
@@ -859,11 +1391,12 @@ impl ImageEditor {
                 };
                 if !too_small {
                     if let Shape::Censor { .. } = draft {
-                        let censors = self.shapes.iter().filter(|s| matches!(s, Shape::Censor { .. })).count();
-                        self.shapes.insert(censors, draft);
+                        let censors = self.objects.iter().filter(|o| matches!(o.shape, Shape::Censor { .. })).count();
+                        self.objects.insert(censors, Obj::new(draft));
                     } else {
-                        self.shapes.push(draft);
+                        self.objects.push(Obj::new(draft));
                     }
+                    self.changed();
                     self.record_history(cx);
                 }
             }
@@ -876,6 +1409,25 @@ impl ImageEditor {
                     self.record_history(cx);
                 }
             }
+            Some(Gesture::Transform { moved, edit_on_release, .. }) => {
+                if moved {
+                    self.record_history(cx);
+                } else if let (true, Some(i)) = (edit_on_release, self.single()) {
+                    self.editing_text = Some(TextEdit { caret: self.caret_at(i, p, window), all: false });
+                }
+            }
+            Some(Gesture::BoxSelect { start, .. }) => {
+                let rect = Rect::from_points(start, p);
+                if rect.w > 0. || rect.h > 0. {
+                    let found = (0..self.objects.len())
+                        .filter(|&i| polygon_overlaps_rect(&self.objects[i].corners(self.text_width(i)), &rect))
+                        .collect();
+                    self.select_many(found);
+                    self.sync_properties();
+                }
+            }
+            Some(Gesture::AreaErase { erased: true, .. } | Gesture::Erase) => self.record_history(cx),
+            Some(Gesture::Pan { .. } | Gesture::Slider | Gesture::Saturation | Gesture::Hue) => {}
             Some(_) => self.record_history(cx),
             None => {}
         }
@@ -901,26 +1453,29 @@ impl ImageEditor {
     }
 
     /// Escape: `handleKeyboardShortcut`'s steps, then cancel.
-    fn escape(&mut self, cx: &mut Context<Self>) {
+    fn escape(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.picker.take().is_some() {
             self.record_history(cx);
         } else if self.editing_text.is_some() {
             self.finish_text_editing(cx);
-            self.selected = None;
+            self.clear_selection();
             self.sync_properties();
         } else if let Some(gesture) = self.gesture.take() {
             match gesture {
                 Gesture::Crop { previous, .. } => self.crop = previous,
-                Gesture::Erase => self.record_history(cx),
+                Gesture::Erase | Gesture::AreaErase { erased: true, .. } => self.record_history(cx),
                 _ => self.draft = None,
             }
-        } else if self.selected.is_some() {
-            self.selected = None;
+        } else if !self.selected.is_empty() {
+            self.clear_selection();
             self.sync_properties();
         } else if self.tool != Tool::Select {
             self.set_tool(Tool::Select, cx);
         } else {
             self.cancel(cx);
+        }
+        if self.value_input.read(cx).is_focused(window) {
+            window.focus(&self.focus, cx);
         }
         cx.notify();
     }
@@ -931,43 +1486,72 @@ impl ImageEditor {
         }
     }
 
+    /// Typing into the text being edited, at the caret.
+    fn edit_text(&mut self, key: &str, chars: Option<&str>, modifier: bool, window: &Window) -> bool {
+        let (Some(edit), Some(i)) = (self.editing_text, self.single()) else { return false };
+        let Shape::Text { text, size, .. } = &mut self.objects[i].shape else { return false };
+        let _ = size;
+        let mut caret = edit.caret.min(text.len());
+        let prev = |t: &str, c: usize| t[..c].char_indices().last().map_or(0, |(b, _)| b);
+        let next = |t: &str, c: usize| t[c..].chars().next().map_or(c, |ch| c + ch.len_utf8());
+        let line_start = |t: &str, c: usize| t[..c].rfind('\n').map_or(0, |b| b + 1);
+        let line_end = |t: &str, c: usize| t[c..].find('\n').map_or(t.len(), |b| c + b);
+        if edit.all && !matches!(key, "left" | "right" | "home" | "end") {
+            if matches!(key, "backspace" | "delete" | "enter") || chars.is_some_and(|c| !c.is_empty() && !modifier) {
+                text.clear();
+                caret = 0;
+            }
+        }
+        match key {
+            "backspace" if !edit.all => {
+                if caret > 0 {
+                    let start = prev(text, caret);
+                    text.replace_range(start..caret, "");
+                    caret = start;
+                }
+            }
+            "delete" if !edit.all => {
+                if caret < text.len() {
+                    let end = next(text, caret);
+                    text.replace_range(caret..end, "");
+                }
+            }
+            "backspace" | "delete" => {}
+            "enter" => {
+                text.insert(caret, '\n');
+                caret += 1;
+            }
+            "left" => caret = if edit.all { 0 } else { prev(text, caret) },
+            "right" => caret = if edit.all { text.len() } else { next(text, caret) },
+            "home" => caret = line_start(text, caret),
+            "end" => caret = line_end(text, caret),
+            "escape" => return false,
+            _ => match chars {
+                Some(chars) if !modifier && !chars.is_empty() => {
+                    text.insert_str(caret, chars);
+                    caret += chars.len();
+                }
+                _ => return false,
+            },
+        }
+        let _ = window;
+        self.editing_text = Some(TextEdit { caret, all: false });
+        self.changed();
+        true
+    }
+
     fn key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         let keystroke = &event.keystroke;
         let key = keystroke.key.as_str();
         let modifier = keystroke.modifiers.control || keystroke.modifiers.platform;
-        if let (Some(all), Some(i)) = (self.editing_text, self.selected) {
-            if let Shape::Text { text, .. } = &mut self.shapes[i] {
-                match key {
-                    "backspace" => {
-                        if all {
-                            text.clear();
-                        } else {
-                            text.pop();
-                        }
-                    }
-                    "enter" => {
-                        if all {
-                            text.clear();
-                        }
-                        text.push('\n');
-                    }
-                    _ => match keystroke.key_char.as_deref() {
-                        Some(chars) if !modifier && !chars.is_empty() && key != "escape" => {
-                            if all {
-                                text.clear();
-                            }
-                            text.push_str(chars);
-                        }
-                        _ => return,
-                    },
-                }
-                self.editing_text = Some(false);
+        if self.editing_text.is_some() {
+            if self.edit_text(key, keystroke.key_char.as_deref(), modifier, window) {
                 cx.stop_propagation();
                 cx.notify();
             }
             return;
         }
-        if self.hex.read(cx).is_focused(window) || self.saving {
+        if self.is_typing(window, cx) || self.saving {
             return;
         }
         match key {
@@ -976,6 +1560,12 @@ impl ImageEditor {
             }
             "y" if keystroke.modifiers.control => self.redo(cx),
             "delete" | "backspace" => self.delete_selection(cx),
+            "space" => {
+                if !self.space_down {
+                    self.space_down = true;
+                    cx.notify();
+                }
+            }
             _ if !modifier && !keystroke.modifiers.alt => {
                 let tool = TOOL_GROUPS
                     .iter()
@@ -991,6 +1581,30 @@ impl ImageEditor {
         cx.stop_propagation();
     }
 
+    fn key_up(&mut self, event: &KeyUpEvent, _: &mut Window, cx: &mut Context<Self>) {
+        if event.keystroke.key == "space" && self.space_down {
+            self.space_down = false;
+            cx.notify();
+        }
+    }
+
+    fn scroll_wheel(&mut self, event: &ScrollEvent, window: &mut Window, cx: &mut Context<Self>) {
+        let delta = match event.delta {
+            gpui::ScrollDelta::Lines(lines) => point(lines.x * WHEEL_LINE, lines.y * WHEEL_LINE),
+            gpui::ScrollDelta::Pixels(pixels) => point(f32::from(pixels.x), f32::from(pixels.y)),
+        };
+        if event.modifiers.control || event.modifiers.platform {
+            let step = if delta.y > 0. { 0.1 } else { -0.1 };
+            self.set_zoom(self.current_zoom() + step, window, cx);
+            return;
+        }
+        // The browser scrolls sideways for shift + wheel.
+        let delta = if event.modifiers.shift && delta.x == 0. { point(delta.y, 0.) } else { delta };
+        let (sx, sy) = self.clamped_scroll(window);
+        self.set_scroll(point(sx - delta.x, sy - delta.y), window);
+        cx.notify();
+    }
+
     fn save(&mut self, mode: ScreenshotEditSaveMode, cx: &mut Context<Self>) {
         if self.saving {
             return;
@@ -999,10 +1613,10 @@ impl ImageEditor {
         self.picker = None;
         self.saving = true;
         cx.notify();
-        let (path, shapes, crop) = (self.shot.path.clone(), self.shapes.clone(), self.crop);
+        let (path, objects, crop) = (self.shot.path.clone(), self.objects.clone(), self.crop);
         let key = super::key_of(&self.shot);
         cx.spawn(async move |this, cx| {
-            let png = cx.background_spawn(async move { render_png(&path, &shapes, crop) }).await;
+            let png = cx.background_spawn(async move { render_png(&path, &objects, crop) }).await;
             let result = match png {
                 Ok(png) => {
                     crate::backend::run(async move { theseus::instance::save_edited_screenshot(key, png, mode).await }).await
@@ -1022,19 +1636,77 @@ impl ImageEditor {
     }
 }
 
-fn handle_center(bounds: Bounds<Pixels>, (hx, hy): (i8, i8)) -> Point<Pixels> {
-    let pad = px(CONTROL_PADDING);
-    let x = match hx {
-        -1 => bounds.left() - pad,
-        1 => bounds.right() + pad,
-        _ => bounds.center().x,
+/// fabric's scaling controls for a box `rect` with transform `m`, the pointer at `p`: corners
+/// scale evenly (`scalingEqually`) unless shift is held, sides scale one axis (`scalingX`/`Y`)
+/// and may flip; the opposite side stays put.
+fn scaled(rect: Rect, m: Mat, (hx, hy): (i8, i8), p: Pt, padding: f32, shift: bool) -> Mat {
+    let c = rect.center();
+    let anchor_local = point(c.x - hx as f32 * rect.w / 2., c.y - hy as f32 * rect.h / 2.);
+    let anchor = m.apply(anchor_local);
+    let (s, co) = m.angle().sin_cos();
+    let (dx, dy) = (p.x - anchor.x, p.y - anchor.y);
+    let unpad = |v: f32| {
+        if v >= padding {
+            v - padding
+        } else if v <= -padding {
+            v + padding
+        } else {
+            0.
+        }
     };
-    let y = match hy {
-        -1 => bounds.top() - pad,
-        1 => bounds.bottom() + pad,
-        _ => bounds.center().y,
+    let lx = unpad(dx * co + dy * s);
+    let ly = unpad(-dx * s + dy * co) * m.scale_y().signum();
+    let (w, h) = ((rect.w * m.scale_x().abs()).max(1e-6), (rect.h * m.scale_y().abs()).max(1e-6));
+    let (fx, fy) = if hx != 0 && hy != 0 && !shift {
+        let f = (lx.abs() + ly.abs()) / (w + h);
+        (f, f)
+    } else {
+        (if hx != 0 { lx * hx as f32 / w } else { 1. }, if hy != 0 { ly * hy as f32 / h } else { 1. })
     };
-    point(x, y)
+    let guard = |f: f32| if f.abs() < 1e-3 { 1e-3_f32.copysign(if f == 0. { 1. } else { f }) } else { f };
+    Mat::about(anchor_local, Mat::scale(guard(fx), guard(fy))).then(m)
+}
+
+/// `intersectsWithRect || isContainedWithinRect || containsPoint`: whether a transformed box
+/// touches the drag-to-select rectangle.
+fn polygon_overlaps_rect(poly: &[Pt; 4], rect: &Rect) -> bool {
+    if poly.iter().any(|p| rect.contains(*p)) {
+        return true;
+    }
+    let inside = |q: Pt| {
+        let mut sign = 0.;
+        for k in 0..4 {
+            let (a, b) = (poly[k], poly[(k + 1) % 4]);
+            let cross = (b.x - a.x) * (q.y - a.y) - (b.y - a.y) * (q.x - a.x);
+            if cross != 0. {
+                if sign != 0. && cross.signum() != sign {
+                    return false;
+                }
+                sign = cross.signum();
+            }
+        }
+        true
+    };
+    if rect.corners().into_iter().any(inside) {
+        return true;
+    }
+    let segments_cross = |a: Pt, b: Pt, c: Pt, d: Pt| {
+        let orient = |p: Pt, q: Pt, r: Pt| (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x);
+        let (o1, o2, o3, o4) = (orient(a, b, c), orient(a, b, d), orient(c, d, a), orient(c, d, b));
+        o1 * o2 < 0. && o3 * o4 < 0.
+    };
+    let rc = rect.corners();
+    (0..4).any(|k| (0..4).any(|j| segments_cross(poly[k], poly[(k + 1) % 4], rc[j], rc[(j + 1) % 4])))
+}
+
+/// The advance width of `text` in Inter at `size`.
+fn measure(window: &Window, text: &str, size: f32) -> f32 {
+    if text.is_empty() {
+        return 0.;
+    }
+    let shaped =
+        window.text_system().shape_line(SharedString::from(text.to_string()), px(size), &[text_run(text.len(), gpui::white())], None);
+    f32::from(shaped.width)
 }
 
 fn stroke_path(points: &[Point<Pixels>], closed: bool, width: f32, round: bool, dash: Option<&[Pixels]>) -> Option<gpui::Path> {
@@ -1061,6 +1733,10 @@ fn fill_path(points: &[Point<Pixels>]) -> Option<gpui::Path> {
     builder.build().ok()
 }
 
+fn screen_pt(p: Pt) -> Point<Pixels> {
+    point(px(p.x), px(p.y))
+}
+
 fn text_run(len: usize, color: Hsla) -> TextRun {
     TextRun {
         len,
@@ -1072,8 +1748,8 @@ fn text_run(len: usize, color: Hsla) -> TextRun {
     }
 }
 
-/// Paints one annotation, as fabric renders it.
-fn paint_shape(shape: &Shape, view: View, window: &mut Window, cx: &mut App) {
+/// Paints the shape being drawn, as fabric previews it before mouse-up.
+fn paint_draft(shape: &Shape, view: View, window: &mut Window) {
     let z = view.zoom;
     match shape {
         Shape::Pen { points, color, width, highlight } => {
@@ -1084,13 +1760,7 @@ fn paint_shape(shape: &Shape, view: View, window: &mut Window, cx: &mut App) {
         }
         Shape::Rectangle { rect, color, width } => {
             let r = Rect { x: rect.x + width / 2., y: rect.y + width / 2., ..*rect };
-            let pts = [
-                point(r.x, r.y),
-                point(r.x + r.w, r.y),
-                point(r.x + r.w, r.y + r.h),
-                point(r.x, r.y + r.h),
-            ]
-            .map(|p| view.screen(p));
+            let pts = r.corners().map(|p| view.screen(p));
             if let Some(path) = stroke_path(&pts, true, width * z, false, None) {
                 window.paint_path(path, hsla_of(*color, 1.));
             }
@@ -1101,70 +1771,68 @@ fn paint_shape(shape: &Shape, view: View, window: &mut Window, cx: &mut App) {
                 window.paint_path(path, hsla_of(*color, 1.));
             }
         }
+        // The preview is the bare `Line`; the head is added on mouse-up.
         Shape::Arrow { from, to, color, width } => {
             if let Some(path) = stroke_path(&[view.screen(*from), view.screen(*to)], false, width * z, false, None) {
                 window.paint_path(path, hsla_of(*color, 1.));
             }
-            if let Some(path) = fill_path(&arrow_head(*from, *to, *width).map(|p| view.screen(p))) {
-                window.paint_path(path, hsla_of(*color, 1.));
+        }
+        Shape::Censor { rect, .. } => {
+            let pts = rect.corners().map(|p| view.screen(p));
+            let dash = [px(10. * z), px(8. * z)];
+            if let Some(path) = stroke_path(&pts, true, 2. * z, false, Some(&dash)) {
+                window.paint_path(path, gpui::white());
             }
         }
-        Shape::Censor { rect, color } => window.paint_quad(gpui::fill(view.rect(rect), hsla_of(*color, 1.))),
-        Shape::Text { at, text, color, size } => {
-            let line_height = size * TEXT_LINE_HEIGHT;
-            for (i, line) in text.split('\n').enumerate() {
-                if line.is_empty() {
-                    continue;
-                }
-                let shaped = window.text_system().shape_line(
-                    SharedString::from(line.to_string()),
-                    px(size * z),
-                    &[text_run(line.len(), hsla_of(*color, 1.))],
-                    None,
-                );
-                let origin = view.screen(point(at.x, at.y + i as f32 * line_height));
-                let _ = shaped.paint(origin, px(line_height * z), TextAlign::Left, None, window, cx);
-            }
-        }
+        Shape::Text { .. } => {}
     }
 }
 
-/// `exportPng`: the image with every annotation, cropped, as PNG bytes.
-fn render_png(path: &Path, shapes: &[Shape], crop: Rect) -> anyhow::Result<Vec<u8>> {
-    use resvg::{tiny_skia, usvg};
-    let image = image::open(path).context("could not read the screenshot")?.to_rgba8();
-    let (width, height) = image.dimensions();
-    let mut data = image.into_raw();
-    for pixel in data.chunks_exact_mut(4) {
-        let alpha = pixel[3] as u16;
-        if alpha < 255 {
-            for channel in &mut pixel[..3] {
-                *channel = ((*channel as u16 * alpha + 127) / 255) as u8;
-            }
+fn svg_options() -> resvg::usvg::Options<'static> {
+    static FONTS: OnceLock<Arc<resvg::usvg::fontdb::Database>> = OnceLock::new();
+    let fonts = FONTS.get_or_init(|| {
+        let mut db = resvg::usvg::fontdb::Database::new();
+        if let Some(font) = crate::assets::Assets::get("fonts/inter/Inter-Regular.otf") {
+            db.load_font_data(font.data.into_owned());
         }
-    }
-    let size = tiny_skia::IntSize::from_wh(width, height).context("empty screenshot")?;
-    let mut pixmap = tiny_skia::Pixmap::from_vec(data, size).context("could not prepare the screenshot")?;
-    let mut options = usvg::Options::default();
-    if let Some(font) = crate::assets::Assets::get("fonts/inter/Inter-Regular.otf") {
-        options.fontdb_mut().load_font_data(font.data.into_owned());
-    }
-    let tree = usvg::Tree::from_str(&annotations_svg(shapes, width, height), &options)?;
-    resvg::render(&tree, tiny_skia::Transform::identity(), &mut pixmap.as_mut());
-    let rendered = image::RgbaImage::from_raw(width, height, pixmap.take_demultiplied()).context("could not render")?;
-    let cropped =
-        image::imageops::crop_imm(&rendered, crop.x as u32, crop.y as u32, crop.w as u32, crop.h as u32).to_image();
-    let mut png = Vec::new();
-    cropped.write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)?;
-    Ok(png)
+        Arc::new(db)
+    });
+    let mut options = resvg::usvg::Options::default();
+    options.fontdb = fonts.clone();
+    options.font_family = crate::assets::FONT_FAMILY.to_string();
+    options
 }
 
-fn annotations_svg(shapes: &[Shape], width: u32, height: u32) -> String {
+/// The annotation layer as SVG in image pixels: each object in its own plane under its
+/// transform, with the area eraser's holes as a mask.
+fn annotations_svg(objects: &[Obj], width: f32, height: f32) -> String {
     use std::fmt::Write as _;
     let mut svg = format!(r#"<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}">"#);
     let points = |pts: &[Pt]| pts.iter().map(|p| format!("{},{}", p.x, p.y)).collect::<Vec<_>>().join(" ");
-    for shape in shapes {
-        let _ = match shape {
+    for (index, object) in objects.iter().enumerate() {
+        let mut mask = String::new();
+        if !object.holes.is_empty() {
+            const FAR: f32 = 1.0e6;
+            let _ = write!(
+                svg,
+                r##"<mask id="hole{index}" maskUnits="userSpaceOnUse" x="{}" y="{}" width="{}" height="{}"><rect x="{}" y="{}" width="{}" height="{}" fill="#fff"/>"##,
+                -FAR,
+                -FAR,
+                2. * FAR,
+                2. * FAR,
+                -FAR,
+                -FAR,
+                2. * FAR,
+                2. * FAR
+            );
+            for hole in &object.holes {
+                let _ = write!(svg, r##"<polygon points="{}" fill="#000"/>"##, points(hole));
+            }
+            svg.push_str("</mask>");
+            mask = format!(r#" mask="url(#hole{index})""#);
+        }
+        let _ = write!(svg, r#"<g transform="{}"{mask}>"#, object.m.svg());
+        let _ = match &object.shape {
             Shape::Pen { points: pts, color, width, highlight } => {
                 let mut pts = pts.clone();
                 if pts.len() == 1 {
@@ -1210,19 +1878,116 @@ fn annotations_svg(shapes: &[Shape], width: u32, height: u32) -> String {
             Shape::Text { at, text, color, size } => {
                 for (i, line) in text.split('\n').enumerate() {
                     let escaped = line.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;");
-                    let y = at.y + (i as f32 * TEXT_LINE_HEIGHT + TEXT_BASELINE) * size;
                     let _ = write!(
                         svg,
-                        r##"<text x="{}" y="{y}" font-family="Inter" font-size="{size}" fill="#{color:06x}" xml:space="preserve">{escaped}</text>"##,
-                        at.x
+                        r##"<text x="{}" y="{}" font-family="Inter" font-size="{size}" fill="#{color:06x}" xml:space="preserve">{escaped}</text>"##,
+                        at.x,
+                        at.y + text_baseline(*size, i),
                     );
                 }
                 Ok(())
             }
         };
+        svg.push_str("</g>");
     }
     svg.push_str("</svg>");
     svg
+}
+
+/// Rasterizes the part `visible` (image pixels) of the annotation layer at `scale` device
+/// pixels per image pixel, as straight BGRA for GPUI.
+fn rasterize(svg: &str, visible: Rect, scale: f32) -> Option<(RenderImage, u32, u32)> {
+    use resvg::tiny_skia;
+    let tree = resvg::usvg::Tree::from_str(svg, &svg_options()).ok()?;
+    let (w, h) = ((visible.w * scale).ceil().max(1.) as u32, (visible.h * scale).ceil().max(1.) as u32);
+    let mut pixmap = tiny_skia::Pixmap::new(w, h)?;
+    let transform = tiny_skia::Transform::from_row(scale, 0., 0., scale, -visible.x * scale, -visible.y * scale);
+    resvg::render(&tree, transform, &mut pixmap.as_mut());
+    let mut data = pixmap.take_demultiplied();
+    for pixel in data.chunks_exact_mut(4) {
+        pixel.swap(0, 2);
+    }
+    let buffer = image::RgbaImage::from_raw(w, h, data)?;
+    Some((RenderImage::new(vec![image::Frame::new(buffer)]), w, h))
+}
+
+/// `exportPng`: the image with every annotation, cropped, as PNG bytes.
+fn render_png(path: &Path, objects: &[Obj], crop: Rect) -> anyhow::Result<Vec<u8>> {
+    use resvg::tiny_skia;
+    let image = image::open(path).context("could not read the screenshot")?.to_rgba8();
+    let (width, height) = image.dimensions();
+    let mut data = image.into_raw();
+    for pixel in data.chunks_exact_mut(4) {
+        let alpha = pixel[3] as u16;
+        if alpha < 255 {
+            for channel in &mut pixel[..3] {
+                *channel = ((*channel as u16 * alpha + 127) / 255) as u8;
+            }
+        }
+    }
+    let size = tiny_skia::IntSize::from_wh(width, height).context("empty screenshot")?;
+    let mut pixmap = tiny_skia::Pixmap::from_vec(data, size).context("could not prepare the screenshot")?;
+    let tree = resvg::usvg::Tree::from_str(&annotations_svg(objects, width as f32, height as f32), &svg_options())?;
+    resvg::render(&tree, tiny_skia::Transform::identity(), &mut pixmap.as_mut());
+    let rendered = image::RgbaImage::from_raw(width, height, pixmap.take_demultiplied()).context("could not render")?;
+    let cropped =
+        image::imageops::crop_imm(&rendered, crop.x as u32, crop.y as u32, crop.w as u32, crop.h as u32).to_image();
+    let mut png = Vec::new();
+    cropped.write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)?;
+    Ok(png)
+}
+
+/// A rotated rectangle outline of `w`×`h` around the box centre, `width` thick.
+fn paint_box_outline(b: &ControlBox, w: f32, h: f32, width: f32, color: Hsla, window: &mut Window) {
+    let pts = [(-1., -1.), (1., -1.), (1., 1.), (-1., 1.)].map(|(x, y)| screen_pt(b.at(x * w / 2., y * h / 2.)));
+    if let Some(path) = stroke_path(&pts, true, width, false, None) {
+        window.paint_path(path, color);
+    }
+}
+
+/// fabric's `_renderControls`: the border, the line up to the rotate handle and the handles.
+fn paint_controls(b: &ControlBox, alpha: f32, window: &mut Window) {
+    let (color, line) = if b.group { (hsla_of(GROUP_COLOR, alpha), 1.) } else { (hsla_of(SELECTION, alpha), BORDER_SCALE) };
+    let (bw, bh) = (b.w + line, b.h + line);
+    paint_box_outline(b, bw, bh, line, color, window);
+    let offset = if b.group { GROUP_ROTATE_OFFSET } else { ROTATE_OFFSET };
+    if let Some(path) = stroke_path(&[screen_pt(b.at(0., -bh / 2.)), screen_pt(b.at(0., -bh / 2. - offset))], false, line, false, None) {
+        window.paint_path(path, color);
+    }
+    for control in b.controls() {
+        let c = b.handle(control);
+        if b.group {
+            // `transparentCorners`: stroked squares.
+            let half = GROUP_CONTROL_SIZE / 2.;
+            let (s, co) = b.angle.sin_cos();
+            let pts = [(-half, -half), (half, -half), (half, half), (-half, half)]
+                .map(|(x, y)| point(px(c.x + x * co - y * s), px(c.y + x * s + y * co)));
+            if let Some(path) = stroke_path(&pts, true, 1., false, None) {
+                window.paint_path(path, color);
+            }
+        } else {
+            let d = if control == Control::Rotate { ROTATE_SIZE } else { CONTROL_SIZE };
+            let r = px(d / 2. + 1.);
+            let mut white = gpui::white();
+            white.a = alpha;
+            window.paint_quad(gpui::quad(
+                Bounds::new(point(px(c.x) - r, px(c.y) - r), size(r * 2., r * 2.)),
+                r,
+                color,
+                px(2.),
+                white,
+                Default::default(),
+            ));
+        }
+    }
+}
+
+/// A quad in an object's plane, painted through its transform.
+fn paint_local_quad(r: Rect, m: Mat, view: View, color: Hsla, window: &mut Window) {
+    let pts = r.corners().map(|p| view.screen(m.apply(p)));
+    if let Some(path) = fill_path(&pts) {
+        window.paint_path(path, color);
+    }
 }
 
 impl Render for ImageEditor {
@@ -1234,99 +1999,103 @@ impl Render for ImageEditor {
         let (vw, vh) = (f32::from(viewport.width), f32::from(viewport.height));
         self.fit_scale = ((vw - 48.).max(1.) / self.width).min((vh - 168.).max(1.) / self.height);
         self.text_widths = self
-            .shapes
+            .objects
             .iter()
-            .map(|shape| match shape {
-                Shape::Text { text, size, .. } => text
-                    .split('\n')
-                    .map(|line| {
-                        let shaped = window.text_system().shape_line(
-                            SharedString::from(line.to_string()),
-                            px(*size),
-                            &[text_run(line.len(), gpui::white())],
-                            None,
-                        );
-                        f32::from(shaped.width)
-                    })
-                    .fold(0., f32::max),
+            .map(|object| match &object.shape {
+                Shape::Text { text, size, .. } => text.split('\n').map(|line| measure(window, line, *size)).fold(0., f32::max),
                 _ => 0.,
             })
             .collect();
         let view = self.view(window);
         let image_bounds = view.rect(&self.full_crop());
 
-        let paint_state = (
-            self.shapes.clone(),
-            self.draft.clone(),
-            self.crop,
-            self.is_full_crop(),
-            self.tool,
-            self.selected.map(|i| self.bbox(i)),
-            self.editing_text,
-            self.selected.and_then(|i| match &self.shapes[i] {
-                Shape::Text { at, text, size, color } => Some((*at, text.clone(), *size, *color)),
-                _ => None,
-            }),
+        // The annotation layer, rasterized for the visible part of the image.
+        let scale = window.scale_factor();
+        let visible = {
+            let x0 = ((-view.origin.x) / view.zoom).floor().max(0.);
+            let y0 = ((-view.origin.y) / view.zoom).floor().max(0.);
+            let x1 = ((vw - view.origin.x) / view.zoom).ceil().min(self.width);
+            let y1 = ((vh - view.origin.y) / view.zoom).ceil().min(self.height);
+            Rect { x: x0, y: y0, w: (x1 - x0).max(0.), h: (y1 - y0).max(0.) }
+        };
+        let key = (
+            self.generation,
+            (view.zoom * scale).to_bits(),
+            [visible.x as i32, visible.y as i32, visible.w as i32, visible.h as i32],
         );
+        if self.objects.is_empty() {
+            if let Some(old) = self.layer.take() {
+                let _ = window.drop_image(old.image);
+            }
+        } else if self.layer.as_ref().is_none_or(|layer| layer.key != key) && visible.w > 0. && visible.h > 0. {
+            let svg = annotations_svg(&self.objects, self.width, self.height);
+            if let Some((image, w, h)) = rasterize(&svg, visible, view.zoom * scale) {
+                let origin = view.screen(point(visible.x, visible.y));
+                let bounds = Bounds::new(origin, size(px(w as f32 / scale), px(h as f32 / scale)));
+                if let Some(old) = self.layer.replace(Layer { key, image: Arc::new(image), bounds }) {
+                    let _ = window.drop_image(old.image);
+                }
+            }
+        }
+        let layer_image = self.layer.as_ref().filter(|l| l.key == key).map(|l| (l.image.clone(), l.bounds));
+
+        let moving = matches!(self.gesture, Some(Gesture::Transform { kind: TransformKind::Move, moved: true, .. }));
+        let control_box = self.control_box(view);
+        let members: Vec<ControlBox> = if self.group.is_some() {
+            self.selected.iter().map(|&i| self.box_on_screen(self.bbox(i), self.objects[i].m, false, view)).collect()
+        } else {
+            Vec::new()
+        };
+        let editing = self.editing_text;
+        // The caret or the selected text, in the edited text's plane.
+        let text_marks: Vec<(Rect, Hsla)> = match (editing, self.single()) {
+            (Some(edit), Some(i)) => match &self.objects[i].shape {
+                Shape::Text { at, text, size, color } => {
+                    let lines: Vec<&str> = text.split('\n').collect();
+                    if edit.all {
+                        lines
+                            .iter()
+                            .enumerate()
+                            .filter(|(_, line)| !line.is_empty())
+                            .map(|(n, line)| {
+                                let h = if n + 1 == lines.len() { size * FONT_SIZE_MULT } else { size * FONT_SIZE_MULT * LINE_HEIGHT };
+                                let w = measure(window, line, *size);
+                                (Rect { x: at.x, y: at.y + text_line_top(*size, n), w, h }, gpui::hsla(214. / 360., 1., 0.53, 0.3))
+                            })
+                            .collect()
+                    } else {
+                        let before = &text[..edit.caret.min(text.len())];
+                        let line = before.matches('\n').count();
+                        let prefix = before.rsplit('\n').next().unwrap_or("");
+                        let x = measure(window, prefix, *size);
+                        let width = 2. / (self.objects[i].m.scale_x().abs() * view.zoom).max(1e-6);
+                        let top = text_line_top(*size, line) + size * FONT_SIZE_MULT * (1. - FONT_SIZE_FRACTION)
+                            - size * (1. - FONT_SIZE_FRACTION);
+                        vec![(Rect { x: at.x + x - width / 2., y: at.y + top, w: width, h: *size }, hsla_of(*color, 1.))]
+                    }
+                }
+                _ => Vec::new(),
+            },
+            _ => Vec::new(),
+        };
+        let text_m = self.single().map(|i| self.objects[i].m).unwrap_or(Mat::ID);
+        let box_select = match self.gesture {
+            Some(Gesture::BoxSelect { start, current }) => Some(Rect::from_points(start, current)),
+            _ => None,
+        };
+        let paint_state = (self.draft.clone(), self.crop, self.is_full_crop(), self.tool);
         let layer = canvas(
             |_, _, _| {},
-            move |bounds, _, window, cx| {
-                let (shapes, draft, crop, full_crop, tool, selection, editing, text) = paint_state;
+            move |bounds, _, window, _| {
+                let (draft, crop, full_crop, tool) = paint_state;
                 window.with_content_mask(Some(gpui::ContentMask { bounds }), |window| {
-                    if let (Some(true), Some((_, text, _, _)), Some(bbox)) = (editing, &text, selection) {
-                        if !text.is_empty() {
-                            window.paint_quad(gpui::fill(view.rect(&bbox), gpui::hsla(214. / 360., 1., 0.53, 0.3)));
-                        }
+                    if let Some((image, image_bounds)) = layer_image {
+                        let _ = window.paint_image(image_bounds, image_bounds, Default::default(), image, 0, false);
                     }
-                    for shape in &shapes {
-                        paint_shape(shape, view, window, cx);
-                    }
-                    match &draft {
-                        Some(Shape::Censor { rect, .. }) => {
-                            let pts = [
-                                point(rect.x, rect.y),
-                                point(rect.x + rect.w, rect.y),
-                                point(rect.x + rect.w, rect.y + rect.h),
-                                point(rect.x, rect.y + rect.h),
-                            ]
-                            .map(|p| view.screen(p));
-                            let dash = [px(10. * view.zoom), px(8. * view.zoom)];
-                            if let Some(path) = stroke_path(&pts, true, 2. * view.zoom, false, Some(&dash)) {
-                                window.paint_path(path, gpui::white());
-                            }
-                        }
-                        Some(shape) => paint_shape(shape, view, window, cx),
-                        None => {}
-                    }
-                    if let (Some(false), Some((at, text, size, color))) = (editing, &text) {
-                        let lines: Vec<&str> = text.split('\n').collect();
-                        let last = lines.last().copied().unwrap_or("");
-                        let width = window
-                            .text_system()
-                            .shape_line(SharedString::from(last.to_string()), px(size * view.zoom), &[text_run(last.len(), gpui::white())], None)
-                            .width;
-                        let top = at.y + (lines.len() - 1) as f32 * size * TEXT_LINE_HEIGHT;
-                        let origin = view.screen(point(at.x, top));
-                        window.paint_quad(gpui::fill(
-                            Bounds::new(point(origin.x + width, origin.y + px(size * view.zoom * 0.08)), size_px(2., size * view.zoom)),
-                            hsla_of(*color, 1.),
-                        ));
+                    if let Some(shape) = &draft {
+                        paint_draft(shape, view, window);
                     }
                     let green = hsla_of(SELECTION, 1.);
-                    let handles = |bounds: Bounds<Pixels>, window: &mut Window| {
-                        for h in HANDLES {
-                            let c = handle_center(bounds, h);
-                            let r = px(CONTROL_SIZE / 2.);
-                            window.paint_quad(gpui::quad(
-                                Bounds::new(point(c.x - r, c.y - r), size(r * 2., r * 2.)),
-                                r,
-                                green,
-                                px(1.),
-                                gpui::white(),
-                                Default::default(),
-                            ));
-                        }
-                    };
                     if !full_crop {
                         let r = view.rect(&crop);
                         let shade = gpui::hsla(0., 0., 0., 0.55);
@@ -1341,17 +2110,55 @@ impl Render for ImageEditor {
                         }
                         if tool == Tool::Crop {
                             window.paint_quad(gpui::quad(r, px(0.), gpui::transparent_black(), px(2.), green, Default::default()));
-                            handles(r, window);
-                        }
-                    }
-                    if let Some(bbox) = selection {
-                        let r = view.rect(&bbox).dilate(px(CONTROL_PADDING));
-                        window.paint_quad(gpui::quad(r, px(0.), gpui::transparent_black(), px(2.), green, Default::default()));
-                        if editing.is_none() {
-                            handles(view.rect(&bbox), window);
+                            let c = r.center();
+                            let crop_box = ControlBox {
+                                center: point(f32::from(c.x), f32::from(c.y)),
+                                angle: 0.,
+                                w: f32::from(r.size.width) + 2. * CONTROL_PADDING,
+                                h: f32::from(r.size.height) + 2. * CONTROL_PADDING,
+                                group: false,
+                            };
+                            for control in crop_box.controls().filter(|c| *c != Control::Rotate) {
+                                let c = crop_box.handle(control);
+                                let r = px(CONTROL_SIZE / 2. + 1.);
+                                window.paint_quad(gpui::quad(
+                                    Bounds::new(point(px(c.x) - r, px(c.y) - r), size(r * 2., r * 2.)),
+                                    r,
+                                    green,
+                                    px(2.),
+                                    gpui::white(),
+                                    Default::default(),
+                                ));
+                            }
                         }
                     }
                 });
+                // Selection UI is drawn over the whole viewport, like fabric's upper canvas.
+                for (rect, color) in &text_marks {
+                    paint_local_quad(*rect, text_m, view, *color, window);
+                }
+                let alpha = if moving { 0.4 } else { 1. };
+                for member in &members {
+                    paint_box_outline(member, member.w + BORDER_SCALE, member.h + BORDER_SCALE, BORDER_SCALE, hsla_of(SELECTION, alpha), window);
+                }
+                if let Some(b) = control_box {
+                    if editing.is_some() {
+                        paint_box_outline(&b, b.w + BORDER_SCALE, b.h + BORDER_SCALE, BORDER_SCALE, gpui::hsla(220. / 360., 1., 0.7, 0.25), window);
+                    } else {
+                        paint_controls(&b, alpha, window);
+                    }
+                }
+                if let Some(r) = box_select {
+                    let r = view.rect(&r);
+                    window.paint_quad(gpui::quad(
+                        r,
+                        px(0.),
+                        gpui::Rgba { r: 100. / 255., g: 100. / 255., b: 1., a: 0.3 },
+                        px(1.),
+                        gpui::hsla(0., 0., 1., 0.3),
+                        Default::default(),
+                    ));
+                }
             },
         )
         .absolute()
@@ -1359,11 +2166,18 @@ impl Render for ImageEditor {
         .left_0()
         .size_full();
 
-        let brush = matches!(self.tool, Tool::Pen | Tool::Highlight) || (self.tool == Tool::Eraser && self.eraser_area);
-        let cursor = match self.tool {
-            Tool::Select => gpui::CursorStyle::Arrow,
-            Tool::Text => gpui::CursorStyle::IBeam,
-            _ => gpui::CursorStyle::Crosshair,
+        let panning = matches!(self.gesture, Some(Gesture::Pan { .. }));
+        let brush = self.has_brush() && !self.space_down && !panning;
+        let cursor = if panning {
+            gpui::CursorStyle::ClosedHand
+        } else if self.space_down {
+            gpui::CursorStyle::OpenHand
+        } else {
+            match self.tool {
+                Tool::Select => gpui::CursorStyle::Arrow,
+                Tool::Text => gpui::CursorStyle::IBeam,
+                _ => gpui::CursorStyle::Crosshair,
+            }
         };
         let weak = cx.weak_entity();
         let capture = self.gesture.is_some().then(|| {
@@ -1373,12 +2187,12 @@ impl Render for ImageEditor {
                     let w = weak.clone();
                     window.on_mouse_event(move |event: &MouseMoveEvent, phase, window, cx| {
                         if phase == gpui::DispatchPhase::Bubble {
-                            let _ = w.update(cx, |this, cx| this.pointer_move(event.position, window, cx));
+                            let _ = w.update(cx, |this, cx| this.pointer_move(event.position, event.modifiers, window, cx));
                         }
                     });
                     let w = weak.clone();
                     window.on_mouse_event(move |event: &MouseUpEvent, phase, window, cx| {
-                        if phase == gpui::DispatchPhase::Bubble && event.button == MouseButton::Left {
+                        if phase == gpui::DispatchPhase::Bubble && matches!(event.button, MouseButton::Left | MouseButton::Middle) {
                             let _ = w.update(cx, |this, cx| this.pointer_up(event.position, window, cx));
                         }
                     });
@@ -1401,7 +2215,10 @@ impl Render for ImageEditor {
             .on_mouse_down(MouseButton::Left, cx.listener(|this, event: &MouseDownEvent, window, cx| this.pointer_down(event, window, cx)))
             .on_mouse_move(cx.listener(move |this, event: &MouseMoveEvent, _, cx| {
                 this.pointer = Some(event.position);
-                if brush {
+                if this.has_brush() {
+                    if brush {
+                        crate::ui::hide_cursor();
+                    }
                     cx.notify();
                 }
             }))
@@ -1414,19 +2231,33 @@ impl Render for ImageEditor {
             .child(img(self.shot.path.clone()).absolute().inset_0().size_full().object_fit(ObjectFit::Fill))
             .child(layer);
 
-        let pointer = self.pointer.filter(|_| brush);
-        let brush_pointer = pointer.map(|pos| {
+        let brush_pointer = self.pointer.filter(|_| brush).map(|pos| {
             let d = (self.stroke * view.zoom).max(2.);
             let color = if self.tool == Tool::Eraser { gpui::white() } else { hsla_of(self.color, 1.) };
+            // `border` plus `shadow-[0_0_0_1px_rgb(0_0_0_/_80%),inset_0_0_0_1px_rgb(255_255_255_/_35%)]`.
             div()
                 .absolute()
-                .left(pos.x - px(d / 2.))
-                .top(pos.y - px(d / 2.))
-                .size(px(d))
+                .left(pos.x - px(d / 2. + 1.))
+                .top(pos.y - px(d / 2. + 1.))
+                .size(px(d + 2.))
                 .rounded_full()
                 .border_1()
-                .border_color(color)
-                .when(self.tool != Tool::Eraser, |el| el.child(div().size_full().rounded_full().bg(hsla_of(self.color, 0.15))))
+                .border_color(gpui::hsla(0., 0., 0., 0.8))
+                .child(
+                    div()
+                        .size_full()
+                        .rounded_full()
+                        .border_1()
+                        .border_color(color)
+                        .child(
+                            div()
+                                .size_full()
+                                .rounded_full()
+                                .border_1()
+                                .border_color(gpui::hsla(0., 0., 1., 0.35))
+                                .when(self.tool != Tool::Eraser, |el| el.bg(hsla_of(self.color, 0.15))),
+                        ),
+                )
         });
 
         div()
@@ -1434,25 +2265,20 @@ impl Render for ImageEditor {
             .track_focus(&self.focus)
             .absolute()
             .inset_0()
-            .on_action(cx.listener(|this, _: &crate::ui::Dismiss, _, cx| this.escape(cx)))
+            .on_action(cx.listener(|this, _: &crate::ui::Dismiss, window, cx| this.escape(window, cx)))
             .on_key_down(cx.listener(Self::key_down))
-            .on_scroll(cx.listener(|this, event: &ScrollEvent, window, cx| {
-                let delta = event.delta.pixel_delta(px(20.));
-                if event.modifiers.control || event.modifiers.platform {
-                    let step = if f32::from(delta.y) > 0. { 0.1 } else { -0.1 };
-                    this.set_zoom(this.current_zoom() + step, cx);
-                } else if !this.fit {
-                    let view = this.view(window);
-                    let viewport = window.viewport_size();
-                    let max_x = (this.width * view.zoom - (f32::from(viewport.width) - 48.)).max(0.);
-                    let max_y = (this.height * view.zoom - (f32::from(viewport.height) - 168.)).max(0.);
-                    this.scroll = point(
-                        (24. - view.origin.x - f32::from(delta.x)).clamp(0., max_x),
-                        (76. - view.origin.y - f32::from(delta.y)).clamp(0., max_y),
-                    );
-                    cx.notify();
-                }
-            }))
+            .on_key_up(cx.listener(Self::key_up))
+            .on_scroll(cx.listener(Self::scroll_wheel))
+            // `isEditPan`: the middle button, or the left one with space held, anywhere in the viewport.
+            .on_mouse_down(MouseButton::Middle, cx.listener(|this, event: &MouseDownEvent, window, cx| this.pointer_down(event, window, cx)))
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|this, event: &MouseDownEvent, window, cx| {
+                    if this.space_down && this.gesture.is_none() {
+                        this.pointer_down(event, window, cx);
+                    }
+                }),
+            )
             .child(surface)
             .children(brush_pointer)
             .children(capture)
@@ -1460,10 +2286,6 @@ impl Render for ImageEditor {
             .child(self.controls(window, cx))
             .children(self.picker_panel(window, cx))
     }
-}
-
-fn size_px(w: f32, h: f32) -> gpui::Size<Pixels> {
-    size(px(w), px(h))
 }
 
 fn divider() -> gpui::Div {
@@ -1513,14 +2335,14 @@ impl ImageEditor {
     }
 
     /// `controls.vue`.
-    fn controls(&self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn controls(&self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = cx.theme().clone();
         let white60 = gpui::hsla(0., 0., 1., 0.6);
         let label = |text: SharedString| {
             div().flex_none().text_base_tw().font_weight(FontWeight::SEMIBOLD).line_height(px(20.)).text_color(white60).child(text)
         };
-        let show_crop = self.selected.is_none() && self.tool == Tool::Crop;
-        let show_eraser = self.selected.is_none() && self.tool == Tool::Eraser;
+        let show_crop = self.selected.is_empty() && self.tool == Tool::Crop;
+        let show_eraser = self.selected.is_empty() && self.tool == Tool::Eraser;
         let value_kind = self.property_value_kind();
         let has_color = self.has_color_property();
         let has_properties = show_crop || show_eraser || has_color || value_kind.is_some();
@@ -1582,6 +2404,13 @@ impl ImageEditor {
         if let Some(size_kind) = value_kind {
             let (min, max, value) = if size_kind { (12., 120., self.font_size) } else { (1., 40., self.stroke) };
             let progress = ((value - min) / (max - min)).clamp(0., 1.);
+            let shown = (value as u32).to_string();
+            let focused = self.value_input.read(cx).is_focused(window);
+            if !focused && self.value_input.read(cx).text() != shown {
+                self.value_input.update(cx, |input, cx| input.set_text(shown.clone(), cx));
+            }
+            let text_width = measure(window, self.value_input.read(cx).text(), 16.) + 4.;
+            let input_focus = self.value_input.read(cx).focus_handle(cx);
             properties = properties.child(
                 div()
                     .flex()
@@ -1602,8 +2431,9 @@ impl ImageEditor {
                                 MouseButton::Left,
                                 cx.listener(|this, event: &MouseDownEvent, window, cx| {
                                     cx.stop_propagation();
+                                    window.focus(&this.focus, cx);
                                     this.gesture = Some(Gesture::Slider);
-                                    this.pointer_move(event.position, window, cx);
+                                    this.pointer_move(event.position, event.modifiers, window, cx);
                                 }),
                             )
                             .child(probe(&self.slider_bounds))
@@ -1625,21 +2455,31 @@ impl ImageEditor {
                             ),
                     )
                     .child(
+                        // `<input type="number">`: typed values apply as they are typed.
                         div()
+                            .id("editor-value")
                             .flex_none()
                             .h(px(36.))
                             .w(px(48.))
+                            .px(px(4.))
                             .rounded(px(12.))
                             .border_1()
                             .border_color(t.surface_5)
                             .bg(t.surface_4)
+                            .when(focused, |el| el.shadow(vec![gpui::BoxShadow::new(px(0.), px(0.), t.brand_shadow).spread_radius(px(4.))]))
                             .flex()
                             .items_center()
                             .justify_center()
+                            .cursor_text()
                             .text_base_tw()
                             .font_weight(FontWeight::SEMIBOLD)
+                            .line_height(px(20.))
                             .text_color(gpui::white())
-                            .child((value as u32).to_string()),
+                            .on_mouse_down(MouseButton::Left, move |_, window, cx| {
+                                cx.stop_propagation();
+                                window.focus(&input_focus, cx);
+                            })
+                            .child(div().w(px(text_width.min(38.))).child(self.value_input.clone())),
                     ),
             );
         }
@@ -1652,7 +2492,7 @@ impl ImageEditor {
             .flex()
             .items_center()
             .gap(px(8.))
-            .when(self.selected.is_some(), |el| {
+            .when(!self.selected.is_empty(), |el| {
                 el.child(
                     Button::icon_button("editor-delete", "trash", "Delete selected annotation")
                         .kind(ButtonKind::Quiet(None))
@@ -1675,7 +2515,7 @@ impl ImageEditor {
                 Button::icon_button("editor-zoom-out", "zoom-out", "Zoom out")
                     .kind(ButtonKind::Quiet(None))
                     .disabled(zoom <= MIN_ZOOM)
-                    .on_click(cx.listener(move |this, _, _, cx| this.set_zoom(zoom - 0.1, cx))),
+                    .on_click(cx.listener(move |this, _, window, cx| this.set_zoom(zoom - 0.1, window, cx))),
             )
             .child(
                 div().w(px(64.)).child(
@@ -1695,10 +2535,35 @@ impl ImageEditor {
                 Button::icon_button("editor-zoom-in", "zoom-in", "Zoom in")
                     .kind(ButtonKind::Quiet(None))
                     .disabled(zoom >= MAX_ZOOM)
-                    .on_click(cx.listener(move |this, _, _, cx| this.set_zoom(zoom + 0.1, cx))),
+                    .on_click(cx.listener(move |this, _, window, cx| this.set_zoom(zoom + 0.1, window, cx))),
             );
 
         let weak = cx.weak_entity();
+        let menu_button = Button::new("editor-save-menu")
+            .icon("dropdown")
+            .kind(ButtonKind::Colored(ButtonColor::Green))
+            .square_left()
+            .disabled(busy)
+            .when(!self.save_menu_open, |b| b.tooltip("More save options"))
+            .on_click(move |_, _, cx| {
+                let _ = weak.update(cx, |this, cx| {
+                    // A click on the trigger while the menu is open only closes it.
+                    if this.save_menu_was_open {
+                        this.save_menu_was_open = false;
+                        return;
+                    }
+                    let w = cx.weak_entity();
+                    let items = vec![
+                        MenuItem::new("Overwrite", move |_, cx| {
+                            let _ = w.update(cx, |this, cx| this.save(ScreenshotEditSaveMode::ReplaceEdit, cx));
+                        })
+                        .icon("save"),
+                    ];
+                    open_menu_at(save_bounds.get(), Placement::TopEnd { distance: px(8.) }, items, cx);
+                    this.save_menu_open = true;
+                    cx.notify();
+                });
+            });
         let bar = panel()
             .items_center()
             .p(px(8.))
@@ -1728,25 +2593,15 @@ impl ImageEditor {
                             .on_click(cx.listener(|this, _, _, cx| this.save(ScreenshotEditSaveMode::CreateCopy, cx))),
                     )
                     .child(
-                        div().relative().child(probe(&self.save_bounds)).child(
-                            Button::new("editor-save-menu")
-                                .icon("dropdown")
-                                .kind(ButtonKind::Colored(ButtonColor::Green))
-                                .square_left()
-                                .disabled(busy)
-                                .tooltip("More save options")
-                                .on_click(move |_, _, cx| {
-                                    let bounds = save_bounds.get();
-                                    let w = weak.clone();
-                                    let items = vec![
-                                        MenuItem::new("Overwrite", move |_, cx| {
-                                            let _ = w.update(cx, |this, cx| this.save(ScreenshotEditSaveMode::ReplaceEdit, cx));
-                                        })
-                                        .icon("save"),
-                                    ];
-                                    open_menu(point(bounds.right(), bounds.top() - px(8.)), Anchor::BottomRight, items, cx);
-                                }),
-                        ),
+                        div()
+                            .id("editor-save-menu-trigger")
+                            .relative()
+                            .child(probe(&self.save_bounds))
+                            .on_mouse_down(
+                                MouseButton::Left,
+                                cx.listener(|this, _, _, _| this.save_menu_was_open = this.save_menu_open),
+                            )
+                            .child(menu_button),
                     ),
             );
         div().absolute().left_0().right_0().bottom(px(24.)).flex().justify_center().child(bar)
@@ -1802,7 +2657,7 @@ impl ImageEditor {
                             MouseButton::Left,
                             cx.listener(|this, event: &MouseDownEvent, window, cx| {
                                 this.gesture = Some(Gesture::Saturation);
-                                this.pointer_move(event.position, window, cx);
+                                this.pointer_move(event.position, event.modifiers, window, cx);
                             }),
                         )
                         .child(probe(&self.sv_bounds))
@@ -1835,7 +2690,7 @@ impl ImageEditor {
                             MouseButton::Left,
                             cx.listener(|this, event: &MouseDownEvent, window, cx| {
                                 this.gesture = Some(Gesture::Hue);
-                                this.pointer_move(event.position, window, cx);
+                                this.pointer_move(event.position, event.modifiers, window, cx);
                             }),
                         )
                         .child(probe(&self.hue_bounds))
@@ -1867,4 +2722,3 @@ impl ImageEditor {
         )
     }
 }
-

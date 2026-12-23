@@ -145,6 +145,8 @@ pub enum Placement {
     Bottom { distance: Pixels, match_width: bool },
     /// Right of the trigger, bottom edges aligned (`right-end`).
     RightEnd { distance: Pixels },
+    /// Above the trigger, right edges aligned: `bottom-end` flipped up for lack of space below.
+    TopEnd { distance: Pixels },
 }
 
 enum Position {
@@ -245,6 +247,8 @@ enum ArrowSide {
     Top(Pixels),
     /// On the panel's left edge, this far from its bottom edge.
     LeftFromBottom(Pixels),
+    /// On the panel's bottom edge, this far from its right edge.
+    BottomFromRight(Pixels),
 }
 
 /// The 10px rotated square the original draws where the panel meets its trigger.
@@ -256,10 +260,12 @@ fn arrow(side: ArrowSide, t: &Theme) -> impl IntoElement {
         let (a, apex, b) = match side {
             ArrowSide::Top(_) => (point(c.x - half, c.y), point(c.x, c.y - half), point(c.x + half, c.y)),
             ArrowSide::LeftFromBottom(_) => (point(c.x, c.y - half), point(c.x - half, c.y), point(c.x, c.y + half)),
+            ArrowSide::BottomFromRight(_) => (point(c.x - half, c.y), point(c.x, c.y + half), point(c.x + half, c.y)),
         };
         let inward = match side {
             ArrowSide::Top(_) => point(px(0.), px(1.)),
             ArrowSide::LeftFromBottom(_) => point(px(1.), px(0.)),
+            ArrowSide::BottomFromRight(_) => point(px(0.), px(-1.)),
         };
         let mut body = PathBuilder::fill();
         body.move_to(a + inward);
@@ -282,6 +288,7 @@ fn arrow(side: ArrowSide, t: &Theme) -> impl IntoElement {
     match side {
         ArrowSide::Top(x) => el.top(px(-8.)).left(x - px(8.)),
         ArrowSide::LeftFromBottom(y) => el.left(px(-8.)).bottom(y - px(8.)),
+        ArrowSide::BottomFromRight(x) => el.bottom(px(-8.)).right(x - px(8.)),
     }
 }
 
@@ -366,6 +373,14 @@ impl Render for Menu {
                         point(trigger.right() + distance, trigger.bottom()),
                         Anchor::BottomLeft,
                         base.child(arrow(ArrowSide::LeftFromBottom(y), &t)),
+                    )
+                }
+                Placement::TopEnd { distance } => {
+                    let x = (trigger.size.width / 2.).max(ARROW_PADDING);
+                    (
+                        point(trigger.right(), trigger.top() - distance),
+                        Anchor::BottomRight,
+                        base.child(arrow(ArrowSide::BottomFromRight(x), &t)),
                     )
                 }
             },

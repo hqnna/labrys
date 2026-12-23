@@ -199,6 +199,19 @@ opt-level = 3
 [profile.dev.package.modrinth-skin-rendering]
 opt-level = 3
 
+# The screenshot editor rasterizes its annotation layer with resvg on every change.
+[profile.dev.package.resvg]
+opt-level = 3
+
+[profile.dev.package.usvg]
+opt-level = 3
+
+[profile.dev.package.tiny-skia]
+opt-level = 3
+
+[profile.dev.package.tiny-skia-path]
+opt-level = 3
+
 [profile.dev.package.png]
 opt-level = 3
 
