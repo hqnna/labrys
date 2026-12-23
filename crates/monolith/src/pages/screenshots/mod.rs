@@ -6,7 +6,9 @@
 mod editor;
 mod viewer;
 
+use std::cell::Cell;
 use std::collections::{HashMap, HashSet};
+use std::rc::Rc;
 use std::path::PathBuf;
 use std::sync::{LazyLock, Mutex};
 
@@ -117,6 +119,10 @@ pub struct ScreenshotsPage {
     /// `highlightedScreenshotId`: a just-saved edit, pulsing for a moment.
     highlighted: Option<ScreenshotKey>,
     highlight_generation: u64,
+    /// `revealScreenshot`: scroll the highlighted card to the middle of the grid once it is laid out.
+    reveal_pending: bool,
+    reveal_bounds: Rc<Cell<Option<gpui::Bounds<gpui::Pixels>>>>,
+    scroll: gpui::ScrollHandle,
 }
 
 /// `MAX_INSTANCE_GROUP_NAME_LENGTH`.
@@ -274,6 +280,9 @@ impl ScreenshotsPage {
             editing: None,
             highlighted: None,
             highlight_generation: 0,
+            reveal_pending: false,
+            reveal_bounds: Rc::default(),
+            scroll: gpui::ScrollHandle::new(),
             drag: None,
             drop_group: None,
             hover_open_generation: 0,
@@ -339,17 +348,24 @@ impl ScreenshotsPage {
         cx.notify();
     }
 
+    /// Whether the search lists `s`, leaving aside a just-saved edit being revealed.
+    pub(super) fn matches_search(&self, s: &InstanceScreenshot, cx: &App) -> bool {
+        let query = self.search.read(cx).text().trim().to_lowercase();
+        query.is_empty() || s.file_name.to_lowercase().contains(&query) || s.instance_name.to_lowercase().contains(&query)
+    }
+
+    /// Whether the list has loaded `key`.
+    pub(super) fn has_loaded(&self, key: &ScreenshotKey) -> bool {
+        self.shots.iter().any(|s| key_of(s) == *key)
+    }
+
     /// Search and sort applied, in display order; the viewer pages through this list.
     fn filtered(&self, cx: &App) -> Vec<InstanceScreenshot> {
-        let query = self.search.read(cx).text().trim().to_lowercase();
         let mut list: Vec<_> = self
             .shots
             .iter()
-            .filter(|s| {
-                query.is_empty()
-                    || s.file_name.to_lowercase().contains(&query)
-                    || s.instance_name.to_lowercase().contains(&query)
-            })
+            // `revealedScreenshotId`: a just-saved edit stays listed whatever the search.
+            .filter(|s| self.highlighted.as_ref() == Some(&key_of(s)) || self.matches_search(s, cx))
             .cloned()
             .collect();
         let sign = if self.prefs.ascending { 1 } else { -1 };
@@ -935,6 +951,8 @@ impl ScreenshotsPage {
         cx.remove_asset::<gpui::ImgResourceLoader>(&gpui::Resource::Path(saved.path.clone().into()));
         self.highlighted = Some(key_of(saved));
         self.highlight_generation += 1;
+        self.reveal_pending = true;
+        self.reveal_bounds.set(None);
         let generation = self.highlight_generation;
         self.reload(cx);
         cx.spawn(async move |this, cx| {
@@ -955,7 +973,7 @@ impl ScreenshotsPage {
         if context {
             let (w, s) = (weak.clone(), shot.clone());
             items.push(
-                MenuItem::new("Edit", move |_, cx| {
+                MenuItem::new("Edit screenshot", move |_, cx| {
                     let _ = w.update(cx, |this, cx| this.open_editor(&s, cx));
                 })
                 .icon("edit"),
@@ -1182,6 +1200,16 @@ impl ScreenshotsPage {
                 }),
             )
             .child(img(shot.path.clone()).absolute().inset_0().size_full().object_fit(ObjectFit::Cover))
+            .when(highlighted, |el| {
+                let cell = self.reveal_bounds.clone();
+                el.child(
+                    gpui::canvas(move |bounds, _, _| cell.set(Some(bounds)), |_, _, _, _| {})
+                        .absolute()
+                        .top_0()
+                        .left_0()
+                        .size_full(),
+                )
+            })
             .when(selected, |el| el.child(div().absolute().inset_0().bg(gpui::hsla(0., 0., 1., 0.06))))
             .child(
                 div()
@@ -1605,6 +1633,21 @@ impl Render for ScreenshotsPage {
             div().flex().flex_col().children(sections).into_any_element()
         };
 
+        if self.reveal_pending {
+            match self.reveal_bounds.get() {
+                // Centre the card in the grid's viewport, as `scrollTo({ top })` does.
+                Some(card) => {
+                    let viewport = self.scroll.bounds();
+                    let offset = self.scroll.offset();
+                    let max = self.scroll.max_offset();
+                    let delta = card.center().y - viewport.center().y;
+                    let y = (offset.y - delta).clamp(-max.y, px(0.));
+                    self.scroll.set_offset(gpui::point(offset.x, y));
+                    self.reveal_pending = false;
+                }
+                None => window.request_animation_frame(),
+            }
+        }
         let toolbar = has_shots.then(|| self.toolbar(cx));
         let selection = (!self.selected.is_empty()).then(|| self.selection_bar(cx));
         div()
@@ -1616,6 +1659,7 @@ impl Render for ScreenshotsPage {
                     .id("screenshots-scroll")
                     .size_full()
                     .overflow_y_scroll()
+                    .track_scroll(&self.scroll)
                     .child(
                         div()
                             .p(px(24.))

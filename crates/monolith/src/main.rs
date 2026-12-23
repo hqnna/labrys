@@ -37,7 +37,9 @@ fn main() -> anyhow::Result<()> {
     let events = theseus::EventState::get().subscribe();
     let init = backend::run(async { theseus::State::init(APP_IDENTIFIER.to_string()).await });
 
-    gpui_platform::application()
+    let platform = gpui_platform::current_platform(false);
+    ui::set_platform(platform.clone());
+    gpui::Application::with_platform(platform)
         .with_assets(assets::Assets)
         .with_quit_mode(QuitMode::LastWindowClosed)
         .run(move |cx: &mut App| {
