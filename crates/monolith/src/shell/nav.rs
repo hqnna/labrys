@@ -64,6 +64,7 @@ fn nav_icon(name: &str, active: Active, group: &str, cx: &App) -> AnyElement {
 pub fn render(shell: &mut Shell, window: &mut Window, cx: &mut Context<Shell>) -> impl IntoElement {
     let t = cx.theme().clone();
     let route = shell.router.current().clone();
+    let show_screenshots = crate::pages::screenshots::rail_visible(cx);
     let store = shell.store.read(cx);
     let show_skins = store.settings.as_ref().is_none_or(|s| s.show_skin_selector_in_sidebar);
 
@@ -88,18 +89,20 @@ pub fn render(shell: &mut Shell, window: &mut Window, cx: &mut Context<Shell>) -
     ];
     if show_skins {
         top.push(
-            nav_button("nav-skins", "Skins", skins, nav_icon("shirt", skins, "nav-skins", cx), cx)
+            nav_button("nav-skins", "Skin selector", skins, nav_icon("shirt", skins, "nav-skins", cx), cx)
                 .group("nav-skins")
                 .on_click(|_, _, cx| navigate(Route::Skins, cx))
                 .into_any_element(),
         );
     }
-    top.push(
-        nav_button("nav-screenshots", "Screenshots", screenshots, nav_icon("image", screenshots, "nav-screenshots", cx), cx)
-            .group("nav-screenshots")
-            .on_click(|_, _, cx| navigate(Route::Screenshots, cx))
-            .into_any_element(),
-    );
+    if show_screenshots {
+        top.push(
+            nav_button("nav-screenshots", "Screenshots", screenshots, nav_icon("image", screenshots, "nav-screenshots", cx), cx)
+                .group("nav-screenshots")
+                .on_click(|_, _, cx| navigate(Route::Screenshots, cx))
+                .into_any_element(),
+        );
+    }
 
     // Most recently used first: max(created, last_played), then by name.
     let mut instances: Vec<_> = store.instances.iter().collect();

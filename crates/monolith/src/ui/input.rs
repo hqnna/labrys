@@ -754,6 +754,8 @@ pub enum InputAppearance {
     Surface,
     /// `button` appearance: no border, `button-bg` fill.
     Button,
+    /// `!bg-transparent`: the bordered frame without a fill.
+    Transparent,
 }
 
 /// Port of `InputFrame.vue`: the bordered frame with an optional leading icon.
@@ -853,6 +855,7 @@ impl RenderOnce for InputFrame {
         frame = match self.appearance {
             InputAppearance::Surface => frame.border_color(t.surface_5).bg(t.surface_4),
             InputAppearance::Button => frame.border_color(gpui::transparent_black()).bg(t.surface_4),
+            InputAppearance::Transparent => frame.border_color(t.surface_5),
         };
         frame = match self.width {
             Some(w) => frame.w(w),
