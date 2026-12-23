@@ -25,8 +25,6 @@ pub struct VersionView {
     changelog: Option<MarkdownDoc>,
     projects: Vec<Project>,
     versions: Vec<Version>,
-    /// The v3 version's `environment`, as its snake_case value.
-    environment: Option<String>,
     enrichment_loading: bool,
     content_search: Entity<TextInput>,
 }
@@ -61,22 +59,14 @@ impl VersionView {
                     projects = theseus::cache::get_project_many(&ids, None).await.unwrap_or_default();
                 }
             }
-            let environment = theseus::cache::get_version_v3(&fetch, None)
-                .await
-                .ok()
-                .flatten()
-                .and_then(|v| v.environment)
-                .and_then(|e| serde_json::to_value(e).ok())
-                .and_then(|e| e.as_str().map(str::to_string));
-            Ok((version, projects, versions, environment))
+            Ok((version, projects, versions))
         });
         cx.spawn(async move |this, cx| {
             let result = task.await;
             this.update(cx, |page, cx| {
                 if let Some(view) = page.version_view.as_mut() {
                     view.enrichment_loading = false;
-                    if let Ok((version, projects, versions, environment)) = result {
-                        view.environment = environment;
+                    if let Ok((version, projects, versions)) = result {
                         view.changelog = version
                             .as_ref()
                             .and_then(|v| v.changelog.as_deref())
@@ -100,7 +90,6 @@ impl VersionView {
             changelog,
             projects: Vec::new(),
             versions: Vec::new(),
-            environment: None,
             enrichment_loading: true,
             content_search,
         }
@@ -500,16 +489,7 @@ pub fn render(page: &mut ProjectPage, data: &Rc<Data>, id: &str, window: &mut Wi
                 .child(compat_card(
                     if platforms.len() == 1 { "Platform".into() } else { "Platforms".into() },
                     platform_tags,
-                ))
-                .children(view.environment.as_ref().map(|environment| {
-                    compat_card(
-                        "Supported environments".into(),
-                        super::sidebar::environment_tags(std::slice::from_ref(environment))
-                            .into_iter()
-                            .map(|(icon, label)| TagItem::new(label).icon(icon).into_any_element())
-                            .collect(),
-                    )
-                })),
+                )),
         );
 
     let instance = page.instance.clone();
