@@ -356,6 +356,28 @@ fn details(d: &Data, t: &Theme) -> AnyElement {
                     .child(license),
             )
             .into_any_element(),
+        // `canOpenLicenseModal`: SPDX licenses (and ARR) open their text in a modal.
+        None if p.license.id == "LicenseRef-All-Rights-Reserved" || !p.license.id.contains("LicenseRef") => {
+            let (id, name) = (p.license.id.clone(), p.license.name.clone());
+            let (icon, project) = (p.icon_url.clone(), p.title.clone());
+            div()
+                .flex()
+                .gap(px(4.))
+                .child("Licensed")
+                .child(
+                    div()
+                        .id("license-modal-link")
+                        .text_color(t.link)
+                        .cursor_pointer()
+                        .hover(|s| s.text_decoration_1())
+                        .on_click(move |_, _, cx| {
+                            let modal = LicenseModal::new(id.clone(), name.clone(), icon.clone(), project.clone(), cx);
+                            crate::ui::open_modal(modal, cx);
+                        })
+                        .child(license),
+                )
+                .into_any_element()
+        }
         None => div().child(format!("Licensed {license}")).into_any_element(),
     };
     let mut rows = vec![row("license", "book-text", license_el, None).into_any_element()];
@@ -405,4 +427,64 @@ pub fn render(d: &Data, cx: &mut gpui::Context<ProjectPage>) -> AnyElement {
     sections.push(creators(d, &t));
     sections.push(details(d, &t));
     div().flex().flex_col().text_color(t.base).children(sections).into_any_element()
+}
+
+/// The license-text modal of `ProjectSidebarDetails.vue`.
+struct LicenseModal {
+    name: String,
+    icon_url: Option<String>,
+    project: String,
+    /// `None` while loading, `Some(None)` when it couldn't be retrieved.
+    body: Option<Option<crate::ui::MarkdownDoc>>,
+}
+
+impl LicenseModal {
+    fn new(id: String, name: String, icon_url: Option<String>, project: String, cx: &mut gpui::App) -> gpui::Entity<Self> {
+        use gpui::AppContext as _;
+        cx.new(|cx| {
+            let task = crate::backend::run(async move {
+                let client = reqwest::Client::builder().user_agent(crate::USER_AGENT).build()?;
+                let value: serde_json::Value = client
+                    .get(format!("https://api.modrinth.com/v2/tag/license/{id}"))
+                    .send()
+                    .await?
+                    .error_for_status()?
+                    .json()
+                    .await?;
+                Ok(value.get("body").and_then(|b| b.as_str()).unwrap_or_default().to_string())
+            });
+            cx.spawn(async move |this, cx| {
+                let body = task.await.ok().filter(|b| !b.is_empty());
+                this.update(cx, |this: &mut Self, cx| {
+                    this.body = Some(body.map(|b| crate::ui::MarkdownDoc::parse(&b)));
+                    cx.notify();
+                })
+            })
+            .detach();
+            Self { name, icon_url, project, body: None }
+        })
+    }
+}
+
+impl gpui::Render for LicenseModal {
+    fn render(&mut self, window: &mut gpui::Window, cx: &mut gpui::Context<Self>) -> impl IntoElement {
+        let t = cx.theme();
+        let header = if self.name.is_empty() { "License".to_string() } else { self.name.clone() };
+        let title = div()
+            .flex()
+            .items_center()
+            .gap(px(8.))
+            .child(
+                crate::ui::Avatar::new(crate::ui::AvatarSource::from_icon(self.icon_url.as_deref()), px(32.))
+                    .tint_by(self.project.clone()),
+            )
+            .child(div().text_size(px(18.)).font_weight(gpui::FontWeight::EXTRA_BOLD).text_color(t.contrast).child(header.clone()));
+        let width = px(960.).min(window.viewport_size().width - px(96.)) - px(48.);
+        let body: AnyElement = match &self.body {
+            None => div().text_color(t.base).child("Loading license text...").into_any_element(),
+            Some(Some(doc)) => crate::ui::MarkdownView::new("license-text", doc, width).into_any_element(),
+            Some(None) => div().text_color(t.base).child("License text could not be retrieved.").into_any_element(),
+        };
+        crate::ui::ModalFrame::new(header).title_element(title).width(px(960.)).child(body)
+    }
 }

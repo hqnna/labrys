@@ -11,6 +11,7 @@ mod share;
 mod worlds;
 
 pub use settings::open as instance_settings;
+pub(crate) use files::format_bytes;
 
 use futures::StreamExt as _;
 use gpui::{

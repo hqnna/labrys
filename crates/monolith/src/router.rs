@@ -12,12 +12,14 @@ pub enum Route {
     Screenshots,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+#[derive(Clone, Debug, PartialEq, Eq, Default)]
 pub enum ProjectTab {
     #[default]
     Description,
     Versions,
     Gallery,
+    /// One version's page (`/project/:id/version/:version`).
+    Version(SharedString),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]

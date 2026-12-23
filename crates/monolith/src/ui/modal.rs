@@ -114,6 +114,7 @@ pub struct ModalFrame {
     content: Vec<AnyElement>,
     actions: Option<AnyElement>,
     flush_scroll: bool,
+    title_element: Option<AnyElement>,
     on_close: Option<Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>>,
 }
 
@@ -129,8 +130,15 @@ impl ModalFrame {
             flush_scroll: false,
             content: Vec::new(),
             actions: None,
+            title_element: None,
             on_close: None,
         }
+    }
+
+    /// Replaces the text title with a custom element (`<template #title>`).
+    pub fn title_element(mut self, element: impl IntoElement) -> Self {
+        self.title_element = Some(element.into_any_element());
+        self
     }
 
     /// A fixed height, capped to the viewport like the width.
@@ -191,6 +199,7 @@ impl RenderOnce for ModalFrame {
         let on_close = self.on_close;
         let stage = self.stage;
         let has_actions = self.actions.is_some();
+        let has_title_element = self.title_element.is_some();
         div()
             .flex()
             .flex_col()
@@ -217,7 +226,8 @@ impl RenderOnce for ModalFrame {
                     .p(px(24.))
                     .border_b_1()
                     .border_color(t.surface_5)
-                    .child(
+                    .when_some(self.title_element, |el, title| el.child(title))
+                    .when(!has_title_element, |el| el.child(
                         div()
                             .when(!stage, |el| {
                                 el.text_size(px(24.)).line_height(px(32.)).font_weight(FontWeight::SEMIBOLD)
@@ -227,7 +237,7 @@ impl RenderOnce for ModalFrame {
                             })
                             .text_color(t.contrast)
                             .child(self.title),
-                    )
+                    ))
                     .child(Button::icon_button("modal-close", "x", "Close").on_click(
                         move |event, window, cx| match &on_close {
                             Some(f) => f(event, window, cx),

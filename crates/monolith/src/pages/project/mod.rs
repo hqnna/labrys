@@ -4,6 +4,8 @@
 mod gallery;
 pub mod install;
 mod sidebar;
+pub mod updater;
+mod version;
 mod versions;
 
 use std::rc::Rc;
@@ -84,6 +86,9 @@ pub struct ProjectPage {
     data: Option<Rc<Data>>,
     error: bool,
     installed_ids: Vec<String>,
+    /// `(project id, file path, version id)` for content in the target instance.
+    installed_items: Vec<(String, String, Option<String>)>,
+    pub(crate) version_view: Option<version::VersionView>,
     // Versions tab.
     pub(crate) version_search: Entity<TextInput>,
     pub(crate) version_sort: usize,
@@ -100,7 +105,7 @@ impl ProjectPage {
         cx.observe(&store, |_, _, cx| cx.notify()).detach();
         data::request_tags(cx);
         let (id, tab, instance) = match &route {
-            Route::Project { id, tab, instance } => (id.clone(), *tab, instance.clone()),
+            Route::Project { id, tab, instance } => (id.clone(), tab.clone(), instance.clone()),
             _ => (SharedString::default(), ProjectTab::Description, None),
         };
         let version_search = cx.new(|cx| TextInput::new("Search versions...", cx));
@@ -120,6 +125,8 @@ impl ProjectPage {
             data: None,
             error: false,
             installed_ids: Vec::new(),
+            installed_items: Vec::new(),
+            version_view: None,
             version_search,
             version_sort: 0,
             version_sort_desc: true,
@@ -140,7 +147,7 @@ impl ProjectPage {
         if *id != self.id || *instance != self.instance {
             return false;
         }
-        self.tab = *tab;
+        self.tab = tab.clone();
         self.route = route.clone();
         cx.notify();
         true
@@ -207,16 +214,93 @@ impl ProjectPage {
 
     fn load_installed(&mut self, cx: &mut Context<Self>) {
         let Some(id) = self.instance.clone() else { return };
-        let task = crate::backend::run(async move { theseus::instance::get_installed_project_ids(&id).await });
+        let task = crate::backend::run(async move {
+            let ids = theseus::instance::get_installed_project_ids(&id).await?;
+            let items = theseus::instance::get_content_items(&id, None).await.unwrap_or_default();
+            Ok((ids, items))
+        });
         cx.spawn(async move |this, cx| {
-            if let Ok(ids) = task.await {
+            if let Ok((ids, items)) = task.await {
                 let _ = this.update(cx, |this, cx| {
                     this.installed_ids = ids;
+                    this.installed_items = items
+                        .into_iter()
+                        .filter_map(|item| {
+                            let project = item.project?;
+                            Some((project.id, item.file_path, item.version.map(|v| v.id)))
+                        })
+                        .collect();
                     cx.notify();
                 });
             }
         })
         .detach();
+    }
+
+    /// The installed version of this project in the target instance (`installedVersion`).
+    pub(crate) fn installed_version_id(&self) -> Option<String> {
+        let data = self.data.as_ref()?;
+        self.installed_items.iter().find(|(p, ..)| *p == data.project.id).and_then(|(_, _, v)| v.clone())
+    }
+
+    /// The version page's button: install, or switch the installed file to `version_id`.
+    pub(crate) fn install_or_switch(&mut self, version_id: String, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(data) = self.data.clone() else { return };
+        let installed = self.instance.clone().zip(
+            self.installed_items.iter().find(|(p, ..)| *p == data.project.id).map(|(_, path, _)| path.clone()),
+        );
+        match installed {
+            Some((instance, path)) if data.project_type() != "modpack" => self.switch_version(instance, path, version_id, cx),
+            _ => self.install(Some(version_id), window, cx),
+        }
+    }
+
+    fn switch_version(&mut self, instance: String, path: String, version_id: String, cx: &mut Context<Self>) {
+        let Some(data) = self.data.clone() else { return };
+        let project = data.project.id.clone();
+        install::set_installing(&project, Some(&instance), true, cx);
+        let id = instance.clone();
+        let task = crate::backend::run(async move {
+            theseus::instance::switch_project_version_with_dependencies(&id, &path, &version_id).await
+        });
+        cx.spawn(async move |this, cx| {
+            let result = task.await;
+            this.update(cx, |this, cx| {
+                install::set_installing(&project, Some(&instance), false, cx);
+                if let Err(error) = result {
+                    crate::pages::instance::show_error("Couldn't switch the version", &error, cx);
+                }
+                this.load_installed(cx);
+            })
+        })
+        .detach();
+    }
+
+    /// The header's "Switch version": `ContentUpdaterModal` in switch mode.
+    fn open_switch_version(&mut self, cx: &mut Context<Self>) {
+        let (Some(data), Some(instance)) = (self.data.clone(), self.instance.clone()) else { return };
+        let Some(meta) = self.store.read(cx).instance(&instance).cloned() else { return };
+        let current = self.installed_version_id();
+        let opts = updater::UpdaterOptions {
+            project_id: data.project.id.clone(),
+            project_type: data.project_type().to_string(),
+            project_name: data.project.title.clone(),
+            icon_url: data.project.icon_url.clone(),
+            game_version: meta.applied_content_set.game_version.clone(),
+            loader: meta.applied_content_set.loader.as_str().to_string(),
+            current_version: current.clone(),
+            initial_version: current,
+            mode: updater::UpdaterMode::Version { switch: true },
+            warning: None,
+        };
+        let weak = cx.weak_entity();
+        updater::open(
+            opts,
+            move |version, window, cx| {
+                let _ = weak.update(cx, |this, cx| this.install_or_switch(version.id, window, cx));
+            },
+            cx,
+        );
     }
 
     /// Whether the project is installed in the target instance.
@@ -267,9 +351,19 @@ impl ProjectPage {
                 .icon("compass")
                 .to(Route::Browse { project_type: browse_type.into(), instance: self.instance.clone() }),
         );
-        crumbs.push(
-            Crumb::new(data.project.title.clone()).avatar(AvatarSource::from_icon(data.project.icon_url.as_deref())),
-        );
+        let mut project_crumb =
+            Crumb::new(data.project.title.clone()).avatar(AvatarSource::from_icon(data.project.icon_url.as_deref()));
+        if let ProjectTab::Version(version) = &self.tab {
+            project_crumb = project_crumb.to(Route::Project {
+                id: self.id.clone(),
+                tab: ProjectTab::Description,
+                instance: self.instance.clone(),
+            });
+            crumbs.push(project_crumb);
+            crumbs.push(Crumb::new(version::crumb_label(data, version, self.version_view.as_ref())).icon("version"));
+        } else {
+            crumbs.push(project_crumb);
+        }
         crumbs
     }
 
@@ -279,7 +373,7 @@ impl ProjectPage {
         Some(sidebar::render(&data, cx))
     }
 
-    fn set_tab(&mut self, tab: ProjectTab, cx: &mut Context<Self>) {
+    pub(crate) fn set_tab(&mut self, tab: ProjectTab, cx: &mut Context<Self>) {
         let route = Route::Project { id: self.id.clone(), tab, instance: self.instance.clone() };
         crate::shell::replace_route(route.clone(), cx);
         self.accepts(&route, cx);
@@ -389,6 +483,25 @@ impl ProjectPage {
         } else {
             install.icon(icon)
         };
+        // `showSwitchVersion`: an installed project offers "Switch version" instead, except on the
+        // versions pages, which have their own buttons.
+        let show_switch = self.instance.is_some() && installed;
+        let on_versions = matches!(self.tab, ProjectTab::Versions | ProjectTab::Version(_));
+        let weak = cx.weak_entity();
+        let action: Option<AnyElement> = if show_switch {
+            (!on_versions).then(|| {
+                Button::new("project-switch-version")
+                    .label("Switch version")
+                    .icon("arrow-left-right")
+                    .size(ButtonSize::Xl)
+                    .on_click(move |_, _, cx| {
+                        let _ = weak.update(cx, |this, cx| this.open_switch_version(cx));
+                    })
+                    .into_any_element()
+            })
+        } else {
+            Some(install.into_any_element())
+        };
         let menu_data = data.clone();
         let more = Button::icon_button("project-more", "more-vertical", "More options")
             .kind(ButtonKind::Quiet(None))
@@ -407,6 +520,8 @@ impl ProjectPage {
                 .child(icon_sized(icon, px(20.), t.secondary))
                 .child(text)
         };
+        let browse_type =
+            if project.project_type == "minecraft_java_server" { "server".to_string() } else { project.project_type.clone() };
         let categories: Vec<String> =
             project.categories.iter().filter(|c| !crate::ui::is_loader(c)).cloned().collect();
         let meta = div()
@@ -435,7 +550,19 @@ impl ProjectPage {
                     div()
                         .flex()
                         .gap(px(4.))
-                        .children(categories.iter().map(|c| TagItem::new(crate::ui::format_category(c)))),
+                        .children(categories.iter().map(|c| {
+                            let category = c.clone();
+                            let project_type = browse_type.clone();
+                            let instance = self.instance.clone();
+                            TagItem::new(crate::ui::format_category(c)).on_click(format!("category-{c}"), move |_, _, cx| {
+                                // `@category`: Browse filtered by this category.
+                                cx.set_global(super::browse::PendingCategory(Some(category.clone())));
+                                crate::shell::navigate(
+                                    Route::Browse { project_type: project_type.clone().into(), instance: instance.clone() },
+                                    cx,
+                                );
+                            })
+                        })),
                 )
             });
 
@@ -502,7 +629,7 @@ impl ProjectPage {
                     )
                     .child(meta.mt(px(8.))),
             )
-            .child(div().flex().flex_none().items_center().gap(px(8.)).child(install).child(more))
+            .child(div().flex().flex_none().items_center().gap(px(8.)).children(action).child(more))
             .into_any_element()
     }
 
@@ -514,17 +641,19 @@ impl ProjectPage {
         if !data.project.gallery.is_empty() {
             tabs.push((ProjectTab::Gallery, "Gallery"));
         }
-        let selected = tabs.iter().position(|(t, _)| *t == self.tab).unwrap_or(0);
-        let mut bar = crate::ui::Tabs::new("project-tabs", selected).style(TabsStyle::Nav);
+        let on_version = matches!(self.tab, ProjectTab::Version(_));
+        let current = if on_version { ProjectTab::Versions } else { self.tab.clone() };
+        let selected = tabs.iter().position(|(t, _)| *t == current).unwrap_or(0);
+        let mut bar = crate::ui::Tabs::new("project-tabs", selected).style(TabsStyle::Nav).subpage(on_version);
         for (_, label) in &tabs {
             bar = bar.tab(*label, None);
         }
         let weak = cx.weak_entity();
-        let ids: Vec<ProjectTab> = tabs.iter().map(|(t, _)| *t).collect();
+        let ids: Vec<ProjectTab> = tabs.iter().map(|(t, _)| t.clone()).collect();
         div()
             .flex()
             .child(bar.on_select(move |i, _, _, cx| {
-                let tab = ids[i];
+                let tab = ids[i].clone();
                 let _ = weak.update(cx, |this, cx| this.set_tab(tab, cx));
             }))
             .into_any_element()
@@ -561,7 +690,8 @@ impl Render for ProjectPage {
         let indicator = self.instance_indicator(cx);
         let header = self.header(&data, cx);
         let tabs = self.tabs(&data, cx);
-        let content = match self.tab {
+        let content = match self.tab.clone() {
+            ProjectTab::Version(id) => version::render(self, &data, &id, window, cx),
             ProjectTab::Description => self.description(&data, window, cx),
             ProjectTab::Versions => versions::render(self, &data, window, cx),
             ProjectTab::Gallery => gallery::render(&data, window, cx),

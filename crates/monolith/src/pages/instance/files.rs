@@ -75,7 +75,7 @@ pub(super) fn name_icon(name: &str, is_dir: bool) -> &'static str {
 }
 
 /// `useFormatBytes`: bytes, then KiB/MiB/… with up to two decimals.
-pub(super) fn format_bytes(bytes: u64) -> String {
+pub(crate) fn format_bytes(bytes: u64) -> String {
     const UNITS: [&str; 5] = ["bytes", "KiB", "MiB", "GiB", "TiB"];
     if bytes == 1 {
         return "1 byte".into();

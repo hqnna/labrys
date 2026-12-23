@@ -58,6 +58,12 @@ fn sentence_plural(project_type: &str) -> &'static str {
     }
 }
 
+/// A category the next Browse page starts filtered by (the project page's category tags).
+#[derive(Default)]
+pub struct PendingCategory(pub Option<String>);
+
+impl gpui::Global for PendingCategory {}
+
 pub struct BrowsePage {
     store: Entity<Store>,
     route: Route,
@@ -144,6 +150,15 @@ impl BrowsePage {
         };
         page.update_placeholders(cx);
         page.load_installed(cx);
+        if let Some(category) = cx.try_global::<PendingCategory>().and_then(|p| p.0.clone()) {
+            cx.set_global(PendingCategory(None));
+            if let Some(tags) = data::tags(cx) {
+                let types = filters::filter_types(&page.project_type, &tags);
+                if let Some(kind) = types.iter().find(|t| t.is_category() && t.option(&category).is_some()) {
+                    page.selected.push(FilterValue::new(&kind.id, &category, false));
+                }
+            }
+        }
         page.refresh(cx);
         page
     }
