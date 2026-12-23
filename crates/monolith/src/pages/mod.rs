@@ -8,7 +8,9 @@ pub mod icon_editor;
 pub mod instance;
 pub mod project;
 pub mod placeholder;
+pub mod screenshots;
 pub mod settings;
+pub mod skins;
 
 use gpui::{AnyElement, AnyView, App, AppContext as _, Context, Entity, SharedString, Window};
 
@@ -50,6 +52,8 @@ pub enum Page {
     Browse(Entity<browse::BrowsePage>),
     Project(Entity<project::ProjectPage>),
     Instance(Entity<instance::InstancePage>),
+    Skins(Entity<skins::SkinsPage>),
+    Screenshots(Entity<screenshots::ScreenshotsPage>),
     Placeholder(Entity<placeholder::PlaceholderPage>),
 }
 
@@ -62,6 +66,9 @@ impl Page {
             Route::Browse { .. } => Self::Browse(cx.new(|cx| browse::BrowsePage::new(r, store, cx))),
             Route::Project { .. } => Self::Project(cx.new(|cx| project::ProjectPage::new(r, store, cx))),
             Route::Instance { .. } => Self::Instance(cx.new(|cx| instance::InstancePage::new(r, store, cx))),
+            Route::Skins => Self::Skins(cx.new(|cx| skins::SkinsPage::new(store, cx))),
+            Route::Screenshots => Self::Screenshots(cx.new(|cx| screenshots::ScreenshotsPage::new(None, true, store, cx))),
+            #[allow(unreachable_patterns)]
             other => Self::Placeholder(cx.new(|_| placeholder::PlaceholderPage::new(other.clone()))),
         }
     }
@@ -73,6 +80,8 @@ impl Page {
             Self::Browse(page) => matches!(route, Route::Browse { .. }) && page.update(cx, |p, cx| p.accepts(route, cx)),
             Self::Project(page) => matches!(route, Route::Project { .. }) && page.update(cx, |p, cx| p.accepts(route, cx)),
             Self::Instance(page) => matches!(route, Route::Instance { .. }) && page.update(cx, |p, cx| p.accepts(route, cx)),
+            Self::Skins(_) => *route == Route::Skins,
+            Self::Screenshots(_) => *route == Route::Screenshots,
             Self::Placeholder(page) => page.read(cx).route == *route,
         }
     }
@@ -83,6 +92,8 @@ impl Page {
             Self::Browse(page) => page.clone().into(),
             Self::Project(page) => page.clone().into(),
             Self::Instance(page) => page.clone().into(),
+            Self::Skins(page) => page.clone().into(),
+            Self::Screenshots(page) => page.clone().into(),
             Self::Placeholder(page) => page.clone().into(),
         }
     }
@@ -93,6 +104,8 @@ impl Page {
             Self::Browse(page) => page.read(cx).breadcrumbs(cx),
             Self::Project(page) => page.read(cx).breadcrumbs(cx),
             Self::Instance(page) => page.read(cx).breadcrumbs(cx),
+            Self::Skins(page) => page.read(cx).breadcrumbs(cx),
+            Self::Screenshots(_) => vec![Crumb::new("Screenshots").icon("image")],
             Self::Placeholder(page) => page.read(cx).breadcrumbs(),
         }
     }
@@ -100,7 +113,7 @@ impl Page {
     /// Content that replaces the sidebar's default sections on this page.
     pub fn sidebar(&self, window: &mut Window, cx: &mut Context<Shell>) -> Option<AnyElement> {
         match self {
-            Self::Home(_) | Self::Placeholder(_) => None,
+            Self::Home(_) | Self::Skins(_) | Self::Screenshots(_) | Self::Placeholder(_) => None,
             Self::Browse(page) => page.clone().update(cx, |p, cx| p.sidebar(window, cx)),
             Self::Project(page) => page.clone().update(cx, |p, cx| p.sidebar(window, cx)),
             Self::Instance(page) => page.clone().update(cx, |p, cx| p.sidebar(window, cx)),

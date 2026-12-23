@@ -1,0 +1,1212 @@
+//! The screenshots page (`components/ui/screenshots-page/*`), shared by the global
+//! `/screenshots` route and the Instance page's Screenshots tab: a searchable, sortable grid
+//! grouped by date, instance or custom group, with selection, a viewer, copy, show in folder,
+//! export, and delete.
+
+mod viewer;
+
+use std::collections::{HashMap, HashSet};
+use std::path::PathBuf;
+use std::sync::{LazyLock, Mutex};
+
+use chrono::{Datelike as _, Local};
+use futures::StreamExt as _;
+use gpui::{
+    Anchor, AnyElement, App, AppContext as _, ClickEvent, ClipboardItem, Context, Entity, FontWeight, Image,
+    ImageFormat, InteractiveElement, IntoElement, MouseButton, ObjectFit, ParentElement, Render, SharedString,
+    StatefulInteractiveElement, Styled, StyledImage as _, Window, div, img, linear_color_stop, linear_gradient,
+    prelude::FluentBuilder as _, px,
+};
+use theseus::event::{AppEvent, InstancePayloadType};
+use theseus::instance::{InstanceScreenshot, ScreenshotGroup, ScreenshotKey};
+
+use crate::router::{InstanceTab, Route};
+use crate::store::Store;
+use crate::theme::ActiveTheme as _;
+use crate::ui::{
+    AvatarSource, Button, ButtonColor, ButtonKind, ButtonSize, InputEvent, InputFrame, MenuItem, TextInput,
+    TextSize as _, Tooltip, icon_sized, open_menu, open_modal,
+};
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum SortField {
+    Date,
+    Name,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum GroupBy {
+    None,
+    Custom,
+    Instance,
+    Date,
+}
+
+impl GroupBy {
+    fn label(self) -> &'static str {
+        match self {
+            Self::None => "No grouping",
+            Self::Custom => "Custom group",
+            Self::Instance => "Instance",
+            Self::Date => "Date",
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+struct Prefs {
+    sort: SortField,
+    ascending: bool,
+    group: GroupBy,
+}
+
+/// Sort and grouping per scope (global or instance), kept for the session like the original's storage.
+static PREFS: LazyLock<Mutex<HashMap<bool, Prefs>>> = LazyLock::new(Default::default);
+
+fn key_of(s: &InstanceScreenshot) -> ScreenshotKey {
+    ScreenshotKey { instance_id: s.instance_id.clone(), file_name: s.file_name.clone() }
+}
+
+struct Group {
+    id: String,
+    title: String,
+    custom_id: Option<String>,
+    shots: Vec<InstanceScreenshot>,
+}
+
+/// `getDateGroup`: Today, Yesterday, This week (from Sunday), This month, then "<Month> <Year>".
+fn date_group(created: chrono::DateTime<chrono::Utc>) -> (String, String) {
+    let created = created.with_timezone(&Local).date_naive();
+    let today = Local::now().date_naive();
+    let week_start = |d: chrono::NaiveDate| d - chrono::Days::new(d.weekday().num_days_from_sunday() as u64);
+    if created == today {
+        ("date:today".into(), "Today".into())
+    } else if Some(created) == today.pred_opt() {
+        ("date:yesterday".into(), "Yesterday".into())
+    } else if week_start(created) == week_start(today) {
+        (format!("date:week:{}", week_start(created)), "This week".into())
+    } else if (created.year(), created.month()) == (today.year(), today.month()) {
+        (format!("date:month:{}", created.format("%Y-%m")), "This month".into())
+    } else {
+        (format!("date:month:{}", created.format("%Y-%m")), created.format("%B %Y").to_string())
+    }
+}
+
+pub struct ScreenshotsPage {
+    store: Entity<Store>,
+    instance_id: Option<String>,
+    show_heading: bool,
+    search: Entity<TextInput>,
+    shots: Vec<InstanceScreenshot>,
+    groups: Vec<ScreenshotGroup>,
+    loaded: bool,
+    error: Option<String>,
+    prefs: Prefs,
+    collapsed: HashSet<String>,
+    selected: HashSet<ScreenshotKey>,
+    copied: HashSet<ScreenshotKey>,
+    busy: bool,
+}
+
+impl ScreenshotsPage {
+    /// `instance_id: None` shows every instance's screenshots (the global page); `Some` scopes the
+    /// page to one instance, as the Instance page's Screenshots tab does. `show_heading` adds the
+    /// "Screenshots" title.
+    pub fn new(instance_id: Option<String>, show_heading: bool, store: Entity<Store>, cx: &mut Context<Self>) -> Self {
+        let search = cx.new(|cx| TextInput::new("Search screenshots", cx));
+        cx.subscribe(&search, |_, _, event: &InputEvent, cx| {
+            if matches!(event, InputEvent::Changed) {
+                cx.notify();
+            }
+        })
+        .detach();
+        let global = instance_id.is_none();
+        let prefs = PREFS.lock().unwrap().get(&global).copied().unwrap_or(Prefs {
+            sort: SortField::Date,
+            ascending: false,
+            group: GroupBy::Date,
+        });
+
+        let (tx, mut rx) = futures::channel::mpsc::unbounded::<String>();
+        crate::backend::runtime().spawn(async move {
+            let mut events = theseus::EventState::get().subscribe();
+            loop {
+                match events.recv().await {
+                    Ok(AppEvent::Instance(payload)) if matches!(payload.event, InstancePayloadType::ScreenshotsUpdated) => {
+                        if tx.unbounded_send(payload.instance_id).is_err() {
+                            break;
+                        }
+                    }
+                    Ok(_) | Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => {}
+                    Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
+                }
+                if tx.is_closed() {
+                    break;
+                }
+            }
+        });
+        cx.spawn(async move |this, cx| {
+            while let Some(instance) = rx.next().await {
+                let ok = this.update(cx, |this, cx| {
+                    if this.instance_id.as_ref().is_none_or(|id| *id == instance) {
+                        this.reload(cx);
+                    }
+                });
+                if ok.is_err() {
+                    break;
+                }
+            }
+        })
+        .detach();
+
+        let mut this = Self {
+            store,
+            instance_id,
+            show_heading,
+            search,
+            shots: Vec::new(),
+            groups: Vec::new(),
+            loaded: false,
+            error: None,
+            prefs,
+            collapsed: HashSet::new(),
+            selected: HashSet::new(),
+            copied: HashSet::new(),
+            busy: false,
+        };
+        this.reload(cx);
+        this
+    }
+
+    /// Switches an embedded page to another instance.
+    #[allow(dead_code, reason = "for the Instance page's Screenshots tab")]
+    pub fn set_instance(&mut self, instance_id: Option<String>, cx: &mut Context<Self>) {
+        if self.instance_id != instance_id {
+            self.instance_id = instance_id;
+            self.selected.clear();
+            self.reload(cx);
+        }
+    }
+
+    fn global(&self) -> bool {
+        self.instance_id.is_none()
+    }
+
+    pub fn reload(&mut self, cx: &mut Context<Self>) {
+        let id = self.instance_id.clone();
+        let task = crate::backend::run(async move {
+            let shots = match id {
+                Some(id) => theseus::instance::list_screenshots(&id).await?,
+                None => theseus::instance::list_synced_screenshots().await?,
+            };
+            let groups = theseus::instance::list_screenshot_groups().await.unwrap_or_default();
+            Ok((shots, groups))
+        });
+        cx.spawn(async move |this, cx| {
+            let result = task.await;
+            this.update(cx, |this, cx| {
+                match result {
+                    Ok((shots, groups)) => {
+                        let keys: HashSet<_> = shots.iter().map(key_of).collect();
+                        this.selected.retain(|k| keys.contains(k));
+                        this.shots = shots;
+                        this.groups = groups;
+                        this.error = None;
+                    }
+                    Err(error) => this.error = Some(format!("{error:#}")),
+                }
+                this.loaded = true;
+                cx.notify();
+            })
+        })
+        .detach();
+    }
+
+    fn set_prefs(&mut self, f: impl FnOnce(&mut Prefs), cx: &mut Context<Self>) {
+        f(&mut self.prefs);
+        PREFS.lock().unwrap().insert(self.global(), self.prefs);
+        cx.notify();
+    }
+
+    /// Search and sort applied, in display order; the viewer pages through this list.
+    fn filtered(&self, cx: &App) -> Vec<InstanceScreenshot> {
+        let query = self.search.read(cx).text().trim().to_lowercase();
+        let mut list: Vec<_> = self
+            .shots
+            .iter()
+            .filter(|s| {
+                query.is_empty()
+                    || s.file_name.to_lowercase().contains(&query)
+                    || s.instance_name.to_lowercase().contains(&query)
+            })
+            .cloned()
+            .collect();
+        let sign = if self.prefs.ascending { 1 } else { -1 };
+        list.sort_by(|a, b| {
+            let order = match self.prefs.sort {
+                SortField::Name => a.file_name.to_lowercase().cmp(&b.file_name.to_lowercase()),
+                SortField::Date => a.created_at.cmp(&b.created_at),
+            };
+            if sign < 0 { order.reverse() } else { order }
+        });
+        list
+    }
+
+    fn grouped(&self, list: &[InstanceScreenshot], searching: bool) -> Vec<Group> {
+        match self.prefs.group {
+            GroupBy::None => {
+                vec![Group { id: "all".into(), title: "All screenshots".into(), custom_id: None, shots: list.to_vec() }]
+            }
+            GroupBy::Instance => {
+                let mut groups: Vec<Group> = Vec::new();
+                for shot in list {
+                    match groups.iter_mut().find(|g| g.id == format!("instance:{}", shot.instance_id)) {
+                        Some(group) => group.shots.push(shot.clone()),
+                        None => groups.push(Group {
+                            id: format!("instance:{}", shot.instance_id),
+                            title: shot.instance_name.clone(),
+                            custom_id: None,
+                            shots: vec![shot.clone()],
+                        }),
+                    }
+                }
+                groups.sort_by_key(|g| g.title.to_lowercase());
+                groups
+            }
+            GroupBy::Custom => {
+                let mut groups: Vec<Group> = self
+                    .groups
+                    .iter()
+                    .map(|g| Group {
+                        id: format!("custom:{}", g.id),
+                        title: g.name.clone(),
+                        custom_id: Some(g.id.clone()),
+                        shots: list.iter().filter(|s| s.group_id.as_deref() == Some(g.id.as_str())).cloned().collect(),
+                    })
+                    .collect();
+                let valid: HashSet<&str> = self.groups.iter().map(|g| g.id.as_str()).collect();
+                groups.push(Group {
+                    id: "custom:ungrouped".into(),
+                    title: "Ungrouped".into(),
+                    custom_id: None,
+                    shots: list.iter().filter(|s| s.group_id.as_deref().is_none_or(|g| !valid.contains(g))).cloned().collect(),
+                });
+                if searching {
+                    groups.retain(|g| !g.shots.is_empty());
+                }
+                groups
+            }
+            GroupBy::Date => {
+                let mut groups: Vec<Group> = Vec::new();
+                for shot in list {
+                    let (id, title) = date_group(shot.created_at);
+                    match groups.iter_mut().find(|g| g.id == id) {
+                        Some(group) => group.shots.push(shot.clone()),
+                        None => groups.push(Group { id, title, custom_id: None, shots: vec![shot.clone()] }),
+                    }
+                }
+                let sign = if self.prefs.sort == SortField::Date && self.prefs.ascending { 1 } else { -1 };
+                groups.sort_by_key(|g| g.shots.iter().map(|s| s.created_at).max().map(|t| t.timestamp() * sign));
+                groups
+            }
+        }
+    }
+}
+
+/// `EmptyState.vue`: dotted backdrop, 72px icon, heading, description, and action buttons.
+fn empty_state(icon: &str, heading: &str, description: &str, actions: Vec<AnyElement>, cx: &App) -> AnyElement {
+    let t = cx.theme();
+    div()
+        .relative()
+        .mx_auto()
+        .w_full()
+        .max_w(px(448.))
+        .flex()
+        .flex_col()
+        .items_center()
+        .px(px(16.))
+        .pt(px(160.))
+        .pb(px(63.))
+        .child(crate::pages::home::dot_pattern(px(-31.)))
+        .child(icon_sized(icon, px(72.), t.base))
+        .child(
+            div()
+                .mt(px(24.))
+                .flex()
+                .flex_col()
+                .items_center()
+                .gap(px(8.))
+                .child(crate::ui::heading(heading.to_string(), cx))
+                .child(div().text_base_tw().text_color(t.base).text_center().child(description.to_string())),
+        )
+        .when(!actions.is_empty(), |el| {
+            el.child(div().mt(px(24.)).flex().flex_wrap().justify_center().gap(px(8.)).children(actions))
+        })
+        .into_any_element()
+}
+
+static RAIL_VISIBLE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static RAIL_WATCHING: std::sync::Once = std::sync::Once::new();
+
+/// Whether the left rail shows the Screenshots button: the global synced option `screenshots`
+/// ("Show all screenshots in sidebar"). Checked every second, since the settings modal changes it
+/// in the backend without an event.
+pub fn rail_visible(cx: &mut App) -> bool {
+    use std::sync::atomic::Ordering;
+    RAIL_WATCHING.call_once(|| {
+        cx.spawn(async move |cx| {
+            loop {
+                let task = crate::backend::run(async { theseus::instance::get_global_synced_options().await });
+                if let Ok(options) = task.await
+                    && RAIL_VISIBLE.swap(options.screenshots, Ordering::Relaxed) != options.screenshots
+                {
+                    let _ = cx.update(|cx| cx.refresh_windows());
+                }
+                cx.background_executor().timer(std::time::Duration::from_secs(1)).await;
+            }
+        })
+        .detach();
+    });
+    RAIL_VISIBLE.load(Ordering::Relaxed)
+}
+
+pub(crate) fn show_error(error: &anyhow::Error, cx: &mut App) {
+    crate::pages::instance::show_error("An error occurred", error, cx);
+}
+
+impl ScreenshotsPage {
+    pub(super) fn copy(&mut self, shot: &InstanceScreenshot, cx: &mut Context<Self>) {
+        let key = key_of(shot);
+        let path = shot.path.clone();
+        cx.spawn(async move |this, cx| {
+            let bytes = cx.background_spawn(async move { std::fs::read(path) }).await;
+            let _ = this.update(cx, |this, cx| match bytes {
+                Ok(bytes) => {
+                    cx.write_to_clipboard(ClipboardItem::new_image(&Image::from_bytes(ImageFormat::Png, bytes)));
+                    this.copied.insert(key.clone());
+                    cx.notify();
+                    cx.spawn(async move |this, cx| {
+                        cx.background_executor().timer(std::time::Duration::from_secs(2)).await;
+                        let _ = this.update(cx, |this, cx| {
+                            this.copied.remove(&key);
+                            cx.notify();
+                        });
+                    })
+                    .detach();
+                }
+                Err(error) => show_error(&error.into(), cx),
+            });
+        })
+        .detach();
+    }
+
+    pub(super) fn is_copied(&self, shot: &InstanceScreenshot) -> bool {
+        self.copied.contains(&key_of(shot))
+    }
+
+    /// `instance_open_screenshot`: reveals the file in the system file manager.
+    pub(super) fn show_in_folder(shot: &InstanceScreenshot) {
+        let key = key_of(shot);
+        let _ = crate::backend::run(async move {
+            let path = theseus::instance::get_screenshot_path(&key).await?;
+            open::that_detached(path.parent().map(PathBuf::from).unwrap_or(path))?;
+            Ok(())
+        });
+    }
+
+    pub(super) fn request_delete(&mut self, shot: InstanceScreenshot, after: Option<Box<dyn Fn(&mut App)>>, cx: &mut Context<Self>) {
+        let page = cx.weak_entity();
+        let modal = cx.new(|_| super::placeholder::ConfirmModal {
+            title: "Delete screenshot".into(),
+            body: format!("Permanently delete {}? This action cannot be undone.", shot.file_name).into(),
+            confirm: "Delete".into(),
+            on_confirm: Box::new(move |_, cx| {
+                let keys = vec![key_of(&shot)];
+                let page = page.clone();
+                let task = crate::backend::run(async move { theseus::instance::delete_screenshots(&keys).await });
+                if let Some(after) = &after {
+                    after(cx);
+                }
+                cx.spawn(async move |cx| {
+                    let result = task.await;
+                    let _ = page.update(cx, |page, cx| {
+                        if let Err(error) = result {
+                            show_error(&error, cx);
+                        }
+                        page.reload(cx);
+                    });
+                })
+                .detach();
+            }),
+        });
+        open_modal(modal, cx);
+    }
+
+    fn selected_shots(&self) -> Vec<InstanceScreenshot> {
+        self.shots.iter().filter(|s| self.selected.contains(&key_of(s))).cloned().collect()
+    }
+
+    fn toggle_selected(&mut self, shot: &InstanceScreenshot, cx: &mut Context<Self>) {
+        if self.busy {
+            return;
+        }
+        let key = key_of(shot);
+        if !self.selected.remove(&key) {
+            self.selected.insert(key);
+        }
+        cx.notify();
+    }
+
+    fn run_bulk(
+        &mut self,
+        task: impl std::future::Future<Output = anyhow::Result<()>> + 'static,
+        clear: bool,
+        cx: &mut Context<Self>,
+    ) {
+        self.busy = true;
+        cx.notify();
+        cx.spawn(async move |this, cx| {
+            let result = task.await;
+            let _ = this.update(cx, |this, cx| {
+                this.busy = false;
+                match result {
+                    Ok(()) if clear => this.selected.clear(),
+                    Ok(()) => {}
+                    Err(error) => show_error(&error, cx),
+                }
+                this.reload(cx);
+            });
+        })
+        .detach();
+    }
+
+    fn delete_selected(&mut self, cx: &mut Context<Self>) {
+        let keys: Vec<_> = self.selected.iter().cloned().collect();
+        let count = keys.len();
+        let page = cx.weak_entity();
+        let modal = cx.new(|_| super::placeholder::ConfirmModal {
+            title: "Delete selected screenshots".into(),
+            body: format!(
+                "Delete {count} {}? This action cannot be undone.",
+                if count == 1 { "screenshot" } else { "screenshots" }
+            )
+            .into(),
+            confirm: "Delete".into(),
+            on_confirm: Box::new(move |_, cx| {
+                let keys = keys.clone();
+                let _ = page.update(cx, |page, cx| {
+                    let task = crate::backend::run(async move { theseus::instance::delete_screenshots(&keys).await });
+                    page.run_bulk(task, true, cx);
+                });
+            }),
+        });
+        open_modal(modal, cx);
+    }
+
+    fn export_selected(&mut self, cx: &mut Context<Self>) {
+        let keys: Vec<_> = self.selected.iter().cloned().collect();
+        let name = match &self.instance_id {
+            Some(id) => format!(
+                "{} screenshots.zip",
+                self.store.read(cx).instance(id).map(|i| i.instance.name.clone()).unwrap_or_default()
+            ),
+            None => "Monolith screenshots.zip".to_string(),
+        };
+        let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("/"));
+        let path = cx.prompt_for_new_path(&home, Some(&name));
+        cx.spawn(async move |this, cx| {
+            let Ok(Ok(Some(path))) = path.await else { return };
+            let _ = this.update(cx, |this, cx| {
+                let task = crate::backend::run(async move { theseus::instance::export_screenshots(&keys, path).await });
+                this.run_bulk(task, false, cx);
+            });
+        })
+        .detach();
+    }
+
+    fn create_group(&mut self, cx: &mut Context<Self>) {
+        if self.busy {
+            return;
+        }
+        let existing: HashSet<String> = self.groups.iter().map(|g| g.name.trim().to_lowercase()).collect();
+        let mut n = self.groups.len() + 1;
+        while existing.contains(&format!("group {n}")) {
+            n += 1;
+        }
+        let name = format!("Group {n}");
+        let ids: Vec<String> = self.selected_shots().into_iter().map(|s| s.id).collect();
+        self.busy = true;
+        let task = crate::backend::run(async move { theseus::instance::create_screenshot_group(name, ids).await });
+        cx.spawn(async move |this, cx| {
+            let result = task.await;
+            let _ = this.update(cx, |this, cx| {
+                this.busy = false;
+                match result {
+                    Ok(group) => {
+                        this.selected.clear();
+                        this.set_prefs(|p| p.group = GroupBy::Custom, cx);
+                        this.groups.insert(0, group.clone());
+                        this.rename_group(group, cx);
+                    }
+                    Err(error) => show_error(&error, cx),
+                }
+                this.reload(cx);
+            });
+        })
+        .detach();
+    }
+
+    fn ungroup_selected(&mut self, cx: &mut Context<Self>) {
+        let updates = self
+            .selected_shots()
+            .into_iter()
+            .filter(|s| s.group_id.is_some())
+            .map(|s| theseus::instance::ScreenshotGroupMembershipUpdate { screenshot_id: s.id, group_id: None })
+            .collect();
+        let task = crate::backend::run(async move { theseus::instance::set_screenshot_group_memberships(updates).await });
+        self.run_bulk(task, true, cx);
+    }
+
+    fn rename_group(&mut self, group: ScreenshotGroup, cx: &mut Context<Self>) {
+        let page = cx.weak_entity();
+        let modal = cx.new(|cx| RenameGroup::new(page, group, cx));
+        open_modal(modal, cx);
+    }
+
+    fn delete_group(&mut self, id: String, cx: &mut Context<Self>) {
+        let page = cx.weak_entity();
+        let modal = cx.new(|_| super::placeholder::ConfirmModal {
+            title: "Delete group".into(),
+            body: "Screenshots in this group will become ungrouped.".into(),
+            confirm: "Delete".into(),
+            on_confirm: Box::new(move |_, cx| {
+                let id = id.clone();
+                let _ = page.update(cx, |page, cx| {
+                    let task = crate::backend::run(async move { theseus::instance::delete_screenshot_group(id).await });
+                    page.run_bulk(task, false, cx);
+                });
+            }),
+        });
+        open_modal(modal, cx);
+    }
+
+    fn open_viewer(&mut self, shot: &InstanceScreenshot, cx: &mut Context<Self>) {
+        let list = self.filtered(cx);
+        let Some(index) = list.iter().position(|s| key_of(s) == key_of(shot)) else { return };
+        let page = cx.entity();
+        let global = self.global();
+        let viewer = cx.new(|cx| viewer::Viewer::new(page, list, index, global, cx));
+        open_modal(viewer, cx);
+    }
+
+    fn more_menu(&mut self, shot: &InstanceScreenshot, position: gpui::Point<gpui::Pixels>, context: bool, cx: &mut Context<Self>) {
+        let weak = cx.weak_entity();
+        let mut items = Vec::new();
+        if context {
+            let (w, s) = (weak.clone(), shot.clone());
+            items.push(
+                MenuItem::new("Copy image", move |_, cx| {
+                    let _ = w.update(cx, |this, cx| this.copy(&s, cx));
+                })
+                .icon("clipboard-copy"),
+            );
+        }
+        let s = shot.clone();
+        items.push(MenuItem::new("Show in folder", move |_, _| Self::show_in_folder(&s)).icon("folder-open"));
+        if self.global() {
+            let id = shot.instance_id.clone();
+            let icon = self.store.read(cx).instance(&id).and_then(|i| i.instance.icon_path.clone());
+            items.push(
+                MenuItem::new("Go to instance", move |_, cx| {
+                    crate::shell::navigate(Route::Instance { id: id.clone(), tab: InstanceTab::Content }, cx)
+                })
+                .avatar(AvatarSource::from_icon(icon.as_deref()), px(16.), false),
+            );
+        }
+        items.push(MenuItem::Divider);
+        let (w, s) = (weak, shot.clone());
+        items.push(
+            MenuItem::new("Delete", move |_, cx| {
+                let _ = w.update(cx, |this, cx| this.request_delete(s.clone(), None, cx));
+            })
+            .icon("trash")
+            .tone(|t| t.red),
+        );
+        open_menu(position, Anchor::TopLeft, items, cx);
+    }
+}
+
+/// Renames a custom group (the original edits the section title in place).
+struct RenameGroup {
+    page: gpui::WeakEntity<ScreenshotsPage>,
+    group: ScreenshotGroup,
+    input: Entity<TextInput>,
+}
+
+impl RenameGroup {
+    fn new(page: gpui::WeakEntity<ScreenshotsPage>, group: ScreenshotGroup, cx: &mut Context<Self>) -> Self {
+        let input = cx.new(|cx| {
+            let mut input = TextInput::new("Group name", cx);
+            input.set_text(group.name.clone(), cx);
+            input
+        });
+        cx.subscribe(&input, |this, _, event: &InputEvent, cx| match event {
+            InputEvent::Submit => this.save(cx),
+            _ => cx.notify(),
+        })
+        .detach();
+        Self { page, group, input }
+    }
+
+    fn save(&mut self, cx: &mut Context<Self>) {
+        let name = self.input.read(cx).text().trim().to_string();
+        if name.is_empty() || name.chars().count() > 32 {
+            return;
+        }
+        let id = self.group.id.clone();
+        crate::ui::close_modal(cx);
+        let _ = self.page.update(cx, |page, cx| {
+            let task = crate::backend::run(async move {
+                theseus::instance::rename_screenshot_group(id, name).await?;
+                Ok(())
+            });
+            page.run_bulk(task, false, cx);
+        });
+    }
+}
+
+impl Render for RenameGroup {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let focus = gpui::Focusable::focus_handle(self.input.read(cx), cx);
+        if window.focused(cx).is_none() {
+            window.focus(&focus, cx);
+        }
+        let empty = self.input.read(cx).text().trim().is_empty();
+        crate::ui::ModalFrame::new("Edit group name")
+            .width(px(420.))
+            .child(InputFrame::new(&self.input).clearable(false))
+            .actions(
+                div()
+                    .flex()
+                    .justify_end()
+                    .gap(px(8.))
+                    .child(Button::new("rename-cancel").label("Cancel").icon("x").on_click(|_, _, cx| crate::ui::close_modal(cx)))
+                    .child(
+                        Button::new("rename-save")
+                            .label("Save")
+                            .icon("save")
+                            .kind(ButtonKind::Colored(ButtonColor::Brand))
+                            .disabled(empty)
+                            .on_click(cx.listener(|this, _, _, cx| this.save(cx))),
+                    ),
+            )
+    }
+}
+
+impl ScreenshotsPage {
+    fn sort_menu(&self, event: &ClickEvent, cx: &mut Context<Self>) {
+        let weak = cx.weak_entity();
+        let field_item = |label: &'static str, field: SortField| {
+            let weak = weak.clone();
+            MenuItem::new(label, move |_, cx| {
+                let _ = weak.update(cx, |this, cx| {
+                    this.set_prefs(
+                        |p| {
+                            if p.sort != field {
+                                p.sort = field;
+                                p.ascending = field == SortField::Name;
+                            }
+                        },
+                        cx,
+                    )
+                });
+            })
+            .checked(self.prefs.sort == field)
+        };
+        let mut items = vec![field_item("Date taken", SortField::Date), field_item("Name", SortField::Name), MenuItem::Divider];
+        let (first, second) = match self.prefs.sort {
+            SortField::Name => (("A-Z", true), ("Z-A", false)),
+            SortField::Date => (("Newest first", false), ("Oldest first", true)),
+        };
+        for (label, ascending) in [first, second] {
+            let weak = weak.clone();
+            items.push(
+                MenuItem::new(label, move |_, cx| {
+                    let _ = weak.update(cx, |this, cx| this.set_prefs(|p| p.ascending = ascending, cx));
+                })
+                .checked(self.prefs.ascending == ascending),
+            );
+        }
+        open_menu(event.position(), Anchor::TopRight, items, cx);
+    }
+
+    fn group_menu(&self, event: &ClickEvent, cx: &mut Context<Self>) {
+        let weak = cx.weak_entity();
+        let options: Vec<GroupBy> = [GroupBy::None, GroupBy::Custom, GroupBy::Instance, GroupBy::Date]
+            .into_iter()
+            .filter(|g| *g != GroupBy::Instance || self.global())
+            .collect();
+        let items = options
+            .into_iter()
+            .map(|option| {
+                let weak = weak.clone();
+                MenuItem::new(option.label(), move |_, cx| {
+                    let _ = weak.update(cx, |this, cx| this.set_prefs(|p| p.group = option, cx));
+                })
+                .checked(self.prefs.group == option)
+            })
+            .collect();
+        open_menu(event.position(), Anchor::TopRight, items, cx);
+    }
+
+    fn toolbar(&self, cx: &mut Context<Self>) -> AnyElement {
+        let t = cx.theme().clone();
+        let count = self.shots.len();
+        self.search.update(cx, |input, _| {
+            input.set_placeholder(format!("Search {count} {}...", if count == 1 { "screenshot" } else { "screenshots" }))
+        });
+        let (sort_label, sort_icon) = match (self.prefs.sort, self.prefs.ascending) {
+            (SortField::Date, false) => ("Date taken", "clock-arrow-down"),
+            (SortField::Date, true) => ("Date taken", "clock-arrow-up"),
+            (SortField::Name, true) => ("Name", "arrow-down-a-z"),
+            (SortField::Name, false) => ("Name", "arrow-up-z-a"),
+        };
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(16.))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .gap(px(8.))
+                    .when(self.show_heading, |el| {
+                        el.child(div().text_2xl_tw().font_weight(FontWeight::SEMIBOLD).text_color(t.contrast).child("Screenshots"))
+                    })
+                    .child(div().flex_1())
+                    .child(
+                        div().when(self.show_heading, |el| el.my(px(-4.))).child(
+                            Button::new("screenshots-new-group")
+                                .label("New group")
+                                .icon("square-plus")
+                                .kind(ButtonKind::Outlined(None))
+                                .size(ButtonSize::Lg)
+                                .on_click(cx.listener(|this, _, _, cx| this.create_group(cx))),
+                        ),
+                    ),
+            )
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(8.))
+                    .child(div().flex_1().min_w(px(192.)).child(InputFrame::new(&self.search).icon("search").medium()))
+                    .child(
+                        Button::new("screenshots-sort")
+                            .label(sort_label)
+                            .icon(sort_icon)
+                            .trailing_icon("chevrons-up-down")
+                            .size(ButtonSize::Lg)
+                            .on_click(cx.listener(|this, event, _, cx| this.sort_menu(event, cx))),
+                    )
+                    .child(
+                        Button::new("screenshots-group")
+                            .label(self.prefs.group.label())
+                            .icon("list-tree")
+                            .trailing_icon("chevrons-up-down")
+                            .size(ButtonSize::Lg)
+                            .on_click(cx.listener(|this, event, _, cx| this.group_menu(event, cx))),
+                    ),
+            )
+            .into_any_element()
+    }
+
+    fn card(&self, shot: &InstanceScreenshot, width: gpui::Pixels, show_instance: bool, cx: &mut Context<Self>) -> AnyElement {
+        let t = cx.theme().clone();
+        let key = key_of(shot);
+        let selected = self.selected.contains(&key);
+        let selection_active = !self.selected.is_empty();
+        let copied = self.copied.contains(&key);
+        let group: SharedString = format!("shot-{}-{}", shot.instance_id, shot.file_name).into();
+        let height = width * 9. / 16.;
+        let subtitle = if show_instance {
+            shot.instance_name.clone()
+        } else {
+            shot.created_at.with_timezone(&Local).format("%b %-d, %Y, %-I:%M %p").to_string()
+        };
+        let (s1, s2, s3, s4, s5) = (shot.clone(), shot.clone(), shot.clone(), shot.clone(), shot.clone());
+        div()
+            .id(group.clone())
+            .group(group.clone())
+            .relative()
+            .flex_none()
+            .w(width)
+            .h(height)
+            .rounded(px(12.))
+            .overflow_hidden()
+            .border_1()
+            .border_color(if selected { t.contrast } else { t.surface_5 })
+            .bg(t.surface_4)
+            .shadow(vec![gpui::BoxShadow::new(px(0.), px(1.), gpui::hsla(0., 0., 0., 0.05)).blur_radius(px(2.))])
+            .cursor_pointer()
+            .on_click(cx.listener(move |this, event: &ClickEvent, _, cx| {
+                if !this.selected.is_empty() || event.modifiers().shift {
+                    this.toggle_selected(&s1, cx);
+                } else {
+                    this.open_viewer(&s1, cx);
+                }
+            }))
+            .on_mouse_down(
+                MouseButton::Right,
+                cx.listener(move |this, event: &gpui::MouseDownEvent, _, cx| {
+                    cx.stop_propagation();
+                    this.more_menu(&s2, event.position, true, cx);
+                }),
+            )
+            .child(img(shot.path.clone()).absolute().inset_0().size_full().object_fit(ObjectFit::Cover))
+            .when(selected, |el| el.child(div().absolute().inset_0().bg(gpui::hsla(0., 0., 1., 0.06))))
+            .child(
+                div()
+                    .absolute()
+                    .left_0()
+                    .right_0()
+                    .bottom_0()
+                    .pt(px(120.).min(height))
+                    .p(px(12.))
+                    .flex()
+                    .items_end()
+                    .justify_between()
+                    .gap(px(8.))
+                    .bg(linear_gradient(0., linear_color_stop(t.surface_1, 0.), linear_color_stop(gpui::transparent_black(), 1.)))
+                    .opacity(0.)
+                    .group_hover(group.clone(), |s| s.opacity(1.))
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .min_w_0()
+                            .child(
+                                div()
+                                    .text_sm_tw()
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .text_color(t.contrast)
+                                    .truncate()
+                                    .child(shot.file_name.clone()),
+                            )
+                            .child(div().text_xs_tw().text_color(t.secondary).truncate().child(subtitle)),
+                    )
+                    .when(!selection_active, |el| {
+                        el.child(
+                            div()
+                                .flex()
+                                .flex_none()
+                                .gap(px(4.))
+                                .child(
+                                    Button::icon_button(
+                                        SharedString::from(format!("{group}-copy")),
+                                        if copied { "check" } else { "clipboard-copy" },
+                                        if copied { "Copied" } else { "Copy image" },
+                                    )
+                                    .kind(ButtonKind::Base)
+                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                        cx.stop_propagation();
+                                        this.copy(&s3, cx);
+                                    })),
+                                )
+                                .child(
+                                    Button::icon_button(SharedString::from(format!("{group}-more")), "more-horizontal", "More actions")
+                                        .kind(ButtonKind::Base)
+                                        .on_click(cx.listener(move |this, event: &ClickEvent, _, cx| {
+                                            cx.stop_propagation();
+                                            this.more_menu(&s4, event.position(), false, cx);
+                                        })),
+                                ),
+                        )
+                    }),
+            )
+            .child(
+                div()
+                    .id(SharedString::from(format!("{group}-select")))
+                    .absolute()
+                    .top_0()
+                    .right(px(2.))
+                    .size(px(50.))
+                    .pt(px(16.))
+                    .flex()
+                    .justify_center()
+                    .tooltip(Tooltip::text(format!("{} {}", if selected { "Deselect" } else { "Select" }, shot.file_name)))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        cx.stop_propagation();
+                        this.toggle_selected(&s5, cx);
+                    }))
+                    .child(
+                        div()
+                            .size(px(24.))
+                            .rounded_full()
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .map(|el| {
+                                if selected {
+                                    el.bg(t.contrast).child(icon_sized("check", px(16.), t.surface_1))
+                                } else {
+                                    el.border_2().border_color(t.base).opacity(0.).group_hover(group.clone(), |s| s.opacity(1.))
+                                }
+                            }),
+                    ),
+            )
+            .into_any_element()
+    }
+
+    fn section(&self, group: &Group, width: gpui::Pixels, cols: usize, searching: bool, cx: &mut Context<Self>) -> AnyElement {
+        let t = cx.theme().clone();
+        let hide_header = self.prefs.group == GroupBy::None;
+        let open = hide_header || searching || !self.collapsed.contains(&group.id);
+        let card_width = (width - px(12.) * (cols as f32 - 1.)) / cols as f32;
+        let show_instance = self.global() && self.prefs.group != GroupBy::Instance;
+        let cards: Vec<AnyElement> =
+            if open { group.shots.iter().map(|s| self.card(s, card_width, show_instance, cx)).collect() } else { Vec::new() };
+        let id = group.id.clone();
+        let header_group: SharedString = format!("shots-header-{}", group.id).into();
+        let custom = group.custom_id.clone().and_then(|id| self.groups.iter().find(|g| g.id == id).cloned());
+        div()
+            .flex()
+            .flex_col()
+            .w_full()
+            .when(!hide_header, |el| {
+                el.child(
+                    div()
+                        .id(header_group.clone())
+                        .group(header_group.clone())
+                        .flex()
+                        .items_center()
+                        .gap(px(8.))
+                        .h(px(40.))
+                        .border_b_1()
+                        .border_color(t.surface_5)
+                        .child(
+                            div()
+                                .id(SharedString::from(format!("{header_group}-toggle")))
+                                .flex()
+                                .items_center()
+                                .gap(px(8.))
+                                .cursor_pointer()
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    if !this.collapsed.remove(&id) {
+                                        this.collapsed.insert(id.clone());
+                                    }
+                                    cx.notify();
+                                }))
+                                .child(
+                                    icon_sized(if open { "chevron-up" } else { "chevron-down" }, px(20.), t.secondary)
+                                        .group_hover(header_group.clone(), |s| s.text_color(t.base)),
+                                )
+                                .child(
+                                    div()
+                                        .text_base_tw()
+                                        .font_weight(FontWeight::SEMIBOLD)
+                                        .text_color(t.base)
+                                        .group_hover(header_group.clone(), |s| s.text_color(t.contrast))
+                                        .child(group.title.clone()),
+                                )
+                                .when(!group.shots.is_empty(), |el| {
+                                    el.child(
+                                        div()
+                                            .px(px(8.))
+                                            .rounded_full()
+                                            .border_1()
+                                            .border_color(t.surface_3)
+                                            .bg(t.surface_2)
+                                            .text_sm_tw()
+                                            .font_weight(FontWeight::MEDIUM)
+                                            .text_color(t.base)
+                                            .child(group.shots.len().to_string()),
+                                    )
+                                }),
+                        )
+                        .child(div().flex_1())
+                        .when_some(custom, |el, custom| {
+                            let (rename, delete) = (custom.clone(), custom.id.clone());
+                            el.child(
+                                div()
+                                    .flex()
+                                    .opacity(0.)
+                                    .group_hover(header_group.clone(), |s| s.opacity(1.))
+                                    .child(
+                                        Button::icon_button(SharedString::from(format!("{header_group}-edit")), "edit", "Edit group name")
+                                            .kind(ButtonKind::Quiet(None))
+                                            .size(ButtonSize::Sm)
+                                            .on_click(cx.listener(move |this, _, _, cx| this.rename_group(rename.clone(), cx))),
+                                    )
+                                    .child(
+                                        Button::icon_button(SharedString::from(format!("{header_group}-delete")), "trash", "Delete group")
+                                            .kind(ButtonKind::Quiet(None))
+                                            .size(ButtonSize::Sm)
+                                            .on_click(cx.listener(move |this, _, _, cx| this.delete_group(delete.clone(), cx))),
+                                    ),
+                            )
+                        }),
+                )
+            })
+            .when(open && cards.is_empty() && group.custom_id.is_some(), |el| {
+                el.child(div().mt(px(10.)).text_sm_tw().text_color(t.secondary).child("Drag and drop to add screenshots."))
+            })
+            .when(open && !cards.is_empty(), |el| {
+                el.child(div().when(!hide_header, |el| el.mt(px(10.))).flex().flex_wrap().gap(px(12.)).children(cards))
+            })
+            .into_any_element()
+    }
+
+    fn selection_bar(&self, cx: &mut Context<Self>) -> AnyElement {
+        let t = cx.theme().clone();
+        let count = self.selected.len();
+        let grouped = self.selected_shots().iter().any(|s| s.group_id.is_some());
+        let busy = self.busy;
+        div()
+            .flex()
+            .items_center()
+            .gap(px(8.))
+            .p(px(8.))
+            .pl(px(16.))
+            .rounded(px(20.))
+            .border_1()
+            .border_color(t.surface_5)
+            .bg(t.surface_3)
+            .shadow(vec![gpui::BoxShadow::new(px(0.), px(16.), gpui::hsla(0., 0., 0., 0.32)).blur_radius(px(48.))])
+            .child(
+                div()
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(t.contrast)
+                    .child(format!("{count} selected")),
+            )
+            .child(
+                Button::new("selection-clear")
+                    .label("Clear")
+                    .kind(ButtonKind::Quiet(None))
+                    .disabled(busy)
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.selected.clear();
+                        cx.notify();
+                    })),
+            )
+            .child(div().w(px(32.)))
+            .child(
+                Button::new("selection-group")
+                    .label("Group")
+                    .icon("square-plus")
+                    .kind(ButtonKind::Quiet(None))
+                    .disabled(busy)
+                    .on_click(cx.listener(|this, _, _, cx| this.create_group(cx))),
+            )
+            .when(grouped, |el| {
+                el.child(
+                    Button::new("selection-ungroup")
+                        .label("Ungroup")
+                        .icon("minus")
+                        .kind(ButtonKind::Quiet(None))
+                        .disabled(busy)
+                        .on_click(cx.listener(|this, _, _, cx| this.ungroup_selected(cx))),
+                )
+            })
+            .child(
+                Button::new("selection-export")
+                    .label("Export ZIP")
+                    .icon("file-archive")
+                    .kind(ButtonKind::Quiet(None))
+                    .disabled(busy)
+                    .on_click(cx.listener(|this, _, _, cx| this.export_selected(cx))),
+            )
+            .child(div().w(px(1.)).h(px(24.)).bg(t.surface_5))
+            .child(
+                Button::new("selection-delete")
+                    .label("Delete")
+                    .icon("trash")
+                    .kind(ButtonKind::QuietFilled(ButtonColor::Red))
+                    .disabled(busy)
+                    .on_click(cx.listener(|this, _, _, cx| this.delete_selected(cx))),
+            )
+            .into_any_element()
+    }
+}
+
+impl Render for ScreenshotsPage {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let viewport = window.viewport_size();
+        let width = viewport.width - crate::shell::NAV_WIDTH - crate::shell::SIDEBAR_WIDTH - px(48.);
+        let cols = if viewport.width >= px(1536.) {
+            4
+        } else if viewport.width >= px(640.) {
+            2
+        } else {
+            1
+        };
+        let searching = !self.search.read(cx).text().trim().is_empty();
+        let list = self.filtered(cx);
+        let groups = self.grouped(&list, searching);
+        let has_shots = !self.shots.is_empty();
+
+        let body: AnyElement = if let Some(error) = self.error.clone() {
+            empty_state(
+                "image-off",
+                "Failed to load screenshots",
+                &error,
+                vec![
+                    Button::new("screenshots-retry")
+                        .label("Retry")
+                        .kind(ButtonKind::Outlined(None))
+                        .on_click(cx.listener(|this, _, _, cx| this.reload(cx)))
+                        .into_any_element(),
+                ],
+                cx,
+            )
+        } else if !self.loaded {
+            div().into_any_element()
+        } else if !has_shots {
+            empty_state(
+                "camera",
+                "No screenshots yet",
+                "Screenshots you take in-game will appear here.",
+                Vec::new(),
+                cx,
+            )
+        } else if list.is_empty() {
+            empty_state(
+                "filter-x",
+                "No matching screenshots",
+                "Try a different search or filter.",
+                Vec::new(),
+                cx,
+            )
+        } else {
+            let sections: Vec<AnyElement> = groups.iter().map(|g| self.section(g, width, cols, searching, cx)).collect();
+            div().flex().flex_col().gap(px(12.)).children(sections).into_any_element()
+        };
+
+        let toolbar = has_shots.then(|| self.toolbar(cx));
+        let selection = (!self.selected.is_empty()).then(|| self.selection_bar(cx));
+        div()
+            .relative()
+            .size_full()
+            .child(
+                div()
+                    .id("screenshots-scroll")
+                    .size_full()
+                    .overflow_y_scroll()
+                    .child(
+                        div()
+                            .p(px(24.))
+                            .pb(px(if selection.is_some() { 96. } else { 24. }))
+                            .flex()
+                            .flex_col()
+                            .gap(px(16.))
+                            .when(!has_shots && self.loaded, |el| el.min_h(viewport.height - px(70.)).justify_center().pb(viewport.height * 0.2))
+                            .children(toolbar)
+                            .child(body),
+                    ),
+            )
+            .when_some(selection, |el, bar| {
+                el.child(div().absolute().left_0().right_0().bottom(px(24.)).flex().justify_center().child(bar))
+            })
+    }
+}

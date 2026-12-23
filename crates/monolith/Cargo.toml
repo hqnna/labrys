@@ -13,13 +13,16 @@ bytes = { workspace = true }
 chrono = { workspace = true }
 dashmap = { workspace = true }
 futures = { workspace = true }
+gltf = { workspace = true }
 gpui = "0.3.0"
 hkdf = { workspace = true }
 hyper = { workspace = true, features = ["server", "http1"] }
 hyper-util = { workspace = true, features = ["tokio"] }
 http_client = { package = "gpui_http_client", version = "=0.3.0" }
 gpui_platform = { version = "0.3.0", features = ["wayland", "x11"] }
+image = { workspace = true }
 modrinth-sandbox = { workspace = true }
+modrinth-skin-rendering = { workspace = true }
 open = { workspace = true }
 p256 = { workspace = true, features = ["ecdh"] }
 parking_lot = { workspace = true }

@@ -10,6 +10,7 @@ use gpui::{App, AssetSource, SharedString};
 #[include = "icons/*.svg"]
 #[include = "brand/*.svg"]
 #[include = "fonts/**/*.otf"]
+#[include = "fonts/*.ttf"]
 #[include = "instance-icons/*.png"]
 pub struct Assets;
 
