@@ -62,6 +62,11 @@ fn set_state(project: &str, instance: Option<&str>, installing: bool, installed:
     cx.refresh_windows();
 }
 
+/// Marks a project as installing (or done) for the spinners, e.g. while switching its version.
+pub fn set_installing(project: &str, instance: Option<&str>, installing: bool, cx: &mut App) {
+    set_state(project, instance, installing, false, cx);
+}
+
 fn content_type(project_type: &str) -> ContentType {
     project_type.parse().unwrap_or(ContentType::Mod)
 }
@@ -117,73 +122,255 @@ async fn install_into(instance_id: String, project_id: String, project_type: Str
     Ok(())
 }
 
-/// `contentInstall.install`: modpacks become a new instance, other projects go into `instance`
-/// or open the "Install project" modal.
-pub fn install(target: InstallTarget, instance: Option<String>, version_id: Option<String>, navigate: bool, window: &mut Window, cx: &mut App) {
-    if target.project_type == "modpack" {
-        set_state(&target.project_id, None, true, false, cx);
-        let t = target.clone();
-        let task = crate::backend::run(async move {
-            let version_id = match version_id {
-                Some(id) => id,
-                None => sorted_versions(&t.project_id)
-                    .await?
-                    .first()
-                    .map(|v| v.id.clone())
-                    .ok_or_else(|| anyhow::anyhow!("this modpack has no versions"))?,
-            };
-            let job = theseus::install::create_modpack_instance(
-                theseus::pack::install_from::CreatePackLocation::FromVersionId {
-                    project_id: t.project_id.clone(),
-                    version_id,
-                    title: t.title.clone(),
-                    icon_url: t.icon_url.clone(),
-                },
-                None,
-            )
-            .await?;
-            Ok(job.instance_id)
-        });
-        let project = target.project_id.clone();
-        cx.spawn(async move |cx| {
-            let result = task.await;
-            cx.update(|cx| {
-                set_state(&project, None, false, result.is_ok(), cx);
-                match result {
-                    Ok(Some(id)) if navigate => crate::shell::navigate(Route::Instance { id, tab: InstanceTab::Content }, cx),
-                    Ok(_) => {}
-                    Err(error) => tracing::error!("modpack install failed: {error:#}"),
-                }
-            })
-        })
-        .detach();
-        return;
+/// The version `install_into` would use, and whether it fits the instance.
+struct Resolution {
+    version: Option<Version>,
+    compatible: bool,
+    game_version: String,
+    loader: String,
+}
+
+/// `findPreferredVersion` / `isVersionCompatible` for an instance: the requested version, or the
+/// preferred one, falling back to the newest.
+async fn resolve_version(instance_id: &str, project_id: &str, project_type: &str, version_id: Option<&str>) -> anyhow::Result<Resolution> {
+    let meta = theseus::instance::get(instance_id).await?.ok_or_else(|| anyhow::anyhow!("instance not found"))?;
+    let game_version = meta.applied_content_set.game_version.clone();
+    let loader = meta.applied_content_set.loader.as_str().to_string();
+    let versions = sorted_versions(project_id).await?;
+    let version = match version_id {
+        Some(id) => versions.iter().find(|v| v.id == id).cloned(),
+        None => preferred_version(&versions, project_type, &game_version, &loader).cloned(),
     }
-    match instance {
-        Some(instance_id) => {
-            set_state(&target.project_id, Some(&instance_id), true, false, cx);
-            let task = crate::backend::run(install_into(
-                instance_id.clone(),
-                target.project_id.clone(),
-                target.project_type.clone(),
-                version_id,
-            ));
-            let project = target.project_id.clone();
+    .or_else(|| versions.first().cloned());
+    let compatible = version.as_ref().is_some_and(|v| {
+        v.game_versions.iter().any(|g| *g == game_version)
+            && (project_type != "mod" || v.loaders.iter().any(|l| *l == loader || l == "datapack"))
+    });
+    Ok(Resolution { version, compatible, game_version, loader })
+}
+
+/// `showIncompatibilityWarning`: pick any version, installed without its dependencies.
+fn show_incompatibility_warning(target: InstallTarget, instance_id: String, resolution: Resolution, cx: &mut App) {
+    let label = if matches!(target.project_type.as_str(), "resourcepack" | "datapack") {
+        resolution.game_version.clone()
+    } else {
+        format!("{} {}", resolution.loader, resolution.game_version).trim().to_string()
+    };
+    let opts = super::updater::UpdaterOptions {
+        project_id: target.project_id.clone(),
+        project_type: target.project_type.clone(),
+        project_name: target.title.clone(),
+        icon_url: target.icon_url.clone(),
+        game_version: resolution.game_version,
+        loader: resolution.loader,
+        current_version: None,
+        initial_version: resolution.version.map(|v| v.id),
+        mode: super::updater::UpdaterMode::IncompatibilityWarning,
+        warning: Some(format!(
+            "No available versions match {label}. Select a version to install anyway. Dependencies will not be installed automatically."
+        )),
+    };
+    let project = target.project_id.clone();
+    super::updater::open(
+        opts,
+        move |version, _, cx| {
+            let (project, instance_id) = (project.clone(), instance_id.clone());
+            set_state(&project, Some(&instance_id), true, false, cx);
+            let id = instance_id.clone();
+            let task = crate::backend::run(async move {
+                theseus::instance::add_project_from_version(&id, &version.id, theseus::DownloadReason::Standalone, None)
+                    .await?;
+                Ok(())
+            });
             cx.spawn(async move |cx| {
                 let result = task.await;
                 cx.update(|cx| {
                     if let Err(error) = &result {
-                        tracing::error!("install failed: {error:#}");
+                        crate::pages::instance::show_error("Couldn't install the project", error, cx);
                     }
                     set_state(&project, Some(&instance_id), false, result.is_ok(), cx);
                 })
             })
             .detach();
+        },
+        cx,
+    );
+}
+
+/// Installs into an existing instance, or shows the incompatibility warning when the version
+/// doesn't match it. `done` gets whether the install succeeded.
+pub fn install_to_instance(
+    target: InstallTarget,
+    instance_id: String,
+    version_id: Option<String>,
+    done: impl FnOnce(bool, &mut App) + 'static,
+    cx: &mut App,
+) {
+    set_state(&target.project_id, Some(&instance_id), true, false, cx);
+    let (project, kind, id) = (target.project_id.clone(), target.project_type.clone(), instance_id.clone());
+    let task = crate::backend::run(async move {
+        let resolution = resolve_version(&id, &project, &kind, version_id.as_deref()).await?;
+        if !resolution.compatible {
+            return Ok(Some(resolution));
         }
+        let version = resolution.version.map(|v| v.id);
+        install_into(id, project, kind, version).await?;
+        Ok(None)
+    });
+    cx.spawn(async move |cx| {
+        let result = task.await;
+        cx.update(|cx| match result {
+            Ok(Some(resolution)) => {
+                set_state(&target.project_id, Some(&instance_id), false, false, cx);
+                if resolution.version.is_some() {
+                    show_incompatibility_warning(target, instance_id, resolution, cx);
+                } else {
+                    crate::pages::instance::show_error("Couldn't install the project", &anyhow::anyhow!("No version found"), cx);
+                }
+                done(false, cx);
+            }
+            Ok(None) => {
+                set_state(&target.project_id, Some(&instance_id), false, true, cx);
+                done(true, cx);
+            }
+            Err(error) => {
+                tracing::error!("install failed: {error:#}");
+                set_state(&target.project_id, Some(&instance_id), false, false, cx);
+                crate::pages::instance::show_error("Couldn't install the project", &error, cx);
+                done(false, cx);
+            }
+        })
+    })
+    .detach();
+}
+
+fn create_modpack_instance(target: InstallTarget, version_id: Option<String>, navigate: bool, cx: &mut App) {
+    set_state(&target.project_id, None, true, false, cx);
+    let t = target.clone();
+    let task = crate::backend::run(async move {
+        let version_id = match version_id {
+            Some(id) => id,
+            None => sorted_versions(&t.project_id)
+                .await?
+                .first()
+                .map(|v| v.id.clone())
+                .ok_or_else(|| anyhow::anyhow!("this modpack has no versions"))?,
+        };
+        let job = theseus::install::create_modpack_instance(
+            theseus::pack::install_from::CreatePackLocation::FromVersionId {
+                project_id: t.project_id.clone(),
+                version_id,
+                title: t.title.clone(),
+                icon_url: t.icon_url.clone(),
+            },
+            None,
+        )
+        .await?;
+        Ok(job.instance_id)
+    });
+    let project = target.project_id.clone();
+    cx.spawn(async move |cx| {
+        let result = task.await;
+        cx.update(|cx| {
+            set_state(&project, None, false, result.is_ok(), cx);
+            match result {
+                Ok(Some(id)) if navigate => crate::shell::navigate(Route::Instance { id, tab: InstanceTab::Content }, cx),
+                Ok(_) => {}
+                Err(error) => tracing::error!("modpack install failed: {error:#}"),
+            }
+        })
+    })
+    .detach();
+}
+
+/// `contentInstall.install`: modpacks become a new instance, other projects go into `instance`
+/// or open the "Install project" modal.
+pub fn install(target: InstallTarget, instance: Option<String>, version_id: Option<String>, navigate: bool, window: &mut Window, cx: &mut App) {
+    if target.project_type == "modpack" {
+        let store = crate::shell::store(cx).read(cx);
+        let skip = store.settings.as_ref().is_some_and(|s| s.skip_non_essential_warnings);
+        let existing = store.instances.iter().find(|meta| {
+            matches!(&meta.link, InstanceLink::ModrinthModpack { project_id, .. } if *project_id == target.project_id)
+        });
+        if let Some(existing) = existing.filter(|_| !skip) {
+            let modal = ModpackAlreadyInstalledModal {
+                target,
+                version_id,
+                navigate,
+                instance_id: existing.instance.id.clone(),
+                instance_name: existing.instance.name.clone(),
+            };
+            open_modal(cx.new(|_| modal), cx);
+            return;
+        }
+        create_modpack_instance(target, version_id, navigate, cx);
+        return;
+    }
+    match instance {
+        Some(instance_id) => install_to_instance(target, instance_id, version_id, |_, _| {}, cx),
         None => {
             let modal = cx.new(|cx| ContentInstallModal::new(target, window, cx));
             open_modal(modal, cx);
         }
+    }
+}
+
+/// `ModpackAlreadyInstalledModal.vue`.
+struct ModpackAlreadyInstalledModal {
+    target: InstallTarget,
+    version_id: Option<String>,
+    navigate: bool,
+    instance_id: String,
+    instance_name: String,
+}
+
+impl Render for ModpackAlreadyInstalledModal {
+    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let t = cx.theme();
+        let instance_id = self.instance_id.clone();
+        let (target, version_id, navigate) = (self.target.clone(), self.version_id.clone(), self.navigate);
+        let start = "This modpack is already installed in the ".len();
+        let highlight = gpui::HighlightStyle { font_weight: Some(FontWeight::MEDIUM), color: Some(t.contrast), ..Default::default() };
+        ModalFrame::new("Modpack already installed")
+            .width(px(500.))
+            .child(
+                div().text_color(t.secondary).child(
+                    gpui::StyledText::new(format!(
+                        "This modpack is already installed in the {} instance. Are you sure you want to duplicate it?",
+                        self.instance_name
+                    ))
+                    .with_highlights([(start..start + self.instance_name.len(), highlight)]),
+                ),
+            )
+            .actions(
+                div()
+                    .flex()
+                    .justify_end()
+                    .gap(px(8.))
+                    .child(
+                        Button::new("modpack-dup-cancel")
+                            .label("Cancel")
+                            .icon("x")
+                            .kind(ButtonKind::Outlined(None))
+                            .on_click(|_, _, cx| close_modal(cx)),
+                    )
+                    .child(Button::new("modpack-dup-instance").label("Instance").trailing_icon("right-arrow").on_click(
+                        move |_, _, cx| {
+                            close_modal(cx);
+                            crate::shell::navigate(Route::Instance { id: instance_id.clone(), tab: InstanceTab::Content }, cx);
+                        },
+                    ))
+                    .child(
+                        Button::new("modpack-dup-create")
+                            .label("Create")
+                            .icon("plus")
+                            .kind(ButtonKind::Colored(ButtonColor::Orange))
+                            .on_click(move |_, _, cx| {
+                                close_modal(cx);
+                                create_modpack_instance(target.clone(), version_id.clone(), navigate, cx);
+                            }),
+                    ),
+            )
     }
 }
 
@@ -321,30 +508,22 @@ impl ContentInstallModal {
             preferred_version(versions, &self.target.project_type, &candidate.game_version, candidate.loader.as_str())
                 .map(|v| v.id.clone())
         });
-        set_state(&self.target.project_id, Some(&instance_id), true, false, cx);
-        let task = crate::backend::run(install_into(
-            instance_id.clone(),
-            self.target.project_id.clone(),
-            self.target.project_type.clone(),
+        let weak = cx.weak_entity();
+        let id = instance_id.clone();
+        install_to_instance(
+            self.target.clone(),
+            instance_id,
             version_id,
-        ));
-        let project = self.target.project_id.clone();
-        cx.spawn(async move |this, cx| {
-            let result = task.await;
-            this.update(cx, |this, cx| {
-                set_state(&project, Some(&instance_id), false, result.is_ok(), cx);
-                match result {
-                    Ok(()) => {
-                        if let Some(c) = this.candidates.as_mut().and_then(|c| c.iter_mut().find(|c| c.id == instance_id)) {
-                            c.installed = true;
-                        }
+            move |ok, cx| {
+                let _ = weak.update(cx, |this, cx| {
+                    if ok && let Some(c) = this.candidates.as_mut().and_then(|c| c.iter_mut().find(|c| c.id == id)) {
+                        c.installed = true;
                     }
-                    Err(error) => this.error = Some(format!("{error:#}")),
-                }
-                cx.notify();
-            })
-        })
-        .detach();
+                    cx.notify();
+                });
+            },
+            cx,
+        );
         cx.notify();
     }
 

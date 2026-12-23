@@ -59,6 +59,10 @@ pub struct ContentTab {
     /// Rows with an operation in flight, by file path.
     busy: HashSet<String>,
     bulk: Option<(String, usize, usize)>,
+    /// The linked modpack's card, for modpack instances.
+    managed: Option<super::managed::Managed>,
+    /// Set while the modpack switches versions.
+    updating_pack: bool,
 }
 
 pub fn type_label(t: ProjectType) -> &'static str {
@@ -99,7 +103,7 @@ fn type_icon(t: ProjectType) -> &'static str {
     }
 }
 
-fn title(item: &ContentItem) -> String {
+pub(super) fn title(item: &ContentItem) -> String {
     item.project
         .as_ref()
         .map(|p| p.title.clone())
@@ -136,6 +140,8 @@ impl ContentTab {
             selected: HashSet::new(),
             busy: HashSet::new(),
             bulk: None,
+            managed: None,
+            updating_pack: false,
         };
         tab.reload(cx);
         tab.refresh_updates(cx);
@@ -155,6 +161,7 @@ impl ContentTab {
     }
 
     fn reload(&mut self, cx: &mut Context<Self>) {
+        self.load_managed(cx);
         let id = self.id.clone();
         let task = crate::backend::run(async move { theseus::instance::get_content_items(&id, None).await });
         cx.spawn(async move |this, cx| {
@@ -172,6 +179,84 @@ impl ContentTab {
             })
         })
         .detach();
+    }
+
+    fn load_managed(&mut self, cx: &mut Context<Self>) {
+        // `get_linked_modpack_info` is `None` for instances without a modpack. (The store can't be
+        // read here: this also runs while the shell builds the page.)
+        let task = crate::backend::run(super::managed::load(self.id.clone()));
+        cx.spawn(async move |this, cx| {
+            let result = task.await;
+            this.update(cx, |this, cx| {
+                match result {
+                    Ok(managed) => this.managed = managed,
+                    Err(error) => tracing::warn!("Failed to load the linked modpack: {error:#}"),
+                }
+                cx.notify();
+            })
+        })
+        .detach();
+    }
+
+    /// The card's "Switch version": `ContentUpdaterModal` for the modpack, then
+    /// `update_managed_modrinth_version`.
+    fn switch_pack_version(&mut self, cx: &mut Context<Self>) {
+        let Some(managed) = self.managed.clone() else { return };
+        let Some(meta) = crate::shell::store(cx).read(cx).instance(&self.id).cloned() else { return };
+        let current = managed.info.version.as_ref().map(|v| v.id.clone());
+        let opts = crate::pages::project::updater::UpdaterOptions {
+            project_id: managed.info.project.id.clone(),
+            project_type: "modpack".into(),
+            project_name: managed.info.project.title.clone(),
+            icon_url: managed.info.project.icon_url.clone(),
+            game_version: meta.applied_content_set.game_version.clone(),
+            loader: meta.applied_content_set.loader.as_str().to_string(),
+            current_version: current.clone(),
+            initial_version: current,
+            mode: crate::pages::project::updater::UpdaterMode::Version { switch: true },
+            warning: None,
+        };
+        let weak = cx.weak_entity();
+        crate::pages::project::updater::open(
+            opts,
+            move |version, _, cx| {
+                let _ = weak.update(cx, |this, cx| {
+                    this.updating_pack = true;
+                    cx.notify();
+                    let id = this.id.clone();
+                    let task = crate::backend::run(async move {
+                        theseus::instance::update_managed_modrinth_version(&id, &version.id).await?;
+                        Ok(())
+                    });
+                    cx.spawn(async move |this, cx| {
+                        let result = task.await;
+                        this.update(cx, |this, cx| {
+                            this.updating_pack = false;
+                            if let Err(error) = result {
+                                super::show_error("Couldn't switch the modpack version", &error, cx);
+                            }
+                            this.reload(cx);
+                        })
+                    })
+                    .detach();
+                });
+            },
+            cx,
+        );
+    }
+
+    fn managed_card(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let managed = self.managed.as_ref()?;
+        let weak = cx.weak_entity();
+        Some(super::managed::card(
+            &self.id,
+            managed,
+            self.updating_pack,
+            move |_, cx| {
+                let _ = weak.update(cx, |this, cx| this.switch_pack_version(cx));
+            },
+            cx,
+        ))
     }
 
     /// Checks Modrinth for newer versions, then reloads (the refresh button).
@@ -728,22 +813,21 @@ impl ContentTab {
                     .into_any_element(),
             )
         } else if let Some(project) = item.project.as_ref() {
-            let (instance, project_id, file_path) = (self.id.clone(), project.id.clone(), path.clone());
+            let (instance, file_path) = (self.id.clone(), path.clone());
             let current = item.version.as_ref().map(|v| v.id.clone());
-            let title = name.clone();
+            let project = project.clone();
+            let kind = match item.project_type {
+                ProjectType::Mod => "mod",
+                ProjectType::ResourcePack => "resourcepack",
+                ProjectType::DataPack => "datapack",
+                ProjectType::ShaderPack => "shader",
+            };
             Some(
                 Button::icon_button(SharedString::from(format!("switch-{path}")), "arrow-left-right", "Switch version")
                     .kind(ButtonKind::Quiet(None))
                     .disabled(busy)
                     .on_click(move |_, _, cx| {
-                        SwitchVersionModal::open(
-                            instance.clone(),
-                            project_id.clone(),
-                            file_path.clone(),
-                            current.clone(),
-                            title.clone(),
-                            cx,
-                        )
+                        open_switch_version(instance.clone(), file_path.clone(), &project, kind, current.clone(), cx)
                     })
                     .into_any_element(),
             )
@@ -1097,10 +1181,11 @@ impl Render for ContentTab {
             Some(Ok(items)) => items.clone(),
         };
 
+        let card = self.managed_card(cx);
         if items.is_empty() {
-            return super::empty_state(
+            let empty = super::empty_state(
                 "box",
-                "No content installed",
+                if card.is_some() { "No extra content installed" } else { "No content installed" },
                 "Upload or browse for content to get started.",
                 vec![
                     Button::new("empty-upload")
@@ -1120,6 +1205,7 @@ impl Render for ContentTab {
                 ],
                 cx,
             );
+            return div().flex().flex_col().gap(px(16.)).children(card).child(empty).into_any_element();
         }
 
         let toolbar = self.toolbar(&items, cx);
@@ -1222,174 +1308,58 @@ impl Render for ContentTab {
             .flex_col()
             .gap(px(16.))
             .pb(if self.selected.is_empty() { px(0.) } else { px(88.) })
+            .when_some(card, |el, card| {
+                el.child(card).child(
+                    div()
+                        .text_size(px(24.))
+                        .line_height(px(32.))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(t.contrast)
+                        .child("Additional content"),
+                )
+            })
             .child(toolbar)
             .child(body)
             .into_any_element()
     }
 }
 
-/// Lists a project's versions compatible with the instance and switches the installed file to one
-/// (`ContentUpdaterModal`, simplified).
-pub struct SwitchVersionModal {
+/// Opens `ContentUpdaterModal` in switch mode and swaps the installed file for the chosen version.
+fn open_switch_version(
     instance: String,
     file_path: String,
+    project: &theseus::prelude::ContentItemProject,
+    project_type: &str,
     current: Option<String>,
-    title: String,
-    versions: Option<Result<Vec<theseus::prelude::Version>, String>>,
-    switching: Option<String>,
-}
-
-impl SwitchVersionModal {
-    fn open(
-        instance: String,
-        project_id: String,
-        file_path: String,
-        current: Option<String>,
-        title: String,
-        cx: &mut App,
-    ) {
-        let meta = crate::shell::store(cx).read(cx).instance(&instance).cloned();
-        let view = cx.new(|cx| {
+    cx: &mut App,
+) {
+    let Some(meta) = crate::shell::store(cx).read(cx).instance(&instance).cloned() else { return };
+    let opts = crate::pages::project::updater::UpdaterOptions {
+        project_id: project.id.clone(),
+        project_type: project_type.to_string(),
+        project_name: project.title.clone(),
+        icon_url: project.icon_url.clone(),
+        game_version: meta.applied_content_set.game_version.clone(),
+        loader: meta.applied_content_set.loader.as_str().to_string(),
+        current_version: current.clone(),
+        initial_version: current,
+        mode: crate::pages::project::updater::UpdaterMode::Version { switch: true },
+        warning: None,
+    };
+    crate::pages::project::updater::open(
+        opts,
+        move |version, _, cx| {
+            let (instance, path) = (instance.clone(), file_path.clone());
             let task = crate::backend::run(async move {
-                theseus::cache::get_project_versions(&project_id, None).await
+                theseus::instance::switch_project_version_with_dependencies(&instance, &path, &version.id).await
             });
-            cx.spawn(async move |this, cx| {
-                let result = task.await;
-                this.update(cx, |this: &mut Self, cx| {
-                    this.versions = Some(match result {
-                        Ok(versions) => {
-                            let mut versions = versions.unwrap_or_default();
-                            if let Some(meta) = &meta {
-                                let set = &meta.applied_content_set;
-                                let loader = set.loader.as_str();
-                                versions.retain(|v| {
-                                    v.game_versions.contains(&set.game_version)
-                                        && (set.loader == theseus::prelude::ModLoader::Vanilla
-                                            || v.loaders.iter().any(|l| l == loader || l == "minecraft")
-                                            || v.loaders.iter().all(|l| {
-                                                !matches!(l.as_str(), "fabric" | "forge" | "neoforge" | "quilt")
-                                            }))
-                                });
-                            }
-                            versions.sort_by(|a, b| b.date_published.cmp(&a.date_published));
-                            Ok(versions)
-                        }
-                        Err(error) => Err(format!("{error:#}")),
-                    });
-                    cx.notify();
-                })
+            cx.spawn(async move |cx| {
+                if let Err(error) = task.await {
+                    cx.update(|cx| super::show_error("Couldn't switch the version", &error, cx));
+                }
             })
             .detach();
-            Self { instance, file_path, current, title, versions: None, switching: None }
-        });
-        open_modal(view, cx);
-    }
-
-    fn switch(&mut self, version_id: String, cx: &mut Context<Self>) {
-        self.switching = Some(version_id.clone());
-        cx.notify();
-        let (instance, path) = (self.instance.clone(), self.file_path.clone());
-        let task = crate::backend::run(async move {
-            theseus::instance::switch_project_version_with_dependencies(&instance, &path, &version_id).await
-        });
-        cx.spawn(async move |this, cx| {
-            let result = task.await;
-            this.update(cx, |this, cx| {
-                this.switching = None;
-                match result {
-                    Ok(_) => crate::ui::close_modal(cx),
-                    Err(error) => super::show_error("Couldn't switch the version", &error, cx),
-                }
-                cx.notify();
-            })
-        })
-        .detach();
-    }
-}
-
-impl Render for SwitchVersionModal {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let t = cx.theme().clone();
-        let body: AnyElement = match &self.versions {
-            None => div()
-                .flex()
-                .justify_center()
-                .py(px(24.))
-                .child(spinner("versions-loading", px(24.), t.secondary))
-                .into_any_element(),
-            Some(Err(error)) => div().text_color(t.red).child(error.clone()).into_any_element(),
-            Some(Ok(versions)) if versions.is_empty() => div()
-                .text_color(t.secondary)
-                .child("No compatible versions found.")
-                .into_any_element(),
-            Some(Ok(versions)) => {
-                let mut list = div().flex().flex_col().gap(px(4.));
-                for (i, version) in versions.iter().enumerate() {
-                    let current = self.current.as_deref() == Some(version.id.as_str());
-                    let id = version.id.clone();
-                    let switching = self.switching.as_deref() == Some(version.id.as_str());
-                    let channel_color = match version.version_type.as_str() {
-                        "beta" => t.orange,
-                        "alpha" => t.red,
-                        _ => t.green,
-                    };
-                    list = list.child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .gap(px(12.))
-                            .px(px(12.))
-                            .py(px(8.))
-                            .rounded(px(12.))
-                            .when(i % 2 == 0, |el| el.bg(t.surface_2))
-                            .child(
-                                div()
-                                    .size(px(24.))
-                                    .flex_none()
-                                    .rounded_full()
-                                    .flex()
-                                    .items_center()
-                                    .justify_center()
-                                    .bg(crate::theme::with_alpha(channel_color, 0.15))
-                                    .text_size(px(12.))
-                                    .font_weight(FontWeight::BOLD)
-                                    .text_color(channel_color)
-                                    .child(version.version_type.chars().next().unwrap_or('r').to_ascii_uppercase().to_string()),
-                            )
-                            .child(
-                                div()
-                                    .flex()
-                                    .flex_col()
-                                    .flex_1()
-                                    .min_w_0()
-                                    .child(
-                                        div()
-                                            .truncate()
-                                            .font_weight(FontWeight::SEMIBOLD)
-                                            .text_color(t.contrast)
-                                            .child(version.version_number.clone()),
-                                    )
-                                    .child(
-                                        div()
-                                            .truncate()
-                                            .text_sm_tw()
-                                            .text_color(t.secondary)
-                                            .child(format!("{} • {}", version.name, crate::ui::time_ago(version.date_published))),
-                                    ),
-                            )
-                            .child(
-                                Button::new(SharedString::from(format!("switch-to-{}", version.id)))
-                                    .label(if current { "Installed" } else if switching { "Switching..." } else { "Switch" })
-                                    .kind(if current { ButtonKind::Base } else { ButtonKind::Colored(ButtonColor::Brand) })
-                                    .size(ButtonSize::Sm)
-                                    .disabled(current || self.switching.is_some())
-                                    .on_click(cx.listener(move |this, _, _, cx| this.switch(id.clone(), cx))),
-                            ),
-                    );
-                }
-                list.into_any_element()
-            }
-        };
-        crate::ui::ModalFrame::new(format!("Switch version of {}", self.title)).width(px(640.)).child(body)
-    }
+        },
+        cx,
+    );
 }

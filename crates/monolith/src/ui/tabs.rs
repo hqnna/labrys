@@ -27,15 +27,23 @@ pub struct Tabs {
     selected: usize,
     style: TabsStyle,
     on_select: Option<Handler>,
+    subpage: bool,
 }
 
 impl Tabs {
     pub fn new(id: impl Into<ElementId>, selected: usize) -> Self {
-        Self { id: id.into(), tabs: Vec::new(), selected, style: TabsStyle::Nav, on_select: None }
+        Self { id: id.into(), tabs: Vec::new(), selected, style: TabsStyle::Nav, on_select: None, subpage: false }
     }
 
     pub fn tab(mut self, label: impl Into<SharedString>, icon: Option<&str>) -> Self {
         self.tabs.push((label.into(), icon.map(|i| i.to_string().into())));
+        self
+    }
+
+    /// The selected tab is a parent of the current subpage (`NavTabs` `subpages`): highlighted
+    /// without the brand indicator.
+    pub fn subpage(mut self, subpage: bool) -> Self {
+        self.subpage = subpage;
         self
     }
 
@@ -73,7 +81,8 @@ impl RenderOnce for Tabs {
                 }
             });
         container.children(self.tabs.into_iter().enumerate().map(|(i, (label, icon))| {
-            let active = i == self.selected;
+            let parent = self.subpage && i == self.selected;
+            let active = i == self.selected && !self.subpage;
             let on_select = self.on_select.clone();
             let text = if active { t.brand } else if toolbar { t.base } else { t.contrast };
             let icon_color = if active { t.brand } else { t.secondary };
@@ -95,7 +104,8 @@ impl RenderOnce for Tabs {
                         el.px(px(16.)).py(px(10.)).rounded_full().when(active, |el| el.bg(t.button_bg_selected))
                     }
                 })
-                .when(!active, |el| el.hover(|s| s.bg(crate::theme::with_alpha(t.surface_4, 0.5))))
+                .when(parent, |el| el.bg(t.surface_4))
+                .when(!active && !parent, |el| el.hover(|s| s.bg(crate::theme::with_alpha(t.surface_4, 0.5))))
                 .when_some(icon, |el, icon| el.child(icon_sized(&icon, px(20.), icon_color)))
                 .child(label)
                 .on_click(move |event, window, cx| {

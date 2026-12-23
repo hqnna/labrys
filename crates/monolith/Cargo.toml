@@ -27,6 +27,7 @@ modrinth-skin-rendering = { workspace = true }
 open = { workspace = true }
 p256 = { workspace = true, features = ["ecdh"] }
 parking_lot = { workspace = true }
+path-util = { workspace = true }
 pulldown-cmark = { version = "0.13", default-features = false }
 rand = { workspace = true }
 reqwest = { workspace = true, features = ["rustls-no-provider", "http2", "gzip", "brotli"] }
@@ -42,6 +43,7 @@ tracing = { workspace = true }
 unicode-segmentation = "1.12"
 url = { workspace = true }
 uuid = { workspace = true }
+zip = { workspace = true }
 
 [lints]
 workspace = true

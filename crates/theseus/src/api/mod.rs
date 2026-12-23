@@ -26,7 +26,8 @@ pub mod data {
         AppliedContentSetPatch, CacheBehaviour, CacheValueType,
         CachedSharedInstanceSummary, ContentFile, ContentItem,
         ContentItemOwner, ContentItemProject, ContentItemVersion,
-        CreateInstance, Credentials, Dependency, DirectoryInfo, EditInstance,
+        CreateInstance, Credentials, Dependency, DependencyType, DirectoryInfo,
+        EditInstance, FileType,
         Hooks, IconBackground, IconConfig, InstanceInstallCandidate,
         InstanceInstallTarget, InstanceLaunchOverridesPatch, InstanceLink,
         InstanceMetadata, InstanceSyncedOption, InstanceSyncedOptions,
@@ -36,7 +37,7 @@ pub mod data {
         SandboxMode, SandboxOverrides, SandboxSettings, SearchResult,
         SearchResults, SearchResultsV3, Settings, SharedInstanceAttachment,
         SharedInstanceRole, TeamMember, Theme, User, UserFriend, Version,
-        WindowSize,
+        VersionFile, WindowSize,
     };
     pub use ariadne::users::UserStatus;
     pub use modrinth_content_management::{

@@ -807,6 +807,12 @@ impl InputFrame {
         self
     }
 
+    /// 32px tall, the `small` size.
+    pub fn small(mut self) -> Self {
+        self.height = px(32.);
+        self
+    }
+
     /// 40px tall, the `medium` size.
     pub fn medium(mut self) -> Self {
         self.height = px(40.);

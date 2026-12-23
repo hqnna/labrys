@@ -10,6 +10,7 @@ use theseus::data::Version;
 
 use super::{Data, ProjectPage};
 use crate::pages::browse::data;
+use crate::router::{ProjectTab, Route};
 use crate::theme::{ActiveTheme as _, Theme};
 use crate::ui::{
     Button, ButtonColor, ButtonKind, ButtonSize, InputFrame, MenuItem, Pagination, TagItem, Tooltip,
@@ -282,8 +283,17 @@ fn version_row(page: &ProjectPage, data: &Rc<Data>, version: &Version, cx: &mut 
         });
 
     let cell = |w: f32| div().flex_none().w(px(w)).pr(px(8.));
+    // Clicking a row opens the version's page.
+    let route = Route::Project {
+        id: page.id.clone(),
+        tab: ProjectTab::Version(version.id.clone().into()),
+        instance: page.instance.clone(),
+    };
     div()
         .id(SharedString::from(format!("version-row-{id}")))
+        .cursor_pointer()
+        .hover(|s| s.bg(t.surface_3))
+        .on_click(move |_, _, cx| crate::shell::navigate(route.clone(), cx))
         .flex()
         .items_center()
         .h(px(61.))
@@ -297,6 +307,7 @@ fn version_row(page: &ProjectPage, data: &Rc<Data>, version: &Version, cx: &mut 
                 channel_indicator(SharedString::from(format!("channel-{id}")), &channel, &t)
                     .tooltip(Tooltip::text(format!("Toggle filter for {channel}")))
                     .on_click(move |_, _, cx| {
+                        cx.stop_propagation();
                         let channel = channel.clone();
                         let _ = channel_weak.update(cx, |this, cx| toggle(this, Filter::Channel, &channel, cx));
                     }),

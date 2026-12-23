@@ -19,6 +19,7 @@ mod slider;
 mod tabbed_modal;
 mod tabs;
 mod tags;
+mod text_area;
 mod toast;
 mod tooltip;
 
@@ -41,6 +42,7 @@ pub use slider::*;
 pub use tabbed_modal::*;
 pub use tabs::*;
 pub use tags::*;
+pub use text_area::{TextArea, TextAreaEvent};
 pub use toast::*;
 pub use tooltip::*;
 
@@ -55,6 +57,7 @@ use crate::theme::ActiveTheme as _;
 
 pub fn init(cx: &mut App) {
     input::init(cx);
+    text_area::init(cx);
     modal::init(cx);
     toast::init(cx);
     loading_bar::init(cx);

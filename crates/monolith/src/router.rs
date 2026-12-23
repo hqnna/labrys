@@ -14,12 +14,14 @@ pub enum Route {
     User { user: SharedString, project_type: Option<SharedString> },
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+#[derive(Clone, Debug, PartialEq, Eq, Default)]
 pub enum ProjectTab {
     #[default]
     Description,
     Versions,
     Gallery,
+    /// One version's page (`/project/:id/version/:version`).
+    Version(SharedString),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
@@ -30,6 +32,7 @@ pub enum InstanceTab {
     Screenshots,
     Worlds,
     Logs,
+    Share,
 }
 
 impl Route {
