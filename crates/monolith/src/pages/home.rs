@@ -91,7 +91,7 @@ impl HomePage {
                         .flex_col()
                         .items_center()
                         .gap(px(24.))
-                        .child(dot_pattern())
+                        .child(dot_pattern(px(-208.)))
                         .child(img("brand/monolith.svg").size(px(100.)))
                         .child(
                             div()
@@ -538,7 +538,7 @@ pub fn instance_menu(id: &str, cx: &App) -> Vec<MenuItem> {
     items.push(MenuItem::Divider);
     items.push(MenuItem::new("Open folder", move |_, _| open_instance_folder(&b)).icon("folder-open"));
     items.push(
-        MenuItem::new("Settings", move |window, cx| super::placeholder::instance_settings(&c, window, cx))
+        MenuItem::new("Settings", move |window, cx| super::instance::instance_settings(&c, window, cx))
             .icon("settings"),
     );
     items.push(MenuItem::Divider);
@@ -568,11 +568,11 @@ pub fn confirm_delete(id: &str, _window: &mut Window, cx: &mut App) {
 }
 
 /// The welcome screen's dotted backdrop: 1px dots every 9px, fading out in an ellipse.
-fn dot_pattern() -> impl IntoElement {
+pub(crate) fn dot_pattern(top: gpui::Pixels) -> impl IntoElement {
     let (w, h) = (px(415.), px(478.));
     div()
         .absolute()
-        .top(px(-208.))
+        .top(top)
         .left(gpui::relative(0.5))
         .ml(-w / 2.)
         .w(w)
