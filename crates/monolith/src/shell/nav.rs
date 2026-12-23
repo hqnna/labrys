@@ -161,6 +161,7 @@ pub fn render(shell: &mut Shell, window: &mut Window, cx: &mut Context<Shell>) -
 
     let line = || div().w(px(32.)).h(px(1.)).bg(t.surface_5);
     let signed_in = store.modrinth.is_some();
+    let has_accounts = !store.mr_accounts.is_empty();
 
     div()
         .flex()
@@ -201,9 +202,20 @@ pub fn render(shell: &mut Shell, window: &mut Window, cx: &mut Context<Shell>) -
                 "nav-account",
                 if signed_in { "Modrinth account" } else { "Sign into Modrinth" },
                 Active::No,
-                icon_sized("log-in", px(24.), t.brand).into_any_element(),
+                match crate::pages::accounts::modrinth_avatar(store) {
+                    Some(avatar) => avatar.into_any_element(),
+                    None => icon_sized("log-in", px(24.), t.brand).into_any_element(),
+                },
                 cx,
             )
-            .on_click(|_, window, cx| crate::pages::accounts::modrinth_sign_in(window, cx)),
+            .on_click(move |event, window, cx| {
+                if has_accounts {
+                    // The original opens this menu to the right of the button ("right-end").
+                    let position = gpui::point(px(60.), event.position().y + px(24.));
+                    crate::pages::accounts::modrinth_account_menu(position, cx);
+                } else {
+                    crate::pages::accounts::modrinth_sign_in(window, cx);
+                }
+            }),
         )
 }

@@ -2,15 +2,11 @@ use crate::ErrorKind;
 use crate::util::fetch::INSECURE_REQWEST_CLIENT;
 use anyhow::Context;
 use base64::Engine;
-use base64::prelude::{BASE64_STANDARD, BASE64_URL_SAFE_NO_PAD};
+use base64::prelude::BASE64_URL_SAFE_NO_PAD;
 use chrono::{DateTime, Duration, TimeZone, Utc};
 use dashmap::DashMap;
 use futures::TryStreamExt;
 use heck::ToTitleCase;
-use p256::ecdsa::signature::Signer;
-use p256::ecdsa::{Signature, SigningKey, VerifyingKey};
-use p256::elliptic_curve::Generate;
-use p256::pkcs8::{DecodePrivateKey, EncodePrivateKey, LineEnding};
 use rand::RngExt;
 use reqwest::header::HeaderMap;
 use reqwest::{Response, StatusCode};
@@ -36,11 +32,9 @@ use uuid::Uuid;
 
 #[derive(Debug, Clone, Copy)]
 pub enum MinecraftAuthStep {
-    GetDeviceToken,
-    SisuAuthenticate,
     GetOAuthToken,
     RefreshOAuthToken,
-    SisuAuthorize,
+    XboxUserAuthenticate,
     XstsAuthorize,
     MinecraftToken,
     MinecraftEntitlements,
@@ -49,16 +43,10 @@ pub enum MinecraftAuthStep {
 
 #[derive(thiserror::Error, Debug)]
 pub enum MinecraftAuthenticationError {
-    #[error("Error reading public key during generation")]
-    ReadingPublicKey,
-    #[error("Failed to serialize private key to PEM: {0}")]
-    PEMSerialize(#[from] p256::pkcs8::Error),
-    #[error("Failed to serialize body to JSON during step {step:?}: {source}")]
-    SerializeBody {
-        step: MinecraftAuthStep,
-        #[source]
-        source: serde_json::Error,
-    },
+    #[error(
+        "This build of Monolith has no Microsoft client ID. Rebuild it with MONOLITH_MSA_CLIENT_ID set to an Entra application ID."
+    )]
+    NoClientId,
     #[error(
         "Failed to deserialize response to JSON during step {step:?}: {source}. Status Code: {status_code} Body: {raw}"
     )]
@@ -75,8 +63,6 @@ pub enum MinecraftAuthenticationError {
         #[source]
         source: reqwest::Error,
     },
-    #[error("Error reading XBOX Session ID header")]
-    NoSessionId,
     #[error("Error reading user hash")]
     NoUserHash,
 }
@@ -96,7 +82,6 @@ struct XboxErrorResponse {
 #[derive(Debug, Clone, Copy)]
 pub(crate) enum MinecraftAuthErrorCode {
     TokenExpired,
-    ClockOutOfSync,
     RateLimited,
     ServiceUnavailable,
     ConnectionRefused,
@@ -116,12 +101,12 @@ pub(crate) enum MinecraftAuthErrorCode {
 
 impl MinecraftAuthenticationError {
     pub(crate) fn code(&self) -> &'static str {
+        if matches!(self, Self::NoClientId) {
+            return "minecraft_auth_no_client_id";
+        }
         match self.error_code() {
             MinecraftAuthErrorCode::TokenExpired => {
                 "minecraft_auth_token_expired"
-            }
-            MinecraftAuthErrorCode::ClockOutOfSync => {
-                "minecraft_auth_clock_out_of_sync"
             }
             MinecraftAuthErrorCode::RateLimited => {
                 "minecraft_auth_rate_limited"
@@ -166,10 +151,6 @@ impl MinecraftAuthenticationError {
                 step: MinecraftAuthStep::RefreshOAuthToken,
                 ..
             } => MinecraftAuthErrorCode::TokenExpired,
-            Self::DeserializeResponse {
-                step: MinecraftAuthStep::SisuAuthenticate,
-                ..
-            } => MinecraftAuthErrorCode::ClockOutOfSync,
             Self::DeserializeResponse {
                 step: MinecraftAuthStep::MinecraftToken,
                 status_code: StatusCode::TOO_MANY_REQUESTS,
@@ -226,6 +207,33 @@ impl MinecraftAuthenticationError {
         }
     }
 
+    /// The explanation Microsoft, Xbox or Mojang gave in a failed response,
+    /// without trace IDs, if it gave one.
+    pub fn service_message(&self) -> Option<String> {
+        let Self::DeserializeResponse { raw, .. } = self else {
+            return None;
+        };
+        let body: serde_json::Value = serde_json::from_str(raw).ok()?;
+        let message = ["error_description", "errorMessage", "Message"]
+            .iter()
+            .find_map(|key| body.get(key)?.as_str())?;
+        let message = message.split(" Trace ID:").next().unwrap_or(message).trim();
+        (!message.is_empty()).then(|| message.to_owned())
+    }
+
+    /// Mojang has not approved the Microsoft application for Minecraft.
+    pub fn is_unapproved_app(&self) -> bool {
+        matches!(
+            self,
+            Self::DeserializeResponse {
+                step: MinecraftAuthStep::MinecraftToken,
+                status_code: StatusCode::FORBIDDEN,
+                raw,
+                ..
+            } if raw.contains("Invalid app registration")
+        )
+    }
+
     fn is_invalid_grant(&self) -> bool {
         matches!(
             self,
@@ -251,43 +259,48 @@ impl MinecraftAuthenticationError {
     }
 }
 
-#[derive(Serialize, Deserialize, Debug)]
+/// An in-progress Microsoft sign-in, started by [`login_begin`].
+#[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct MinecraftLoginFlow {
     pub verifier: String,
-    pub challenge: String,
-    pub session_id: String,
+    /// The OAuth `state` the redirect must carry back.
+    pub state: String,
+    pub redirect_uri: String,
+    /// The page to open in the system browser.
     pub auth_request_uri: String,
 }
 
+/// Starts a Microsoft sign-in that redirects to `redirect_uri`, a loopback
+/// address such as `http://localhost:51234` the caller listens on.
 #[tracing::instrument]
-pub async fn login_begin(
-    exec: impl sqlx::Executor<'_, Database = sqlx::Sqlite> + Copy,
-) -> crate::Result<MinecraftLoginFlow> {
-    let (pair, current_date) =
-        DeviceTokenPair::refresh_and_get_device_token(Utc::now(), exec).await?;
-
+pub fn login_begin(redirect_uri: &str) -> crate::Result<MinecraftLoginFlow> {
+    let client_id = require_client_id()?;
     let verifier = generate_oauth_challenge();
-    let result = sha2::Sha256::digest(&verifier);
-    let challenge = BASE64_URL_SAFE_NO_PAD.encode(result);
+    let challenge = BASE64_URL_SAFE_NO_PAD.encode(sha2::Sha256::digest(&verifier));
+    let state = generate_oauth_challenge();
 
-    match sisu_authenticate(
-        &pair.token.token,
-        &challenge,
-        &pair.key,
-        current_date,
+    let auth_request_uri = Url::parse_with_params(
+        MICROSOFT_AUTHORIZE_URL,
+        [
+            ("client_id", client_id),
+            ("response_type", "code"),
+            ("redirect_uri", redirect_uri),
+            ("scope", REQUESTED_SCOPE),
+            ("code_challenge", &challenge),
+            ("code_challenge_method", "S256"),
+            ("state", &state),
+            ("prompt", "select_account"),
+        ],
     )
-    .await
-    {
-        Ok((session_id, redirect_uri)) => {
-            return Ok(MinecraftLoginFlow {
-                verifier,
-                challenge,
-                session_id,
-                auth_request_uri: redirect_uri.value.msa_oauth_redirect,
-            });
-        }
-        Err(err) => return Err(err.into()),
-    }
+    .context("failed to build Microsoft sign-in URL")?
+    .into();
+
+    Ok(MinecraftLoginFlow {
+        verifier,
+        state,
+        redirect_uri: redirect_uri.to_owned(),
+        auth_request_uri,
+    })
 }
 
 #[tracing::instrument]
@@ -296,27 +309,12 @@ pub async fn login_finish(
     flow: MinecraftLoginFlow,
     exec: impl sqlx::Executor<'_, Database = sqlx::Sqlite> + Copy,
 ) -> crate::Result<Credentials> {
-    let (pair, _) =
-        DeviceTokenPair::refresh_and_get_device_token(Utc::now(), exec).await?;
-
-    let oauth_token = oauth_token(code, &flow.verifier).await?;
-    let sisu_authorize = sisu_authorize(
-        Some(&flow.session_id),
-        &oauth_token.value.access_token,
-        &pair.token.token,
-        &pair.key,
-        oauth_token.date,
-    )
-    .await?;
-
-    let xbox_token = xsts_authorize(
-        sisu_authorize.value,
-        &pair.token.token,
-        &pair.key,
-        sisu_authorize.date,
-    )
-    .await?;
-    let minecraft_token = minecraft_token(xbox_token.value).await?;
+    let oauth_token =
+        oauth_token(code, &flow.verifier, &flow.redirect_uri).await?;
+    let user_token =
+        xbox_user_authenticate(&oauth_token.value.access_token).await?;
+    let xsts_token = xsts_authorize(user_token).await?;
+    let minecraft_token = minecraft_token(xsts_token).await?;
 
     minecraft_entitlements(&minecraft_token.access_token).await?;
 
@@ -506,31 +504,10 @@ impl Credentials {
         exec: impl sqlx::Executor<'_, Database = sqlx::Sqlite> + Copy,
     ) -> crate::Result<()> {
         let oauth_token = oauth_refresh(&self.refresh_token).await?;
-        let (pair, current_date) =
-            DeviceTokenPair::refresh_and_get_device_token(
-                oauth_token.date,
-                exec,
-            )
-            .await?;
-
-        let sisu_authorize = sisu_authorize(
-            None,
-            &oauth_token.value.access_token,
-            &pair.token.token,
-            &pair.key,
-            current_date,
-        )
-        .await?;
-
-        let xbox_token = xsts_authorize(
-            sisu_authorize.value,
-            &pair.token.token,
-            &pair.key,
-            sisu_authorize.date,
-        )
-        .await?;
-
-        let minecraft_token = minecraft_token(xbox_token.value).await?;
+        let user_token =
+            xbox_user_authenticate(&oauth_token.value.access_token).await?;
+        let xsts_token = xsts_authorize(user_token).await?;
+        let minecraft_token = minecraft_token(xsts_token).await?;
 
         self.access_token = minecraft_token.access_token;
         self.refresh_token = oauth_token.value.refresh_token;
@@ -914,457 +891,176 @@ impl Serialize for Credentials {
     }
 }
 
-pub struct DeviceTokenPair {
-    pub token: DeviceToken,
-    pub key: DeviceTokenKey,
-}
-
-impl DeviceTokenPair {
-    #[tracing::instrument(skip(exec))]
-    async fn refresh_and_get_device_token(
-        current_date: DateTime<Utc>,
-        exec: impl sqlx::Executor<'_, Database = sqlx::Sqlite> + Copy,
-    ) -> crate::Result<(Self, DateTime<Utc>)> {
-        let pair = Self::get(exec).await?;
-
-        if let Some(mut pair) = pair {
-            if pair.token.not_after > current_date {
-                Ok((pair, current_date))
-            } else {
-                let res = device_token(&pair.key, current_date).await?;
-
-                pair.token = res.value;
-                pair.upsert(exec).await?;
-
-                Ok((pair, res.date))
-            }
-        } else {
-            let key = generate_key()?;
-            let res = device_token(&key, current_date).await?;
-
-            let pair = Self {
-                key,
-                token: res.value,
-            };
-
-            pair.upsert(exec).await?;
-
-            Ok((pair, res.date))
-        }
-    }
-
-    async fn get(
-        exec: impl sqlx::Executor<'_, Database = sqlx::Sqlite>,
-    ) -> crate::Result<Option<Self>> {
-        let res = sqlx::query!(
-            r#"
-            SELECT
-                uuid, private_key, x, y, issue_instant, not_after, token, json(display_claims) as "display_claims!: serde_json::Value"
-            FROM minecraft_device_tokens
-            "#
-        )
-            .fetch_optional(exec)
-            .await?;
-
-        if let Some(x) = res
-            && let Ok(uuid) = Uuid::parse_str(&x.uuid)
-            && let Ok(private_key) = SigningKey::from_pkcs8_pem(&x.private_key)
-        {
-            return Ok(Some(Self {
-                token: DeviceToken {
-                    issue_instant: Utc
-                        .timestamp_opt(x.issue_instant, 0)
-                        .single()
-                        .unwrap_or_else(Utc::now),
-                    not_after: Utc
-                        .timestamp_opt(x.not_after, 0)
-                        .single()
-                        .unwrap_or_else(Utc::now),
-                    token: x.token,
-                    display_claims: serde_json::from_value(x.display_claims)
-                        .unwrap_or_default(),
-                },
-                key: DeviceTokenKey {
-                    id: uuid,
-                    key: private_key,
-                    x: x.x,
-                    y: x.y,
-                },
-            }));
-        }
-
-        Ok(None)
-    }
-
-    pub async fn upsert(
-        &self,
-        exec: impl sqlx::Executor<'_, Database = sqlx::Sqlite>,
-    ) -> crate::Result<()> {
-        let uuid = self.key.id.as_hyphenated().to_string();
-        let issue_instant = self.token.issue_instant.timestamp();
-        let not_after = self.token.not_after.timestamp();
-        let key = self
-            .key
-            .key
-            .to_pkcs8_pem(LineEnding::default())
-            .map_err(MinecraftAuthenticationError::PEMSerialize)?
-            .to_string();
-        let display_claims = serde_json::to_string(&self.token.display_claims)?;
-
-        sqlx::query!(
-            "
-            INSERT INTO minecraft_device_tokens (id, uuid, private_key, x, y, issue_instant, not_after, token, display_claims)
-            VALUES (0, $1, $2, $3, $4, $5, $6, $7, $8)
-            ON CONFLICT (id) DO UPDATE SET
-                uuid = $1,
-                private_key = $2,
-                x = $3,
-                y = $4,
-                issue_instant = $5,
-                not_after = $6,
-                token = $7,
-                display_claims = jsonb($8)
-            ",
-            uuid,
-            key,
-            self.key.x,
-            self.key.y,
-            issue_instant,
-            not_after,
-            self.token.token,
-            display_claims,
-        )
-            .execute(exec)
-            .await?;
-
-        Ok(())
-    }
-}
-
-const MICROSOFT_CLIENT_ID: &str = "00000000402b5328";
-const AUTH_REPLY_URL: &str = "https://login.live.com/oauth20_desktop.srf";
-const REQUESTED_SCOPE: &str = "service::user.auth.xboxlive.com::MBI_SSL";
+/// The scopes requested from Microsoft. `XboxLive.signin` needs the
+/// `consumers` tenant.
+const REQUESTED_SCOPE: &str = "XboxLive.signin offline_access";
+const MICROSOFT_AUTHORIZE_URL: &str =
+    "https://login.microsoftonline.com/consumers/oauth2/v2.0/authorize";
+const MICROSOFT_TOKEN_URL: &str =
+    "https://login.microsoftonline.com/consumers/oauth2/v2.0/token";
 pub const MINECRAFT_SERVICES_USER_AGENT: &str =
-    "Modrinth App (support@modrinth.com; https://modrinth.com/app)";
+    concat!("Monolith/", env!("CARGO_PKG_VERSION"));
+
+/// The Microsoft Entra application this build signs in with, set by the
+/// `MONOLITH_MSA_CLIENT_ID` environment variable at build time.
+///
+/// The application must be a public client for personal Microsoft accounts
+/// with an `http://localhost` redirect, and Mojang must have approved it for
+/// the Minecraft services API.
+pub fn microsoft_client_id() -> Option<&'static str> {
+    option_env!("MONOLITH_MSA_CLIENT_ID")
+        .map(str::trim)
+        .filter(|id| !id.is_empty())
+}
+
+fn require_client_id() -> Result<&'static str, MinecraftAuthenticationError> {
+    microsoft_client_id().ok_or(MinecraftAuthenticationError::NoClientId)
+}
 
 pub struct RequestWithDate<T> {
     pub date: DateTime<Utc>,
     pub value: T,
 }
 
-// flow steps
+/// A token issued by Xbox Live or XSTS.
 #[derive(Serialize, Deserialize, Clone, Debug)]
 #[serde(rename_all = "PascalCase")]
-pub struct DeviceToken {
-    pub issue_instant: DateTime<Utc>,
-    pub not_after: DateTime<Utc>,
+pub struct XboxToken {
     pub token: String,
     pub display_claims: HashMap<String, serde_json::Value>,
 }
 
-#[tracing::instrument(skip(key))]
-pub async fn device_token(
-    key: &DeviceTokenKey,
-    current_date: DateTime<Utc>,
-) -> Result<RequestWithDate<DeviceToken>, MinecraftAuthenticationError> {
-    let res = send_signed_request(
-        None,
-        "https://device.auth.xboxlive.com/device/authenticate",
-        "/device/authenticate",
-        json!({
-            "Properties": {
-                "AuthMethod": "ProofOfPossession",
-                "Id": format!("{{{}}}", key.id.to_string().to_uppercase()),
-                "DeviceType": "Win32",
-                "Version": "10.16.0",
-                "ProofKey": {
-                    "kty": "EC",
-                    "x": key.x,
-                    "y": key.y,
-                    "crv": "P-256",
-                    "alg": "ES256",
-                    "use": "sig"
-                }
-            },
-            "RelyingParty": "http://auth.xboxlive.com",
-            "TokenType": "JWT"
-
-        }),
-        key,
-        MinecraftAuthStep::GetDeviceToken,
-        current_date,
-    )
-    .await?;
-
-    Ok(RequestWithDate {
-        date: res.current_date,
-        value: res.body,
-    })
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "PascalCase")]
-struct RedirectUri {
-    pub msa_oauth_redirect: String,
-}
-
-#[tracing::instrument(skip(key))]
-async fn sisu_authenticate(
-    token: &str,
-    challenge: &str,
-    key: &DeviceTokenKey,
-    current_date: DateTime<Utc>,
-) -> Result<(String, RequestWithDate<RedirectUri>), MinecraftAuthenticationError>
-{
-    let res = send_signed_request::<RedirectUri>(
-        None,
-        "https://sisu.xboxlive.com/authenticate",
-        "/authenticate",
-        json!({
-          "AppId": MICROSOFT_CLIENT_ID,
-          "DeviceToken": token,
-          "Offers": [
-            REQUESTED_SCOPE
-          ],
-          "Query": {
-            "code_challenge": challenge,
-            "code_challenge_method": "S256",
-            "state": generate_oauth_challenge(),
-            "prompt": "select_account"
-          },
-          "RedirectUri": AUTH_REPLY_URL,
-          "Sandbox": "RETAIL",
-          "TokenType": "code",
-          "TitleId": "1794566092",
-        }),
-        key,
-        MinecraftAuthStep::SisuAuthenticate,
-        current_date,
-    )
-    .await?;
-
-    let session_id = res
-        .headers
-        .get("X-SessionId")
-        .and_then(|x| x.to_str().ok())
-        .ok_or(MinecraftAuthenticationError::NoSessionId)?
-        .to_string();
-
-    Ok((
-        session_id,
-        RequestWithDate {
-            date: res.current_date,
-            value: res.body,
-        },
-    ))
-}
-
 #[derive(Deserialize)]
 struct OAuthToken {
-    // pub token_type: String,
     pub expires_in: u64,
-    // pub scope: String,
     pub access_token: String,
     pub refresh_token: String,
-    // pub user_id: String,
-    // pub foci: String,
 }
 
 #[tracing::instrument]
 async fn oauth_token(
     code: &str,
     verifier: &str,
+    redirect_uri: &str,
 ) -> Result<RequestWithDate<OAuthToken>, MinecraftAuthenticationError> {
-    let mut query = HashMap::new();
-    query.insert("client_id", MICROSOFT_CLIENT_ID);
-    query.insert("code", code);
-    query.insert("code_verifier", verifier);
-    query.insert("grant_type", "authorization_code");
-    query.insert("redirect_uri", AUTH_REPLY_URL);
-    query.insert("scope", REQUESTED_SCOPE);
-
-    let res = auth_retry(|| {
-        INSECURE_REQWEST_CLIENT
-            .post("https://login.live.com/oauth20_token.srf")
-            .header("Accept", "application/json")
-            .form(&query)
-            .send()
-    })
+    let client_id = require_client_id()?;
+    microsoft_token_request(
+        &[
+            ("client_id", client_id),
+            ("code", code),
+            ("code_verifier", verifier),
+            ("grant_type", "authorization_code"),
+            ("redirect_uri", redirect_uri),
+            ("scope", REQUESTED_SCOPE),
+        ],
+        MinecraftAuthStep::GetOAuthToken,
+    )
     .await
-    .map_err(|source| MinecraftAuthenticationError::Request {
-        source,
-        step: MinecraftAuthStep::GetOAuthToken,
-    })?;
-
-    let status = res.status();
-    let current_date = get_date_header(res.headers());
-    let text = res.text().await.map_err(|source| {
-        MinecraftAuthenticationError::Request {
-            source,
-            step: MinecraftAuthStep::GetOAuthToken,
-        }
-    })?;
-
-    let body = serde_json::from_str(&text).map_err(|source| {
-        MinecraftAuthenticationError::DeserializeResponse {
-            source,
-            raw: text,
-            step: MinecraftAuthStep::GetOAuthToken,
-            status_code: status,
-        }
-    })?;
-
-    Ok(RequestWithDate {
-        date: current_date,
-        value: body,
-    })
 }
 
 #[tracing::instrument]
 async fn oauth_refresh(
     refresh_token: &str,
 ) -> Result<RequestWithDate<OAuthToken>, MinecraftAuthenticationError> {
-    let mut query = HashMap::new();
-    query.insert("client_id", MICROSOFT_CLIENT_ID);
-    query.insert("refresh_token", refresh_token);
-    query.insert("grant_type", "refresh_token");
-    query.insert("redirect_uri", AUTH_REPLY_URL);
-    query.insert("scope", REQUESTED_SCOPE);
+    let client_id = require_client_id()?;
+    microsoft_token_request(
+        &[
+            ("client_id", client_id),
+            ("refresh_token", refresh_token),
+            ("grant_type", "refresh_token"),
+            ("scope", REQUESTED_SCOPE),
+        ],
+        MinecraftAuthStep::RefreshOAuthToken,
+    )
+    .await
+}
 
+async fn microsoft_token_request(
+    form: &[(&str, &str)],
+    step: MinecraftAuthStep,
+) -> Result<RequestWithDate<OAuthToken>, MinecraftAuthenticationError> {
     let res = auth_retry(|| {
         INSECURE_REQWEST_CLIENT
-            .post("https://login.live.com/oauth20_token.srf")
+            .post(MICROSOFT_TOKEN_URL)
             .header("Accept", "application/json")
-            .form(&query)
+            .form(form)
             .send()
     })
     .await
-    .map_err(|source| MinecraftAuthenticationError::Request {
-        source,
-        step: MinecraftAuthStep::RefreshOAuthToken,
-    })?;
+    .map_err(|source| MinecraftAuthenticationError::Request { source, step })?;
 
-    let status = res.status();
-    let current_date = get_date_header(res.headers());
-    let text = res.text().await.map_err(|source| {
-        MinecraftAuthenticationError::Request {
-            source,
-            step: MinecraftAuthStep::RefreshOAuthToken,
-        }
-    })?;
-
-    let body = serde_json::from_str(&text).map_err(|source| {
-        MinecraftAuthenticationError::DeserializeResponse {
-            source,
-            raw: text,
-            step: MinecraftAuthStep::RefreshOAuthToken,
-            status_code: status,
-        }
-    })?;
-
-    Ok(RequestWithDate {
-        date: current_date,
-        value: body,
-    })
+    let date = get_date_header(res.headers());
+    let value = read_json_response(res, step).await?;
+    Ok(RequestWithDate { date, value })
 }
 
-#[derive(Deserialize, Debug)]
-#[serde(rename_all = "PascalCase")]
-struct SisuAuthorize {
-    // pub authorization_token: DeviceToken,
-    // pub device_token: String,
-    // pub sandbox: String,
-    pub title_token: DeviceToken,
-    pub user_token: DeviceToken,
-    // pub web_page: String,
-}
-
-#[tracing::instrument(skip(key))]
-async fn sisu_authorize(
-    session_id: Option<&str>,
+/// Exchanges a Microsoft access token for an Xbox Live user token.
+#[tracing::instrument(skip(access_token))]
+async fn xbox_user_authenticate(
     access_token: &str,
-    device_token: &str,
-    key: &DeviceTokenKey,
-    current_date: DateTime<Utc>,
-) -> Result<RequestWithDate<SisuAuthorize>, MinecraftAuthenticationError> {
-    let res = send_signed_request(
-        None,
-        "https://sisu.xboxlive.com/authorize",
-        "/authorize",
+) -> Result<XboxToken, MinecraftAuthenticationError> {
+    xbox_request(
+        "https://user.auth.xboxlive.com/user/authenticate",
         json!({
-            "AccessToken": format!("t={access_token}"),
-            "AppId": MICROSOFT_CLIENT_ID,
-            "DeviceToken": device_token,
-            "ProofKey": {
-                "kty": "EC",
-                "x": key.x,
-                "y": key.y,
-                "crv": "P-256",
-                "alg": "ES256",
-                "use": "sig"
+            "Properties": {
+                "AuthMethod": "RPS",
+                "SiteName": "user.auth.xboxlive.com",
+                "RpsTicket": format!("d={access_token}"),
             },
-            "Sandbox": "RETAIL",
-            "SessionId": session_id,
-            "SiteName": "user.auth.xboxlive.com",
-            "RelyingParty": "http://xboxlive.com",
-            "UseModernGamertag": true
+            "RelyingParty": "http://auth.xboxlive.com",
+            "TokenType": "JWT",
         }),
-        key,
-        MinecraftAuthStep::SisuAuthorize,
-        current_date,
+        MinecraftAuthStep::XboxUserAuthenticate,
     )
-    .await?;
-
-    Ok(RequestWithDate {
-        date: res.current_date,
-        value: res.body,
-    })
+    .await
 }
 
-#[tracing::instrument(skip(key))]
+#[tracing::instrument(skip(user_token))]
 async fn xsts_authorize(
-    authorize: SisuAuthorize,
-    device_token: &str,
-    key: &DeviceTokenKey,
-    current_date: DateTime<Utc>,
-) -> Result<RequestWithDate<DeviceToken>, MinecraftAuthenticationError> {
-    let res = send_signed_request(
-        None,
+    user_token: XboxToken,
+) -> Result<XboxToken, MinecraftAuthenticationError> {
+    xbox_request(
         "https://xsts.auth.xboxlive.com/xsts/authorize",
-        "/xsts/authorize",
         json!({
-            "RelyingParty": "rp://api.minecraftservices.com/",
-            "TokenType": "JWT",
             "Properties": {
                 "SandboxId": "RETAIL",
-                "UserTokens": [authorize.user_token.token],
-                "DeviceToken": device_token,
-                "TitleToken": authorize.title_token.token,
+                "UserTokens": [user_token.token],
             },
+            "RelyingParty": "rp://api.minecraftservices.com/",
+            "TokenType": "JWT",
         }),
-        key,
         MinecraftAuthStep::XstsAuthorize,
-        current_date,
     )
-    .await?;
+    .await
+}
 
-    Ok(RequestWithDate {
-        date: res.current_date,
-        value: res.body,
+async fn xbox_request(
+    url: &str,
+    body: serde_json::Value,
+    step: MinecraftAuthStep,
+) -> Result<XboxToken, MinecraftAuthenticationError> {
+    let res = auth_retry(|| {
+        INSECURE_REQWEST_CLIENT
+            .post(url)
+            .header("Accept", "application/json")
+            .header("x-xbl-contract-version", "1")
+            .json(&body)
+            .send()
     })
+    .await
+    .map_err(|source| MinecraftAuthenticationError::Request { source, step })?;
+
+    read_json_response(res, step).await
 }
 
 #[derive(Deserialize)]
 struct MinecraftToken {
-    // pub username: String,
     pub access_token: String,
-    // pub token_type: String,
-    // pub expires_in: u64,
 }
 
-#[tracing::instrument]
+#[tracing::instrument(skip(token))]
 async fn minecraft_token(
-    token: DeviceToken,
+    token: XboxToken,
 ) -> Result<MinecraftToken, MinecraftAuthenticationError> {
     let uhs = token
         .display_claims
@@ -1375,37 +1071,40 @@ async fn minecraft_token(
         .ok_or(MinecraftAuthenticationError::NoUserHash)?;
 
     let token = token.token;
+    let step = MinecraftAuthStep::MinecraftToken;
 
     let res = auth_retry(|| {
         INSECURE_REQWEST_CLIENT
-            .post("https://api.minecraftservices.com/launcher/login")
+            .post(
+                "https://api.minecraftservices.com/authentication/login_with_xbox",
+            )
             .header("Accept", "application/json")
             .header("User-Agent", MINECRAFT_SERVICES_USER_AGENT)
             .json(&json!({
-                "platform": "PC_LAUNCHER",
-                "xtoken": format!("XBL3.0 x={uhs};{token}"),
+                "identityToken": format!("XBL3.0 x={uhs};{token}"),
             }))
             .send()
     })
     .await
-    .map_err(|source| MinecraftAuthenticationError::Request {
-        source,
-        step: MinecraftAuthStep::MinecraftToken,
-    })?;
+    .map_err(|source| MinecraftAuthenticationError::Request { source, step })?;
 
+    read_json_response(res, step).await
+}
+
+async fn read_json_response<T: DeserializeOwned>(
+    res: Response,
+    step: MinecraftAuthStep,
+) -> Result<T, MinecraftAuthenticationError> {
     let status = res.status();
     let text = res.text().await.map_err(|source| {
-        MinecraftAuthenticationError::Request {
-            source,
-            step: MinecraftAuthStep::MinecraftToken,
-        }
+        MinecraftAuthenticationError::Request { source, step }
     })?;
 
     serde_json::from_str(&text).map_err(|source| {
         MinecraftAuthenticationError::DeserializeResponse {
             source,
             raw: text,
-            step: MinecraftAuthStep::MinecraftToken,
+            step,
             status_code: status,
         }
     })
@@ -1717,129 +1416,6 @@ where
     }
 
     resp
-}
-
-pub struct DeviceTokenKey {
-    pub id: Uuid,
-    pub key: SigningKey,
-    pub x: String,
-    pub y: String,
-}
-
-#[tracing::instrument]
-fn generate_key() -> Result<DeviceTokenKey, MinecraftAuthenticationError> {
-    let uuid = Uuid::new_v4();
-
-    let signing_key = SigningKey::generate_from_rng(&mut rand::rng());
-    let public_key = VerifyingKey::from(&signing_key);
-
-    let encoded_point = public_key.to_sec1_point(false);
-
-    Ok(DeviceTokenKey {
-        id: uuid,
-        key: signing_key,
-        x: BASE64_URL_SAFE_NO_PAD.encode(
-            encoded_point
-                .x()
-                .ok_or(MinecraftAuthenticationError::ReadingPublicKey)?,
-        ),
-        y: BASE64_URL_SAFE_NO_PAD.encode(
-            encoded_point
-                .y()
-                .ok_or(MinecraftAuthenticationError::ReadingPublicKey)?,
-        ),
-    })
-}
-
-struct SignedRequestResponse<T> {
-    pub headers: HeaderMap,
-    pub current_date: DateTime<Utc>,
-    pub body: T,
-}
-
-#[tracing::instrument(skip(key))]
-async fn send_signed_request<T: DeserializeOwned>(
-    authorization: Option<&str>,
-    url: &str,
-    url_path: &str,
-    raw_body: serde_json::Value,
-    key: &DeviceTokenKey,
-    step: MinecraftAuthStep,
-    current_date: DateTime<Utc>,
-) -> Result<SignedRequestResponse<T>, MinecraftAuthenticationError> {
-    let auth = authorization.map_or(Vec::new(), |v| v.as_bytes().to_vec());
-
-    let body = serde_json::to_vec(&raw_body).map_err(|source| {
-        MinecraftAuthenticationError::SerializeBody { source, step }
-    })?;
-    let time: u128 =
-        { ((current_date.timestamp() as u128) + 11644473600) * 10000000 };
-
-    let mut buffer = Vec::new();
-    buffer.extend_from_slice(&1_u32.to_be_bytes()[..]);
-    buffer.push(0_u8);
-    buffer.extend_from_slice(&(time as u64).to_be_bytes()[..]);
-    buffer.push(0_u8);
-    buffer.extend_from_slice("POST".as_bytes());
-    buffer.push(0_u8);
-    buffer.extend_from_slice(url_path.as_bytes());
-    buffer.push(0_u8);
-    buffer.extend_from_slice(&auth);
-    buffer.push(0_u8);
-    buffer.extend_from_slice(&body);
-    buffer.push(0_u8);
-
-    let ecdsa_sig: Signature = key.key.sign(&buffer);
-
-    let mut sig_buffer = Vec::new();
-    sig_buffer.extend_from_slice(&1_i32.to_be_bytes()[..]);
-    sig_buffer.extend_from_slice(&(time as u64).to_be_bytes()[..]);
-    sig_buffer.extend_from_slice(&ecdsa_sig.to_bytes());
-
-    let signature = BASE64_STANDARD.encode(&sig_buffer);
-
-    let res = auth_retry(|| {
-        let mut request = INSECURE_REQWEST_CLIENT
-            .post(url)
-            .header("Content-Type", "application/json; charset=utf-8")
-            .header("Accept", "application/json")
-            .header("Signature", &signature);
-
-        if url != "https://sisu.xboxlive.com/authorize" {
-            request = request.header("x-xbl-contract-version", "1");
-        }
-
-        if let Some(auth) = authorization {
-            request = request.header("Authorization", auth);
-        }
-
-        request.body(body.clone()).send()
-    })
-    .await
-    .map_err(|source| MinecraftAuthenticationError::Request { source, step })?;
-
-    let status = res.status();
-    let headers = res.headers().clone();
-
-    let current_date = get_date_header(&headers);
-
-    let body = res.text().await.map_err(|source| {
-        MinecraftAuthenticationError::Request { source, step }
-    })?;
-
-    let body = serde_json::from_str(&body).map_err(|source| {
-        MinecraftAuthenticationError::DeserializeResponse {
-            source,
-            raw: body,
-            step,
-            status_code: status,
-        }
-    })?;
-    Ok(SignedRequestResponse {
-        headers,
-        current_date,
-        body,
-    })
 }
 
 #[tracing::instrument]

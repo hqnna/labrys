@@ -22,11 +22,10 @@ pub async fn check_reachable() -> crate::Result<()> {
     Ok(())
 }
 
+/// Starts a Microsoft sign-in that redirects back to `redirect_uri`.
 #[tracing::instrument]
-pub async fn begin_login() -> crate::Result<MinecraftLoginFlow> {
-    let state = State::get().await?;
-
-    crate::state::login_begin(&state.pool).await
+pub fn begin_login(redirect_uri: &str) -> crate::Result<MinecraftLoginFlow> {
+    crate::state::login_begin(redirect_uri)
 }
 
 #[tracing::instrument]
@@ -48,6 +47,17 @@ pub async fn finish_login(
     }
 
     Ok(credentials)
+}
+
+/// A readable reason for a failed Microsoft sign-in, when the services gave one.
+pub fn sign_in_failure_reason(error: &crate::Error) -> Option<String> {
+    let error = error.downcast_ref::<crate::state::MinecraftAuthenticationError>()?;
+    if error.is_unapproved_app() {
+        return Some(
+            "Mojang hasn't approved this Microsoft application for Minecraft yet. Apply at https://aka.ms/mce-reviewappid, or rebuild Monolith with MONOLITH_MSA_CLIENT_ID set to an approved application.".into(),
+        );
+    }
+    error.service_message()
 }
 
 #[tracing::instrument]

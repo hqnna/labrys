@@ -2,6 +2,7 @@
 
 mod assets;
 mod backend;
+mod oauth;
 mod router;
 mod shell;
 mod pages;

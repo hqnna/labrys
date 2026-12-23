@@ -7,6 +7,7 @@ use std::sync::Arc;
 use anyhow::Result;
 use futures::StreamExt as _;
 use gpui::{App, AppContext as _, Context, Entity, EventEmitter};
+use theseus::cache;
 use theseus::event::{AppEvent, LoadingPayload, ProcessPayloadType};
 use theseus::install::InstallJobSnapshot;
 use theseus::prelude::*;
@@ -29,6 +30,9 @@ pub struct Store {
     pub settings: Option<Settings>,
     pub mc_accounts: Vec<Credentials>,
     pub modrinth: Option<ModrinthCredentials>,
+    pub mr_accounts: Vec<ModrinthCredentials>,
+    /// Profiles of the stored Modrinth accounts, by user ID.
+    pub mr_users: HashMap<String, User>,
     pub onboarding: Option<OnboardingChecklist>,
     pub loading: HashMap<String, LoadingPayload>,
     pub jobs: HashMap<String, Arc<InstallJobSnapshot>>,
@@ -136,10 +140,23 @@ impl Store {
 
     pub fn refresh_accounts(&mut self, cx: &mut Context<Self>) {
         self.load(
-            async { Ok((minecraft_auth::users().await?, mr_auth::get_credentials().await?)) },
-            |store, (users, modrinth)| {
+            async {
+                let mut users = minecraft_auth::users().await?;
+                users.sort_by_key(|user| user.offline_profile.name.to_lowercase());
+                let modrinth = mr_auth::get_credentials().await?;
+                let mr_accounts = mr_auth::get_all().await?;
+                let ids: Vec<&str> = mr_accounts.iter().map(|creds| creds.user_id.as_str()).collect();
+                let mr_users = cache::get_user_many(&ids, None).await.unwrap_or_else(|error| {
+                    tracing::warn!("Failed to load Modrinth account profiles: {error:#}");
+                    Vec::new()
+                });
+                Ok((users, modrinth, mr_accounts, mr_users))
+            },
+            |store, (users, modrinth, mr_accounts, mr_users)| {
                 store.mc_accounts = users;
                 store.modrinth = modrinth;
+                store.mr_accounts = mr_accounts;
+                store.mr_users = mr_users.into_iter().map(|user| (user.id.clone(), user)).collect();
             },
             cx,
         );
@@ -147,6 +164,11 @@ impl Store {
 
     pub fn active_account(&self) -> Option<&Credentials> {
         self.mc_accounts.iter().find(|c| c.active).or(self.mc_accounts.first())
+    }
+
+    /// The signed-in Modrinth user's profile, once loaded.
+    pub fn modrinth_user(&self) -> Option<&User> {
+        self.modrinth.as_ref().and_then(|creds| self.mr_users.get(&creds.user_id))
     }
 
     pub fn instance(&self, id: &str) -> Option<&InstanceMetadata> {

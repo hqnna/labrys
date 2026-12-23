@@ -39,10 +39,10 @@ pub fn install_crypto_provider() {
 
 pub fn launcher_user_agent() -> String {
     const LAUNCHER_BASE_USER_AGENT: &str =
-        concat!("modrinth/theseus/", env!("CARGO_PKG_VERSION"),);
+        concat!("monolith/", env!("CARGO_PKG_VERSION"),);
 
     format!(
-        "{} ({}; support@modrinth.com)",
+        "{} ({})",
         LAUNCHER_BASE_USER_AGENT,
         std::env::consts::OS
     )
