@@ -1,14 +1,15 @@
 //! `ImageViewerEditor` in view mode: the full-window image with its name and date, previous and
-//! next, copy, show in folder, delete, and close.
+//! next, edit, copy, show in folder, delete, and close. In edit mode it hosts the `ImageEditor`.
 
 use chrono::Local;
-use gpui::{
+use gpui::{AppContext as _,
     Context, Entity, FocusHandle, FontWeight, InteractiveElement, IntoElement, KeyDownEvent, ObjectFit, ParentElement,
     Render, StatefulInteractiveElement, Styled, StyledImage as _, Window, div, img, prelude::FluentBuilder as _, px,
 };
-use theseus::instance::InstanceScreenshot;
+use theseus::instance::{InstanceScreenshot, ScreenshotKey};
 
-use super::ScreenshotsPage;
+use super::editor::{EditorEvent, ImageEditor};
+use super::{ScreenshotsPage, key_of};
 use crate::theme::ActiveTheme as _;
 use crate::ui::{Button, ButtonKind, TextSize as _, close_modal};
 
@@ -18,12 +19,54 @@ pub struct Viewer {
     index: usize,
     global: bool,
     focus: FocusHandle,
+    editor: Option<(Entity<ImageEditor>, gpui::Subscription)>,
+    /// Opened straight into the editor, so cancelling closes the viewer (`closeAfterEditing`).
+    close_on_cancel: bool,
+    /// The saved edit to show once the page has reloaded.
+    pending: Option<ScreenshotKey>,
 }
 
 impl Viewer {
     pub fn new(page: Entity<ScreenshotsPage>, items: Vec<InstanceScreenshot>, index: usize, global: bool, cx: &mut Context<Self>) -> Self {
-        cx.observe(&page, |_, _, cx| cx.notify()).detach();
-        Self { page, items, index, global, focus: cx.focus_handle() }
+        cx.observe(&page, |this: &mut Self, page, cx| {
+            if let Some(key) = this.pending.clone() {
+                let list = page.read(cx).filtered(cx);
+                if let Some(index) = list.iter().position(|s| key_of(s) == key) {
+                    this.items = list;
+                    this.index = index;
+                    this.pending = None;
+                }
+            }
+            cx.notify()
+        })
+        .detach();
+        Self { page, items, index, global, focus: cx.focus_handle(), editor: None, close_on_cancel: false, pending: None }
+    }
+
+    /// `beginEditing`.
+    pub fn edit(&mut self, close_on_cancel: bool, cx: &mut Context<Self>) {
+        let Some(item) = self.items.get(self.index).cloned() else { return };
+        let editor = cx.new(|cx| ImageEditor::new(item, cx));
+        let subscription = cx.subscribe(&editor, |this, _, event: &EditorEvent, cx| match event {
+            EditorEvent::Cancel => {
+                this.editor = None;
+                if this.close_on_cancel {
+                    close_modal(cx);
+                }
+                cx.notify();
+            }
+            EditorEvent::Saved(saved) => {
+                this.editor = None;
+                this.close_on_cancel = false;
+                this.pending = Some(key_of(saved));
+                let saved = saved.clone();
+                this.page.update(cx, |page, cx| page.edit_saved(&saved, cx));
+                cx.notify();
+            }
+        });
+        self.close_on_cancel = close_on_cancel;
+        self.editor = Some((editor, subscription));
+        cx.notify();
     }
 
     fn step(&mut self, delta: isize, cx: &mut Context<Self>) {
@@ -38,7 +81,8 @@ impl Viewer {
 impl Render for Viewer {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = cx.theme().clone();
-        if !self.focus.is_focused(window) {
+        let editor = self.editor.as_ref().map(|(editor, _)| editor.clone());
+        if editor.is_none() && !self.focus.is_focused(window) {
             window.focus(&self.focus, cx);
         }
         let viewport = window.viewport_size();
@@ -61,23 +105,27 @@ impl Render for Viewer {
             .h(viewport.height)
             .bg(gpui::hsla(0., 0., 0., 0.95))
             .on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| match event.keystroke.key.as_str() {
+                _ if this.editor.is_some() => {}
                 "left" => this.step(-1, cx),
                 "right" => this.step(1, cx),
                 _ => {}
             }))
-            .on_click(|_, _, cx| close_modal(cx))
-            .child(
-                div()
-                    .absolute()
-                    .left(px(24.))
-                    .right(px(24.))
-                    .top(px(76.))
-                    .bottom(px(92.))
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .child(img(item.path.clone()).size_full().object_fit(ObjectFit::Contain)),
-            )
+            .when(editor.is_none(), |el| el.on_click(|_, _, cx| close_modal(cx)))
+            .when(editor.is_none(), |el| {
+                el.child(
+                    div()
+                        .absolute()
+                        .left(px(24.))
+                        .right(px(24.))
+                        .top(px(76.))
+                        .bottom(px(92.))
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .child(img(item.path.clone()).size_full().object_fit(ObjectFit::Contain)),
+                )
+            })
+            .children(editor.clone())
             .child(
                 div()
                     .absolute()
@@ -96,7 +144,7 @@ impl Render for Viewer {
                     )
                     .child(div().mt(px(4.)).text_xs_tw().text_color(gpui::white()).truncate().child(description)),
             )
-            .child(
+            .when(editor.is_none(), |el| el.child(
                 div().absolute().left_0().right_0().bottom(px(24.)).flex().justify_center().child(
                     div()
                         .id("viewer-bar")
@@ -135,6 +183,11 @@ impl Render for Viewer {
                             .child(divider())
                         })
                         .child(
+                            Button::icon_button("viewer-edit", "edit", "Edit")
+                                .kind(ButtonKind::Quiet(None))
+                                .on_click(cx.listener(|this, _, _, cx| this.edit(false, cx))),
+                        )
+                        .child(
                             Button::icon_button(
                                 "viewer-copy",
                                 if copied { "check" } else { "clipboard-copy" },
@@ -171,7 +224,7 @@ impl Render for Viewer {
                                 .on_click(|_, _, cx| close_modal(cx)),
                         ),
                 ),
-            )
+            ))
             .into_any_element()
     }
 }

@@ -3,6 +3,7 @@
 //! grouped by date, instance or custom group, with selection, a viewer, copy, show in folder,
 //! export, and delete.
 
+mod editor;
 mod viewer;
 
 use std::collections::{HashMap, HashSet};
@@ -15,7 +16,7 @@ use gpui::{
     Anchor, AnyElement, App, AppContext as _, ClickEvent, ClipboardItem, Context, Entity, FontWeight, Image,
     ImageFormat, InteractiveElement, IntoElement, MouseButton, ObjectFit, ParentElement, Render, SharedString,
     StatefulInteractiveElement, Styled, StyledImage as _, Window, div, img, linear_color_stop, linear_gradient,
-    prelude::FluentBuilder as _, px,
+    prelude::FluentBuilder as _, px, AnimationExt as _,
 };
 use theseus::event::{AppEvent, InstancePayloadType};
 use theseus::instance::{InstanceScreenshot, ScreenshotGroup, ScreenshotKey};
@@ -113,6 +114,9 @@ pub struct ScreenshotsPage {
     /// `activeDropGroupId`.
     drop_group: Option<String>,
     hover_open_generation: u64,
+    /// `highlightedScreenshotId`: a just-saved edit, pulsing for a moment.
+    highlighted: Option<ScreenshotKey>,
+    highlight_generation: u64,
 }
 
 /// `MAX_INSTANCE_GROUP_NAME_LENGTH`.
@@ -268,6 +272,8 @@ impl ScreenshotsPage {
             copied: HashSet::new(),
             busy: false,
             editing: None,
+            highlighted: None,
+            highlight_generation: 0,
             drag: None,
             drop_group: None,
             hover_open_generation: 0,
@@ -310,6 +316,13 @@ impl ScreenshotsPage {
                         this.shots = shots;
                         this.groups = groups;
                         this.error = None;
+                        if let Some(key) = this.highlighted.clone() {
+                            let list = this.filtered(cx);
+                            let searching = !this.search.read(cx).text().trim().is_empty();
+                            if let Some(group) = this.grouped(&list, searching).into_iter().find(|g| g.shots.iter().any(|s| key_of(s) == key)) {
+                                this.collapsed.remove(&group.id);
+                            }
+                        }
                     }
                     Err(error) => this.error = Some(format!("{error:#}")),
                 }
@@ -899,19 +912,54 @@ impl ScreenshotsPage {
         open_modal(modal, cx);
     }
 
-    fn open_viewer(&mut self, shot: &InstanceScreenshot, cx: &mut Context<Self>) {
+    fn open_viewer(&mut self, shot: &InstanceScreenshot, cx: &mut Context<Self>) -> Option<Entity<viewer::Viewer>> {
         let list = self.filtered(cx);
-        let Some(index) = list.iter().position(|s| key_of(s) == key_of(shot)) else { return };
+        let index = list.iter().position(|s| key_of(s) == key_of(shot))?;
         let page = cx.entity();
         let global = self.global();
         let viewer = cx.new(|cx| viewer::Viewer::new(page, list, index, global, cx));
-        open_modal(viewer, cx);
+        open_modal(viewer.clone(), cx);
+        Some(viewer)
+    }
+
+    /// `editScreenshot`: the viewer opened straight into edit mode.
+    fn open_editor(&mut self, shot: &InstanceScreenshot, cx: &mut Context<Self>) {
+        crate::ui::close_menu(cx);
+        if let Some(viewer) = self.open_viewer(shot, cx) {
+            viewer.update(cx, |viewer, cx| viewer.edit(true, cx));
+        }
+    }
+
+    /// `saveEditMutation.onSuccess`: reload, then reveal and highlight the saved screenshot.
+    pub(super) fn edit_saved(&mut self, saved: &InstanceScreenshot, cx: &mut Context<Self>) {
+        cx.remove_asset::<gpui::ImgResourceLoader>(&gpui::Resource::Path(saved.path.clone().into()));
+        self.highlighted = Some(key_of(saved));
+        self.highlight_generation += 1;
+        let generation = self.highlight_generation;
+        self.reload(cx);
+        cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(std::time::Duration::from_millis(2400)).await;
+            let _ = this.update(cx, |this, cx| {
+                if this.highlight_generation == generation {
+                    this.highlighted = None;
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
     }
 
     fn more_menu(&mut self, shot: &InstanceScreenshot, position: gpui::Point<gpui::Pixels>, context: bool, cx: &mut Context<Self>) {
         let weak = cx.weak_entity();
         let mut items = Vec::new();
         if context {
+            let (w, s) = (weak.clone(), shot.clone());
+            items.push(
+                MenuItem::new("Edit", move |_, cx| {
+                    let _ = w.update(cx, |this, cx| this.open_editor(&s, cx));
+                })
+                .icon("edit"),
+            );
             let (w, s) = (weak.clone(), shot.clone());
             items.push(
                 MenuItem::new("Copy image", move |_, cx| {
@@ -1077,7 +1125,8 @@ impl ScreenshotsPage {
         } else {
             shot.created_at.with_timezone(&Local).format("%b %-d, %Y, %-I:%M %p").to_string()
         };
-        let (s1, s2, s3, s4, s5) = (shot.clone(), shot.clone(), shot.clone(), shot.clone(), shot.clone());
+        let (s1, s2, s3, s4, s5, s6) = (shot.clone(), shot.clone(), shot.clone(), shot.clone(), shot.clone(), shot.clone());
+        let highlighted = self.highlighted.as_ref() == Some(&key);
         let can_drag = self.prefs.group == GroupBy::Custom || (self.global() && self.prefs.group == GroupBy::Instance);
         let dragged = self.drag.as_ref().is_some_and(|keys| keys.contains(&key));
         div()
@@ -1105,9 +1154,18 @@ impl ScreenshotsPage {
             .rounded(px(12.))
             .overflow_hidden()
             .border_1()
-            .border_color(if selected { t.contrast } else { t.surface_5 })
+            .border_color(if highlighted {
+                t.brand
+            } else if selected {
+                t.contrast
+            } else {
+                t.surface_5
+            })
             .bg(t.surface_4)
             .shadow(vec![gpui::BoxShadow::new(px(0.), px(1.), gpui::hsla(0., 0., 0., 0.05)).blur_radius(px(2.))])
+            .when(highlighted, |el| {
+                el.shadow(vec![gpui::BoxShadow::new(px(0.), px(0.), t.brand).spread_radius(px(2.))])
+            })
             .when(!can_drag, |el| el.cursor_pointer())
             .on_click(cx.listener(move |this, event: &ClickEvent, _, cx| {
                 if !this.selected.is_empty() || event.modifiers().shift {
@@ -1162,6 +1220,14 @@ impl ScreenshotsPage {
                                 .flex_none()
                                 .gap(px(4.))
                                 .child(
+                                    Button::icon_button(SharedString::from(format!("{group}-edit")), "edit", "Edit screenshot")
+                                        .kind(ButtonKind::Base)
+                                        .on_click(cx.listener(move |this, _, _, cx| {
+                                            cx.stop_propagation();
+                                            this.open_editor(&s6, cx);
+                                        })),
+                                )
+                                .child(
                                     Button::icon_button(
                                         SharedString::from(format!("{group}-copy")),
                                         if copied { "check" } else { "clipboard-copy" },
@@ -1215,7 +1281,19 @@ impl ScreenshotsPage {
                             }),
                     ),
             )
-            .into_any_element()
+            .map(|card| {
+                if highlighted {
+                    // `animate-pulse`: opacity 1 → 0.5 → 1 every 2s.
+                    card.with_animation(
+                        SharedString::from(format!("{group}-pulse")),
+                        gpui::Animation::new(std::time::Duration::from_secs(2)).repeat(),
+                        |card, delta| card.opacity(1. - 0.5 * (delta * std::f32::consts::PI).sin()),
+                    )
+                    .into_any_element()
+                } else {
+                    card.into_any_element()
+                }
+            })
     }
 
     fn section(&self, group: &Group, width: gpui::Pixels, cols: usize, searching: bool, cx: &mut Context<Self>) -> AnyElement {
