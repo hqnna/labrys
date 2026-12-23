@@ -7,6 +7,7 @@ mod header;
 mod logs;
 mod screenshots;
 pub mod settings;
+mod share;
 mod worlds;
 
 pub use settings::open as instance_settings;
@@ -35,6 +36,9 @@ pub struct InstancePage {
     screenshots: Option<Entity<screenshots::ScreenshotsTab>>,
     worlds: Option<Entity<worlds::WorldsTab>>,
     logs: Option<Entity<logs::LogsTab>>,
+    share: Option<Entity<share::ShareTab>>,
+    /// `can_active_user_use_shared_instances`, once known.
+    can_share: bool,
     /// Set while `instance::run` is pending ("Starting...").
     starting: bool,
     /// Set after Stop is clicked until the process is gone ("Stopping...").
@@ -61,11 +65,27 @@ impl InstancePage {
             screenshots: None,
             worlds: None,
             logs: None,
+            share: None,
+            can_share: false,
             starting: false,
             stopping: false,
         };
         page.ensure_tab(cx);
+        page.check_sharing(cx);
         page
+    }
+
+    /// Asks theseus whether the signed-in Modrinth user may use shared instances (the Share tab).
+    fn check_sharing(&mut self, cx: &mut Context<Self>) {
+        let task = crate::backend::run(async { Ok(theseus::instance::can_active_user_use_shared_instances().await?) });
+        cx.spawn(async move |this, cx| {
+            let can = task.await.unwrap_or(false);
+            this.update(cx, |this, cx| {
+                this.can_share = can;
+                cx.notify();
+            })
+        })
+        .detach();
     }
 
     /// Whether this page can show `route` itself (e.g. a tab change), instead of being rebuilt.
@@ -105,6 +125,11 @@ impl InstancePage {
                     self.logs = Some(cx.new(|cx| logs::LogsTab::new(id, cx)));
                 }
             }
+            InstanceTab::Share => {
+                if self.share.is_none() {
+                    self.share = Some(cx.new(|cx| share::ShareTab::new(id, cx)));
+                }
+            }
         }
     }
 
@@ -125,7 +150,7 @@ impl InstancePage {
     }
 
     /// The tabs shown on instance pages, per the app's "show … tab" settings.
-    fn visible_tabs(store: &Store) -> Vec<(InstanceTab, &'static str, &'static str)> {
+    fn visible_tabs(store: &Store, id: &str, can_share: bool) -> Vec<(InstanceTab, &'static str, &'static str)> {
         let (files, screenshots, worlds) = store
             .settings
             .as_ref()
@@ -142,6 +167,19 @@ impl InstancePage {
             tabs.push((InstanceTab::Worlds, "Quickplay", "play"));
         }
         tabs.push((InstanceTab::Logs, "Logs", "terminal-square"));
+        // The original shows Share to owners of local or owned shared instances, never for server projects.
+        let shareable = store.instance(id).is_some_and(|meta| {
+            !meta.quarantined
+                && meta.shared_instance.as_ref().is_none_or(|s| s.role != theseus::prelude::SharedInstanceRole::Member)
+                && !matches!(
+                    meta.link,
+                    theseus::prelude::InstanceLink::ServerProject { .. }
+                        | theseus::prelude::InstanceLink::ServerProjectModpack { .. }
+                )
+        });
+        if can_share && shareable {
+            tabs.push((InstanceTab::Share, "Share", "user-plus"));
+        }
         tabs
     }
 
@@ -204,7 +242,7 @@ impl Render for InstancePage {
         let Some(meta) = store.instance(&self.id).cloned() else {
             return div().id("instance-page").size_full().into_any_element();
         };
-        let tabs = Self::visible_tabs(store);
+        let tabs = Self::visible_tabs(store, &self.id, self.can_share);
         // A hidden tab falls back to Content, like the original's redirect.
         if !tabs.iter().any(|(tab, ..)| *tab == self.tab) {
             self.tab = InstanceTab::Content;
@@ -237,6 +275,7 @@ impl Render for InstancePage {
             }
             InstanceTab::Worlds => self.worlds.clone().map(|e| e.into_any_element()).unwrap_or_else(|| div().into_any_element()),
             InstanceTab::Logs => self.logs.clone().map(|e| e.into_any_element()).unwrap_or_else(|| div().into_any_element()),
+            InstanceTab::Share => self.share.clone().map(|e| e.into_any_element()).unwrap_or_else(|| div().into_any_element()),
         };
 
         let selection_bar = match self.tab {

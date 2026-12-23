@@ -28,6 +28,7 @@ pub enum InstanceTab {
     Screenshots,
     Worlds,
     Logs,
+    Share,
 }
 
 impl Route {
