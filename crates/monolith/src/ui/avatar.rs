@@ -36,11 +36,12 @@ pub struct Avatar {
     circle: bool,
     tint_by: Option<SharedString>,
     raised: bool,
+    grayscale: bool,
 }
 
 impl Avatar {
     pub fn new(source: AvatarSource, size: Pixels) -> Self {
-        Self { source, size, radius: None, circle: false, tint_by: None, raised: false }
+        Self { source, size, radius: None, circle: false, tint_by: None, raised: false, grayscale: false }
     }
 
     pub fn circle(mut self) -> Self {
@@ -60,6 +61,12 @@ impl Avatar {
 
     pub fn raised(mut self) -> Self {
         self.raised = true;
+        self
+    }
+
+    /// Draws the image in grayscale, like the `grayscale` class on offline friends.
+    pub fn grayscale(mut self, grayscale: bool) -> Self {
+        self.grayscale = grayscale;
         self
     }
 }
@@ -123,6 +130,7 @@ impl RenderOnce for Avatar {
                     .size(size)
                     .rounded(radius)
                     .object_fit(gpui::ObjectFit::Contain)
+                    .grayscale(self.grayscale)
                     .with_fallback(fallback)
                     .into_any_element(),
                 None => fallback(),

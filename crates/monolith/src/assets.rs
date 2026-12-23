@@ -11,6 +11,8 @@ use gpui::{App, AssetSource, SharedString};
 #[include = "brand/*.svg"]
 #[include = "fonts/**/*.otf"]
 #[include = "instance-icons/*.png"]
+#[include = "illustrations/*.png"]
+#[include = "badges/*.svg"]
 pub struct Assets;
 
 impl AssetSource for Assets {

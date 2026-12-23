@@ -37,6 +37,9 @@ pub struct Store {
     pub loading: HashMap<String, LoadingPayload>,
     pub jobs: HashMap<String, Arc<InstallJobSnapshot>>,
     pub offline: bool,
+    /// Bumped by `Friend` events: friend requests (the list changed) and status updates.
+    pub friend_requests_seen: u64,
+    pub friend_statuses_seen: u64,
 }
 
 impl EventEmitter<StoreEvent> for Store {}
@@ -242,7 +245,9 @@ impl Store {
             AppEvent::Warning(warning) => cx.emit(StoreEvent::Warning(warning.message)),
             AppEvent::MinimizeWindow => cx.emit(StoreEvent::MinimizeWindow),
             AppEvent::FocusWindow => cx.emit(StoreEvent::FocusWindow),
-            AppEvent::Friend(_) | AppEvent::Notification(_) | AppEvent::Log(_) => {}
+            AppEvent::Friend(theseus::event::FriendPayload::FriendRequest { .. }) => self.friend_requests_seen += 1,
+            AppEvent::Friend(_) => self.friend_statuses_seen += 1,
+            AppEvent::Notification(_) | AppEvent::Log(_) => {}
             AppEvent::GameOptionLocalesUpdated => {}
         }
         cx.notify();
