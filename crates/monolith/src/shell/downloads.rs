@@ -37,9 +37,161 @@ struct Sample {
     rate: Option<f64>,
 }
 
+/// `SharedInstancePublishTask` (`shared-instance-publishes.ts`): a "Push update" upload.
+struct PublishTask {
+    id: String,
+    instance_id: String,
+    name: String,
+    icon: Option<String>,
+    status: InstallJobStatus,
+    uploaded: u64,
+    total: u64,
+    rate: f64,
+    samples: Vec<(Instant, u64)>,
+    created: String,
+    finished: Option<String>,
+    error: Option<String>,
+    details: Option<String>,
+}
+
+/// An install job or a publish task, as one row of the download manager.
+#[derive(Clone, Copy)]
+enum Entry<'a> {
+    Job(&'a Arc<InstallJobSnapshot>),
+    Publish(&'a PublishTask),
+}
+
+impl<'a> Entry<'a> {
+    fn id(self) -> &'a str {
+        match self {
+            Entry::Job(job) => &job.job_id,
+            Entry::Publish(task) => &task.id,
+        }
+    }
+
+    fn status(self) -> InstallJobStatus {
+        match self {
+            Entry::Job(job) => job.status,
+            Entry::Publish(task) => task.status,
+        }
+    }
+
+    fn created(self) -> &'a str {
+        match self {
+            Entry::Job(job) => &job.created,
+            Entry::Publish(task) => &task.created,
+        }
+    }
+
+    fn finished_at(self) -> &'a str {
+        match self {
+            Entry::Job(job) => finished_at(job),
+            Entry::Publish(task) => task.finished.as_deref().unwrap_or(&task.created),
+        }
+    }
+
+    fn paused(self) -> bool {
+        matches!(self, Entry::Job(job) if job.paused)
+    }
+}
+
+/// Reports a "Push update" upload to the download manager (`trackSharedInstancePublish`).
+pub struct PublishHandle {
+    tracker: gpui::WeakEntity<DownloadTracker>,
+    id: String,
+}
+
+/// Starts a publish task for `instance_id`, shown as "Preparing update…" until bytes are reported.
+pub fn track_publish(instance_id: &str, cx: &mut App) -> PublishHandle {
+    let id = format!("shared-instance-publish-{}", uuid::Uuid::new_v4());
+    let tracker = cx.try_global::<super::ShellHandle>().and_then(|h| h.0.upgrade()).map(|s| s.read(cx).downloads.clone());
+    let Some(tracker) = tracker else { return PublishHandle { tracker: gpui::WeakEntity::new_invalid(), id } };
+    let (name, icon) = super::store(cx)
+        .read(cx)
+        .instance(instance_id)
+        .map(|m| (m.instance.name.clone(), m.instance.icon_path.clone()))
+        .unwrap_or_default();
+    let task = PublishTask {
+        id: id.clone(),
+        instance_id: instance_id.to_string(),
+        name,
+        icon,
+        status: InstallJobStatus::Running,
+        uploaded: 0,
+        total: 0,
+        rate: 0.,
+        samples: Vec::new(),
+        created: chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis, true),
+        finished: None,
+        error: None,
+        details: None,
+    };
+    tracker.update(cx, |this, cx| {
+        this.publishes.push(task);
+        this.reconcile(None, cx);
+        cx.notify();
+    });
+    PublishHandle { tracker: tracker.downgrade(), id }
+}
+
+impl PublishHandle {
+    fn with(&self, cx: &mut App, f: impl FnOnce(&mut PublishTask)) {
+        let _ = self.tracker.update(cx, |this, cx| {
+            let Some(task) = this.publishes.iter_mut().find(|t| t.id == self.id) else { return };
+            let was_running = task.status == InstallJobStatus::Running;
+            f(task);
+            let finished = was_running && task.status != InstallJobStatus::Running;
+            this.reconcile(finished.then(|| self.id.clone()), cx);
+            cx.notify();
+        });
+    }
+
+    /// `update`: rate over a 5s window of samples.
+    pub fn update(&self, uploaded: u64, total: u64, cx: &mut App) {
+        self.with(cx, |task| {
+            if task.status != InstallJobStatus::Running {
+                return;
+            }
+            let now = Instant::now();
+            task.samples.push((now, uploaded));
+            while task.samples.len() > 2 && now.duration_since(task.samples[1].0) >= Duration::from_secs(5) {
+                task.samples.remove(0);
+            }
+            let (oldest_at, oldest_bytes) = task.samples[0];
+            let elapsed = now.duration_since(oldest_at).as_secs_f64();
+            task.rate =
+                if elapsed >= 1. { uploaded.saturating_sub(oldest_bytes) as f64 / elapsed } else { 0. };
+            task.uploaded = uploaded;
+            task.total = total;
+        });
+    }
+
+    pub fn set_details(&self, details: String, cx: &mut App) {
+        self.with(cx, |task| task.details = Some(details));
+    }
+
+    pub fn succeed(&self, cx: &mut App) {
+        self.with(cx, |task| finish_publish(task, InstallJobStatus::Succeeded));
+    }
+
+    pub fn fail(&self, error: String, cx: &mut App) {
+        self.with(cx, |task| {
+            task.error = Some(error);
+            finish_publish(task, InstallJobStatus::Failed);
+        });
+    }
+}
+
+fn finish_publish(task: &mut PublishTask, status: InstallJobStatus) {
+    task.status = status;
+    task.finished = Some(chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis, true));
+    task.rate = 0.;
+}
+
 /// Rates, whole-job progress, and the bar's completion flash, derived from job snapshots.
 pub struct DownloadTracker {
     store: Entity<Store>,
+    publishes: Vec<PublishTask>,
     /// The last snapshot state handled per job, so repeated notifications are skipped.
     seen: HashMap<String, (String, InstallJobStatus, Option<(u64, Option<u64>)>)>,
     samples: HashMap<String, Sample>,
@@ -72,6 +224,7 @@ impl DownloadTracker {
         .detach();
         Self {
             store,
+            publishes: Vec::new(),
             seen: HashMap::new(),
             samples: HashMap::new(),
             progress: HashMap::new(),
@@ -84,36 +237,55 @@ impl DownloadTracker {
         }
     }
 
-    fn jobs<'a>(&self, cx: &'a App) -> Vec<&'a Arc<InstallJobSnapshot>> {
-        self.store.read(cx).jobs.values().collect()
+    fn jobs<'a>(&'a self, cx: &'a App) -> Vec<Entry<'a>> {
+        self.store.read(cx).jobs.values().map(Entry::Job).chain(self.publishes.iter().map(Entry::Publish)).collect()
     }
 
-    fn active<'a>(&self, cx: &'a App) -> Vec<&'a Arc<InstallJobSnapshot>> {
+    fn entry<'a>(&'a self, id: &str, cx: &'a App) -> Option<Entry<'a>> {
+        self.jobs(cx).into_iter().find(|e| e.id() == id)
+    }
+
+    fn active<'a>(&'a self, cx: &'a App) -> Vec<Entry<'a>> {
         let mut jobs: Vec<_> = self
             .jobs(cx)
             .into_iter()
-            .filter(|j| matches!(j.status, InstallJobStatus::Queued | InstallJobStatus::Running))
+            .filter(|j| matches!(j.status(), InstallJobStatus::Queued | InstallJobStatus::Running))
             .collect();
         jobs.sort_by(|a, b| {
-            (a.status == InstallJobStatus::Queued)
-                .cmp(&(b.status == InstallJobStatus::Queued))
-                .then_with(|| a.created.cmp(&b.created))
+            (a.status() == InstallJobStatus::Queued)
+                .cmp(&(b.status() == InstallJobStatus::Queued))
+                .then_with(|| a.created().cmp(b.created()))
         });
         jobs
     }
 
-    fn finished<'a>(&self, attention: bool, cx: &'a App) -> Vec<&'a Arc<InstallJobSnapshot>> {
+    fn finished<'a>(&'a self, attention: bool, cx: &'a App) -> Vec<Entry<'a>> {
         let mut jobs: Vec<_> = self
             .jobs(cx)
             .into_iter()
             .filter(|j| {
-                let failed = matches!(j.status, InstallJobStatus::Failed | InstallJobStatus::Interrupted);
-                let done = matches!(j.status, InstallJobStatus::Succeeded | InstallJobStatus::Canceled);
+                let failed = matches!(j.status(), InstallJobStatus::Failed | InstallJobStatus::Interrupted);
+                let done = matches!(j.status(), InstallJobStatus::Succeeded | InstallJobStatus::Canceled);
                 if attention { failed } else { done }
             })
             .collect();
-        jobs.sort_by(|a, b| finished_at(b).cmp(finished_at(a)));
+        jobs.sort_by(|a, b| b.finished_at().cmp(a.finished_at()));
         jobs
+    }
+
+    /// `useDownloadBarState().reconcile` after a publish task changed; `finished` is the task that
+    /// just left the running state.
+    fn reconcile(&mut self, finished: Option<String>, cx: &mut Context<Self>) {
+        if let Some(id) = finished
+            && self.selected.as_deref() == Some(id.as_str())
+            && self.entry(&id, cx).is_some_and(|e| e.status() == InstallJobStatus::Succeeded)
+        {
+            self.show_completion(id, cx);
+            return;
+        }
+        if self.completing.is_none() {
+            self.sync_selection(cx);
+        }
     }
 
     fn sync(&mut self, cx: &mut Context<Self>) {
@@ -142,16 +314,11 @@ impl DownloadTracker {
         self.seen.retain(|id, _| ids.contains(id));
         self.samples.retain(|id, _| ids.contains(id));
         self.progress.retain(|id, _| ids.contains(id));
-        if self.completing.as_ref().is_some_and(|id| !ids.contains(id)) {
+        if self.completing.as_ref().is_some_and(|id| !ids.contains(id) && !self.publishes.iter().any(|t| &t.id == id)) {
             self.completing = None;
         }
         if self.completing.is_none() {
-            let selected = self
-                .active(cx)
-                .first()
-                .or(self.finished(true, cx).first())
-                .map(|j| j.job_id.clone());
-            self.selected = selected;
+            self.sync_selection(cx);
         }
         if changed {
             cx.notify();
@@ -178,7 +345,7 @@ impl DownloadTracker {
 
     fn sync_selection(&mut self, cx: &mut Context<Self>) {
         let selected =
-            self.active(cx).first().or(self.finished(true, cx).first()).map(|j| j.job_id.clone());
+            self.active(cx).first().or(self.finished(true, cx).first()).map(|j| j.id().to_string());
         self.selected = selected;
     }
 
@@ -257,12 +424,23 @@ impl DownloadTracker {
         self.progress.insert(job.job_id.clone(), (job.status, progress));
     }
 
-    fn overall(&self, id: &str) -> f32 {
-        self.progress.get(id).map_or(0., |p| p.1)
+    fn overall(&self, entry: Entry) -> f32 {
+        match entry {
+            Entry::Job(job) => self.progress.get(&job.job_id).map_or(0., |p| p.1),
+            Entry::Publish(task) if task.status == InstallJobStatus::Succeeded => 1.,
+            Entry::Publish(task) => publish_progress(task),
+        }
     }
 
     fn total_rate(&self, cx: &App) -> Option<f64> {
-        let total: f64 = self.active(cx).iter().filter_map(|j| self.transfer(&j.job_id).0).sum();
+        let total: f64 = self
+            .active(cx)
+            .iter()
+            .filter_map(|e| match e {
+                Entry::Job(job) => self.transfer(&job.job_id).0,
+                Entry::Publish(task) => Some(task.rate),
+            })
+            .sum();
         (total > 0.).then_some(total)
     }
 
@@ -299,6 +477,14 @@ impl DownloadTracker {
     }
 
     fn job_action(&mut self, id: &str, action: JobAction, cx: &mut Context<Self>) {
+        if let Some(index) = self.publishes.iter().position(|t| t.id == id) {
+            if matches!(action, JobAction::Dismiss) && self.publishes[index].status != InstallJobStatus::Running {
+                self.publishes.remove(index);
+                self.reconcile(None, cx);
+                cx.notify();
+            }
+            return;
+        }
         let Ok(uuid) = uuid::Uuid::parse_str(id) else { return };
         let fut = async move {
             use theseus::install;
@@ -319,13 +505,24 @@ impl DownloadTracker {
     /// "Inspect details": copies the job's support details. The original uploads them to a
     /// paste site and opens it; Monolith only copies them.
     fn copy_details(&mut self, id: String, cx: &mut Context<Self>) {
-        let Ok(uuid) = uuid::Uuid::parse_str(&id) else { return };
-        let task = crate::backend::run(async move { theseus::install::job_support_details(uuid).await });
+        let publish = self
+            .publishes
+            .iter()
+            .find(|t| t.id == id)
+            .map(|t| t.details.clone().or(t.error.clone()).unwrap_or_default());
+        let task = match publish {
+            Some(details) => gpui::Task::ready(Ok(details)),
+            None => {
+                let Ok(uuid) = uuid::Uuid::parse_str(&id) else { return };
+                let fut = crate::backend::run(async move { theseus::install::job_support_details(uuid).await });
+                cx.background_spawn(async move { fut.await.map(|d| d.details) })
+            }
+        };
         cx.spawn(async move |this, cx| {
             let result = task.await;
             let _ = this.update(cx, |this, cx| match result {
                 Ok(details) => {
-                    cx.write_to_clipboard(ClipboardItem::new_string(details.details));
+                    cx.write_to_clipboard(ClipboardItem::new_string(details));
                     this.copied.insert(id.clone());
                     cx.notify();
                     cx.spawn(async move |this, cx| {
@@ -355,6 +552,25 @@ enum JobAction {
 
 fn fraction(current: u64, total: u64) -> f32 {
     if total == 0 { 0. } else { (current as f32 / total as f32).clamp(0., 1.) }
+}
+
+fn publish_progress(task: &PublishTask) -> f32 {
+    if task.total > 0 { (task.uploaded as f32 / task.total as f32).min(0.99) } else { 0. }
+}
+
+/// `useFormatBytes`: bytes, then KiB/MiB/… with up to two decimals.
+fn format_bytes(bytes: u64) -> String {
+    const UNITS: [&str; 5] = ["bytes", "KiB", "MiB", "GiB", "TiB"];
+    if bytes == 1 {
+        return "1 byte".into();
+    }
+    if bytes < 1024 {
+        return format!("{bytes} bytes");
+    }
+    let exponent = ((bytes as f64).ln() / 1024f64.ln()).floor().min(4.) as i32;
+    let value = format!("{:.2}", bytes as f64 / 1024f64.powi(exponent));
+    let value = value.trim_end_matches('0').trim_end_matches('.');
+    format!("{value} {}", UNITS[exponent as usize])
 }
 
 fn finished_at(job: &InstallJobSnapshot) -> &str {
@@ -684,14 +900,13 @@ pub fn bar(tracker: &Entity<DownloadTracker>, cx: &mut App) -> Option<gpui::AnyE
     let attention = !this.finished(true, cx).is_empty();
     let has_completed = !this.finished(false, cx).is_empty();
     let shown = ui::overlay(cx).read(cx).popover_open() && PANEL_OPEN.get();
-    let selected = this.completing.as_ref().or(this.selected.as_ref()).and_then(|id| store.jobs.get(id)).cloned();
+    let selected = this.completing.as_ref().or(this.selected.as_ref()).and_then(|id| this.entry(id, cx));
     if !shown && selected.is_none() && active.is_empty() && !attention && !has_completed {
         return None;
     }
     let completing = this.completing.is_some();
     let failed = selected
-        .as_ref()
-        .is_some_and(|j| matches!(j.status, InstallJobStatus::Failed | InstallJobStatus::Interrupted));
+        .is_some_and(|j| matches!(j.status(), InstallJobStatus::Failed | InstallJobStatus::Interrupted));
     let highlighted = completing || failed;
     let border = if completing {
         t.brand
@@ -710,13 +925,16 @@ pub fn bar(tracker: &Entity<DownloadTracker>, cx: &mut App) -> Option<gpui::AnyE
     let progress = if active.is_empty() {
         0.
     } else {
-        active.iter().map(|j| this.overall(&j.job_id)).sum::<f32>() / active.len() as f32
+        active.iter().map(|j| this.overall(*j)).sum::<f32>() / active.len() as f32
     };
     let rate = if completing || active.is_empty() { String::new() } else { format_rate(this.total_rate(cx)) };
     let idle = selected.is_none() && active.is_empty() && !attention;
     let active_count = active.len();
-    let title = selected.as_ref().map(|j| job_title(j, store));
-    let paused = selected.as_ref().is_some_and(|j| j.paused);
+    let title = selected.map(|j| match j {
+        Entry::Job(job) => job_title(job, store),
+        Entry::Publish(task) => task.name.clone(),
+    });
+    let paused = selected.is_some_and(|j| j.paused());
 
     let tracker_for_click = tracker.clone();
     let track = canvas(|bounds, _, _| BAR_BOUNDS.set(Some(bounds)), |_, _, _, _| {})
@@ -847,7 +1065,7 @@ impl Render for TasksPanel {
         let attention = this.finished(true, cx);
         let complete = this.finished(false, cx);
         let rate = format_rate(this.total_rate(cx));
-        let sections: Vec<(&'static str, &'static str, Vec<&Arc<InstallJobSnapshot>>)> = [
+        let sections: Vec<(&'static str, &'static str, Vec<Entry>)> = [
             ("active", "Active", active.clone()),
             ("attention", "Needs attention", attention),
             ("complete", "Complete", complete.clone()),
@@ -856,8 +1074,8 @@ impl Render for TasksPanel {
         .filter(|(_, _, jobs)| !jobs.is_empty())
         .collect();
         let count = sections.len();
-        let complete_busy = complete.iter().any(|j| this.busy.contains(&j.job_id));
-        let complete_ids: Vec<String> = complete.iter().map(|j| j.job_id.clone()).collect();
+        let complete_busy = complete.iter().any(|j| this.busy.contains(j.id()));
+        let complete_ids: Vec<String> = complete.iter().map(|j| j.id().to_string()).collect();
 
         let mut content = div().flex().flex_col().gap(px(16.)).p(px(10.));
         for (index, (key, label, jobs)) in sections.into_iter().enumerate() {
@@ -924,7 +1142,13 @@ impl Render for TasksPanel {
                     .flex_col()
                     .when(index + 1 != count, |el| el.pt(px(6.)))
                     .gap(if key == "complete" { px(8.) } else { px(6.) })
-                    .children(jobs.into_iter().map(|job| job_row(job, store, this, &tracker, &t)))
+                    .children(jobs.into_iter().map(|entry| {
+                        let row = match entry {
+                            Entry::Job(job) => job_row_data(job, store, this),
+                            Entry::Publish(task) => publish_row_data(task, store, this),
+                        };
+                        job_row(row, &tracker, &t)
+                    }))
             });
             content = content.child(div().flex().flex_col().child(header).children(rows));
         }
@@ -1001,24 +1225,36 @@ impl Render for TasksPanel {
     }
 }
 
-fn job_row(
-    job: &Arc<InstallJobSnapshot>,
-    store: &Store,
-    this: &DownloadTracker,
-    tracker: &Entity<DownloadTracker>,
-    t: &Theme,
-) -> impl IntoElement {
+/// `DownloadManagerJob`: what one row of the panel shows.
+struct RowData {
+    id: String,
+    publish: bool,
+    status: InstallJobStatus,
+    paused: bool,
+    canceling: bool,
+    can_pause: bool,
+    can_cancel: bool,
+    title: String,
+    icon: Option<AvatarSource>,
+    text: String,
+    task_type: Option<String>,
+    link: Option<String>,
+    finished: String,
+    progress: f32,
+    progress_label: String,
+    eta: String,
+    can_retry: bool,
+    can_copy_details: bool,
+    copied: bool,
+    busy: bool,
+}
+
+fn job_row_data(job: &Arc<InstallJobSnapshot>, store: &Store, this: &DownloadTracker) -> RowData {
     let id = job.job_id.clone();
-    let title = job_title(job, store);
-    let text = job_text(job);
     let needs_attention = matches!(job.status, InstallJobStatus::Failed | InstallJobStatus::Interrupted);
-    let complete = matches!(job.status, InstallJobStatus::Succeeded | InstallJobStatus::Canceled);
-    let busy = this.busy.contains(&id);
     let instance_id = job.instance_id.clone().filter(|i| store.instance(i).is_some());
-    let link = (job.status == InstallJobStatus::Succeeded).then_some(instance_id.clone()).flatten();
-    let task = (job.kind == InstallJobKind::BulkUpdateContent).then(|| task_type(job)).filter(|tt| *tt != text);
     let (rate, eta) = this.transfer(&id);
-    let progress_text = {
+    let progress_label = {
         let mut parts = vec![progress_label(job)];
         if job.kind == InstallJobKind::BulkUpdateContent {
             parts.push(format_rate(rate));
@@ -1026,13 +1262,104 @@ fn job_row(
         parts.retain(|p| !p.is_empty());
         parts.join(" · ")
     };
-    let eta = if job.paused || job.canceling { String::new() } else { format_eta(eta) };
+    RowData {
+        publish: false,
+        status: job.status,
+        paused: job.paused,
+        canceling: job.canceling,
+        can_pause: job.can_pause,
+        can_cancel: job.can_cancel,
+        title: job_title(job, store),
+        icon: job_icon(job, store),
+        text: job_text(job),
+        task_type: (job.kind == InstallJobKind::BulkUpdateContent).then(|| task_type(job)),
+        link: (job.status == InstallJobStatus::Succeeded).then_some(instance_id).flatten(),
+        finished: finished_at(job).to_string(),
+        progress: effective_progress(job).map_or(0., |(c, total)| fraction(c, total)),
+        progress_label,
+        eta: if job.paused || job.canceling { String::new() } else { format_eta(eta) },
+        can_retry: needs_attention,
+        can_copy_details: needs_attention,
+        copied: this.copied.contains(&id),
+        busy: this.busy.contains(&id),
+        id,
+    }
+}
+
+/// `buildPublishRow`.
+fn publish_row_data(task: &PublishTask, store: &Store, this: &DownloadTracker) -> RowData {
+    let uploading = task.total > 0;
+    let rate = (task.status == InstallJobStatus::Running).then_some(task.rate);
+    let text = task.error.clone().unwrap_or_else(|| {
+        if task.status == InstallJobStatus::Succeeded {
+            "Update pushed"
+        } else if uploading {
+            "Pushing update…"
+        } else {
+            "Preparing update…"
+        }
+        .into()
+    });
+    let progress_label = if task.status == InstallJobStatus::Running && uploading {
+        let mut parts = vec![
+            format!(
+                "{} / {}",
+                format_bytes(task.uploaded),
+                format_bytes(task.total)
+            ),
+            format_rate(rate),
+        ];
+        parts.retain(|p| !p.is_empty());
+        parts.join(" · ")
+    } else {
+        String::new()
+    };
+    let eta = match rate {
+        Some(rate) if rate > 0. && uploading => format_eta(Some(task.total.saturating_sub(task.uploaded) as f64 / rate)),
+        _ => String::new(),
+    };
+    let instance = store.instance(&task.instance_id).is_some().then(|| task.instance_id.clone());
+    RowData {
+        id: task.id.clone(),
+        publish: true,
+        status: task.status,
+        paused: false,
+        canceling: false,
+        can_pause: false,
+        can_cancel: false,
+        title: task.name.clone(),
+        icon: task.icon.as_deref().map(|p| AvatarSource::from_icon(Some(p))),
+        text,
+        task_type: None,
+        link: (task.status == InstallJobStatus::Succeeded).then_some(instance).flatten(),
+        finished: task.finished.clone().unwrap_or_default(),
+        progress: publish_progress(task),
+        progress_label,
+        eta,
+        can_retry: false,
+        can_copy_details: task.error.is_some(),
+        copied: this.copied.contains(&task.id),
+        busy: this.busy.contains(&task.id),
+    }
+}
+
+fn job_row(row: RowData, tracker: &Entity<DownloadTracker>, t: &Theme) -> impl IntoElement {
+    let id = row.id.clone();
+    let title = row.title.clone();
+    let text = row.text.clone();
+    let (busy, copied) = (row.busy, row.copied);
+    let link = row.link.clone();
+    let needs_attention = matches!(row.status, InstallJobStatus::Failed | InstallJobStatus::Interrupted);
+    let complete = matches!(row.status, InstallJobStatus::Succeeded | InstallJobStatus::Canceled);
+    let task = row.task_type.clone().filter(|tt| *tt != text);
+    let progress_text = row.progress_label.clone();
+    let eta = row.eta.clone();
     let text_color = if needs_attention {
-        if job.status == InstallJobStatus::Failed { t.red } else { t.orange }
+        if row.status == InstallJobStatus::Failed { t.red } else { t.orange }
     } else {
         t.base
     };
-    let icon = match job_icon(job, store) {
+    let icon = match row.icon.clone() {
         Some(source) => div()
             .flex_none()
             .rounded(px(12.))
@@ -1051,7 +1378,7 @@ fn job_row(
             .border_1()
             .border_color(t.surface_5)
             .bg(crate::theme::with_alpha(t.purple, 0.1))
-            .child(icon_sized("box", px(24.), t.base))
+            .child(icon_sized(if row.publish { "upload" } else { "box" }, px(24.), t.base))
             .into_any_element(),
     };
 
@@ -1065,24 +1392,24 @@ fn job_row(
             .on_click(move |_, _, cx| tracker.update(cx, |this, cx| this.job_action(&id, act, cx)))
     };
     let mut buttons = div().flex().items_center().gap(px(2.));
-    if job.can_pause {
-        buttons = buttons.child(if job.paused {
+    if row.can_pause {
+        buttons = buttons.child(if row.paused {
             action("Resume installation", "play", "resume", JobAction::Resume, busy)
         } else {
             action("Pause installation", "pause", "pause", JobAction::Pause, busy)
         });
     }
-    if job.can_cancel || job.canceling || needs_attention {
+    if row.can_cancel || row.canceling || needs_attention {
         buttons = buttons.child(if needs_attention {
             action("Dismiss", "x", "dismiss", JobAction::Dismiss, busy)
         } else {
-            action("Cancel installation", "x", "cancel", JobAction::Cancel, busy || job.canceling)
+            action("Cancel installation", "x", "cancel", JobAction::Cancel, busy || row.canceling)
         });
     } else if complete {
         buttons = buttons.child(action("Remove from history", "trash", "remove", JobAction::Dismiss, busy));
     }
 
-    let finished = complete.then(|| narrow_ago(finished_at(job))).filter(|s| !s.is_empty());
+    let finished = complete.then(|| narrow_ago(&row.finished)).filter(|s| !s.is_empty());
     let main = div()
         .id(SharedString::from(format!("job-main-{id}")))
         .flex()
@@ -1142,7 +1469,6 @@ fn job_row(
                 ),
         );
 
-    let copied = this.copied.contains(&id);
     let copy_tracker = tracker.clone();
     let copy_id = id.clone();
     div()
@@ -1154,8 +1480,8 @@ fn job_row(
         .rounded(px(12.))
         .when(complete, |el| el.hover(|s| s.bg(t.surface_4)))
         .child(div().flex().items_center().justify_between().gap(px(8.)).child(main).child(buttons))
-        .when(job.status == InstallJobStatus::Running, |el| {
-            let fraction = effective_progress(job).map_or(0., |(c, total)| fraction(c, total));
+        .when(row.status == InstallJobStatus::Running, |el| {
+            let fraction = row.progress;
             el.child(
                 div()
                     .flex()
@@ -1187,14 +1513,14 @@ fn job_row(
                     }),
             )
         })
-        .when(needs_attention, |el| {
+        .when(row.can_retry || row.can_copy_details, |el| {
             el.child(
                 div()
                     .flex()
                     .flex_wrap()
                     .items_center()
                     .gap(px(4.))
-                    .child(
+                    .when(row.can_copy_details, |el| el.child(
                         Button::new(SharedString::from(format!("job-copy-{id}")))
                             .label(if copied { "Copied" } else { "Inspect details" })
                             .icon(if copied { "check" } else { "text-search" })
@@ -1205,8 +1531,8 @@ fn job_row(
                                 let id = copy_id.clone();
                                 copy_tracker.update(cx, |this, cx| this.copy_details(id, cx))
                             }),
-                    )
-                    .child(
+                    ))
+                    .when(row.can_retry, |el| el.child(
                         Button::new(SharedString::from(format!("job-retry-label-{id}")))
                             .label("Retry")
                             .icon("updated")
@@ -1218,7 +1544,7 @@ fn job_row(
                                 let id = id.clone();
                                 move |_, _, cx| tracker.update(cx, |this, cx| this.job_action(&id, JobAction::Retry, cx))
                             }),
-                    ),
+                    )),
             )
         })
 }

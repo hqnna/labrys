@@ -2,7 +2,7 @@
 //! `ManagedContentModal` ("Modpack content").
 
 use std::cell::Cell;
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::rc::Rc;
 
 use gpui::{
@@ -287,6 +287,136 @@ pub fn card(
         .into_any_element()
 }
 
+/// The `useContentMetadataFilters` categories the instance's modal offers (`showUpdates: false`,
+/// no "Enabled for", no shared content). "Warnings" is left out: its values come from
+/// `pack_client_retained` / `pack_client_depends`, which instance content never carries, so the
+/// original always hides it here.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
+enum FilterKey {
+    Environment,
+    Category,
+    State,
+    OpenSource,
+    External,
+}
+
+const FILTER_KEYS: [FilterKey; 5] =
+    [FilterKey::Environment, FilterKey::Category, FilterKey::State, FilterKey::OpenSource, FilterKey::External];
+
+/// `openSourceLicenseIds`.
+const OPEN_SOURCE_LICENSES: &[&str] = &[
+    "0BSD", "AFL-3.0", "AGPL-3.0", "Apache-2.0", "Artistic-2.0", "BSD-2-Clause", "BSD-3-Clause", "BSL-1.0",
+    "CDDL-1.0", "ECL-2.0", "EPL-1.0", "EPL-2.0", "EUPL-1.1", "EUPL-1.2", "GPL-2.0", "GPL-3.0", "ISC", "LGPL-2.1",
+    "LGPL-3.0", "MIT", "MPL-2.0", "NCSA", "OSL-3.0", "PostgreSQL", "Python-2.0", "Unlicense", "UPL-1.0", "Zlib",
+];
+
+/// `environmentFilterMessages`, in `ENVIRONMENT_FILTER_VALUES` order.
+const ENVIRONMENT_OPTIONS: [(&str, &str); 4] = [
+    ("client", "Client-side only"),
+    ("server", "Server-side only"),
+    ("client_and_server", "Client and server"),
+    ("singleplayer", "Singleplayer only"),
+];
+
+impl FilterKey {
+    fn label(self) -> &'static str {
+        match self {
+            Self::Environment => "Environment",
+            Self::Category => "Category",
+            Self::State => "State",
+            Self::OpenSource => "Open source",
+            Self::External => "External",
+        }
+    }
+
+    /// Direct categories toggle from the add menu without a submenu.
+    fn direct(self) -> bool {
+        matches!(self, Self::OpenSource | Self::External)
+    }
+
+    /// `definition.values(item)`: `(value, label)` pairs.
+    fn values(self, item: &ContentItem) -> Vec<(String, String)> {
+        let one = |value: &str, label: &str| vec![(value.to_string(), label.to_string())];
+        match self {
+            Self::Environment => {
+                use theseus::prelude::VersionEnvironment as E;
+                let value = match item.environment {
+                    Some(E::ClientOnly) => "client",
+                    Some(E::ServerOnly | E::DedicatedServerOnly) => "server",
+                    Some(
+                        E::ClientAndServer
+                        | E::ClientOnlyServerOptional
+                        | E::ServerOnlyClientOptional
+                        | E::ClientOrServer
+                        | E::ClientOrServerPrefersBoth,
+                    ) => "client_and_server",
+                    Some(E::SingleplayerOnly) => "singleplayer",
+                    _ => return Vec::new(),
+                };
+                let label = ENVIRONMENT_OPTIONS.iter().find(|(v, _)| *v == value).map_or("", |(_, l)| *l);
+                one(value, label)
+            }
+            Self::Category => {
+                let Some(project) = &item.project else { return Vec::new() };
+                let mut seen = HashSet::new();
+                project
+                    .categories
+                    .iter()
+                    .chain(&project.additional_categories)
+                    .filter(|c| seen.insert(c.as_str()) && !crate::ui::is_loader(c))
+                    .map(|c| (c.clone(), crate::ui::format_category(c)))
+                    .collect()
+            }
+            Self::State => {
+                if item.enabled {
+                    one("enabled", "Enabled")
+                } else {
+                    one("disabled", "Disabled")
+                }
+            }
+            Self::OpenSource => {
+                let open = item.project.as_ref().is_some_and(|p| {
+                    let id = p.license.id.strip_suffix("-only").or(p.license.id.strip_suffix("-or-later")).unwrap_or(&p.license.id);
+                    OPEN_SOURCE_LICENSES.contains(&id)
+                });
+                if open { one("open_source", "Open source") } else { Vec::new() }
+            }
+            Self::External => {
+                if item.project.is_none() { one("external", "External") } else { Vec::new() }
+            }
+        }
+    }
+
+    /// `metadataFilterCategories`: fixed options, or the values found in `items` minus those every
+    /// item shares, sorted by label.
+    fn options(self, items: &[&ContentItem]) -> Vec<(String, String)> {
+        if self == Self::Environment {
+            return ENVIRONMENT_OPTIONS.iter().map(|(v, l)| (v.to_string(), l.to_string())).collect();
+        }
+        let mut options: Vec<(String, String)> = Vec::new();
+        let mut counts: HashMap<String, usize> = HashMap::new();
+        for item in items {
+            let mut seen = HashSet::new();
+            for (value, label) in self.values(item) {
+                if !seen.insert(value.clone()) {
+                    continue;
+                }
+                if !options.iter().any(|(v, _)| *v == value) {
+                    options.push((value.clone(), label));
+                }
+                *counts.entry(value).or_default() += 1;
+            }
+        }
+        options.retain(|(v, _)| counts.get(v).copied() != Some(items.len()));
+        options.sort_by_key(|(_, label)| label.to_lowercase());
+        options
+    }
+}
+
+/// The add menu's categories and their options for the active type, in definition order;
+/// categories without options are dropped.
+type Categories = Vec<(FilterKey, Vec<(String, String)>)>;
+
 /// `ManagedContentModal` ("Modpack content"): the modpack's own files with type tabs, search,
 /// sort, quick filters, a selection column with bulk enable/disable, toggles and row menus.
 pub struct ManagedContentModal {
@@ -298,13 +428,14 @@ pub struct ManagedContentModal {
     busy: HashSet<String>,
     sort: SortField,
     ascending: bool,
-    filter_enabled: bool,
-    filter_disabled: bool,
+    /// `metadataFiltersByType`: selected values per category, per content type.
+    filters: HashMap<ProjectType, BTreeMap<FilterKey, Vec<String>>>,
     /// Selected rows, by file path.
     selected: HashSet<String>,
     /// `(label with "{}" for progress, done, total)` while a bulk toggle runs.
     bulk: Option<(String, usize, usize)>,
     sort_bounds: Rc<Cell<Bounds<Pixels>>>,
+    filter_bounds: Rc<Cell<Bounds<Pixels>>>,
 }
 
 impl ManagedContentModal {
@@ -326,11 +457,11 @@ impl ManagedContentModal {
             busy: HashSet::new(),
             sort: SortField::Name,
             ascending: true,
-            filter_enabled: false,
-            filter_disabled: false,
+            filters: HashMap::new(),
             selected: HashSet::new(),
             bulk: None,
             sort_bounds: Default::default(),
+            filter_bounds: Default::default(),
         };
         modal.reload(cx);
         modal
@@ -446,13 +577,61 @@ impl ManagedContentModal {
         .detach();
     }
 
+    fn active_filters(&self) -> Option<&BTreeMap<FilterKey, Vec<String>>> {
+        self.filters.get(&self.active)
+    }
+
+    fn selected_values(&self, key: FilterKey) -> &[String] {
+        self.active_filters().and_then(|f| f.get(&key)).map(Vec::as_slice).unwrap_or(&[])
+    }
+
+    fn set_values(&mut self, key: FilterKey, values: Vec<String>) {
+        let filters = self.filters.entry(self.active).or_default();
+        if values.is_empty() {
+            filters.remove(&key);
+        } else {
+            filters.insert(key, values);
+        }
+    }
+
+    fn toggle_value(&mut self, key: FilterKey, value: &str) {
+        let mut values = self.selected_values(key).to_vec();
+        if let Some(index) = values.iter().position(|v| v == value) {
+            values.remove(index);
+        } else {
+            values.push(value.to_string());
+        }
+        self.set_values(key, values);
+    }
+
+    /// `matchesSelectedFilters` + `applyMetadataFilters`: in the active type and matching every
+    /// category with a selection.
     fn matches_filters(&self, item: &ContentItem) -> bool {
         item.project_type == self.active
-            && match (self.filter_enabled, self.filter_disabled) {
-                (true, false) => item.enabled,
-                (false, true) => !item.enabled,
-                _ => true,
-            }
+            && self.active_filters().is_none_or(|filters| {
+                filters.iter().all(|(key, selected)| {
+                    selected.is_empty() || key.values(item).iter().any(|(value, _)| selected.contains(value))
+                })
+            })
+    }
+
+    fn categories(&self) -> Categories {
+        let items: Vec<&ContentItem> = self.all_items().iter().filter(|i| i.project_type == self.active).collect();
+        FILTER_KEYS.into_iter().map(|key| (key, key.options(&items))).filter(|(_, options)| !options.is_empty()).collect()
+    }
+
+    /// The `metadataFilterCategories` watcher: drops selected values no longer offered (the
+    /// "Disabled" quick filter's value is always kept).
+    fn prune_filters(&mut self, categories: &Categories) {
+        if self.all_items().is_empty() {
+            return;
+        }
+        let Some(filters) = self.filters.get_mut(&self.active) else { return };
+        for (key, values) in filters.iter_mut() {
+            let offered = categories.iter().find(|(k, _)| k == key).map(|(_, o)| o.as_slice()).unwrap_or(&[]);
+            values.retain(|v| offered.iter().any(|(o, _)| o == v) || (*key == FilterKey::State && v == "disabled"));
+        }
+        filters.retain(|_, values| !values.is_empty());
     }
 
     fn matches_search(item: &ContentItem, query: &str) -> bool {
@@ -479,24 +658,129 @@ impl ManagedContentModal {
         );
     }
 
-    /// The "Add filter" dropdown (the State category; updates are hidden here).
-    fn filter_menu(&self, event: &ClickEvent, cx: &mut Context<Self>) {
-        let weak = cx.weak_entity();
-        let entry = |label: &'static str, on: bool, f: fn(&mut Self)| {
-            let weak = weak.clone();
-            MenuItem::new(label, move |_, cx| {
-                let _ = weak.update(cx, |this, cx| {
-                    f(this);
+    /// `appliedFilterPreviews`: a pill per category with a selection that the quick filter doesn't
+    /// already show. Direct categories read "Open source ×"; the others "Category: Adventure × ⌄"
+    /// and open their options.
+    fn filter_pills(&self, categories: &Categories, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let t = cx.theme().clone();
+        let Some(filters) = self.active_filters() else { return Vec::new() };
+        let mut pills = Vec::new();
+        for (key, selected) in filters {
+            let key = *key;
+            if selected.is_empty() || (key == FilterKey::State && selected.iter().all(|v| v == "disabled")) {
+                continue;
+            }
+            let Some((_, options)) = categories.iter().find(|(k, _)| *k == key) else { continue };
+            let clear = div()
+                .id(SharedString::from(format!("managed-filter-clear-{key:?}")))
+                .flex()
+                .items_center()
+                .justify_center()
+                .p(px(2.))
+                .rounded(px(4.))
+                .cursor_pointer()
+                .child(icon_sized("x", px(16.), t.base))
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    cx.stop_propagation();
+                    this.set_values(key, Vec::new());
                     cx.notify();
-                });
-            })
-            .checked(on)
-        };
-        let items = vec![
-            MenuItem::Heading("State".into()),
-            entry("Enabled", self.filter_enabled, |t| t.filter_enabled = !t.filter_enabled),
-            entry("Disabled", self.filter_disabled, |t| t.filter_disabled = !t.filter_disabled),
-        ];
+                }));
+            let frame = div()
+                .id(SharedString::from(format!("managed-filter-{key:?}")))
+                .flex()
+                .flex_none()
+                .items_center()
+                .gap(px(8.))
+                .h(px(32.))
+                .max_w(px(256.))
+                .px(px(12.))
+                .rounded(px(12.))
+                .bg(t.surface_4)
+                .text_size(px(14.))
+                .line_height(px(20.))
+                .text_color(t.base);
+            let pill = if key.direct() {
+                frame
+                    .child(div().min_w_0().truncate().font_weight(FontWeight::SEMIBOLD).text_color(t.contrast).child(key.label()))
+                    .child(clear)
+            } else {
+                let summary = if selected.len() == 1 {
+                    options.iter().find(|(v, _)| *v == selected[0]).map_or("1 selected".to_string(), |(_, l)| l.clone())
+                } else {
+                    format!("{} selected", selected.len())
+                };
+                let options = options.clone();
+                frame
+                    .cursor_pointer()
+                    .hover(|s| s.bg(t.hover(t.surface_4)))
+                    .on_click(cx.listener(move |this, event, _, cx| this.preview_menu(event, key, &options, cx)))
+                    .child(
+                        div()
+                            .min_w_0()
+                            .truncate()
+                            .child(div().flex().child(
+                                div().font_weight(FontWeight::MEDIUM).child(format!("{}:", key.label())),
+                            ).child(
+                                div().ml(px(4.)).font_weight(FontWeight::SEMIBOLD).text_color(t.contrast).child(summary),
+                            )),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .flex_none()
+                            .items_center()
+                            .gap(px(6.))
+                            .child(clear)
+                            .child(div().h(px(20.)).w(px(1.)).bg(t.surface_5))
+                            .child(icon_sized("chevron-down", px(20.), t.secondary)),
+                    )
+            };
+            pills.push(pill.into_any_element());
+        }
+        pills
+    }
+
+    /// A checkable option row that toggles `value` in `key`.
+    fn option_item(&self, key: FilterKey, value: &str, label: &str, cx: &mut Context<Self>) -> MenuItem {
+        let weak = cx.weak_entity();
+        let selected = self.selected_values(key).iter().any(|v| v == value);
+        let value = value.to_string();
+        MenuItem::new(label.to_string(), move |_, cx| {
+            let _ = weak.update(cx, |this, cx| {
+                this.toggle_value(key, &value);
+                cx.notify();
+            });
+        })
+        .checked(selected)
+    }
+
+    /// The "Add filter" dropdown (`DropdownFilterBar`'s add menu): direct categories toggle in
+    /// place, the others open a submenu of their options. A category whose options are all quick
+    /// filters is left out.
+    fn filter_menu(&self, categories: &Categories, cx: &mut Context<Self>) {
+        let mut items = Vec::new();
+        for (key, options) in categories {
+            if *key == FilterKey::State && options.iter().all(|(v, _)| v == "disabled") {
+                continue;
+            }
+            if key.direct() {
+                let (value, _) = &options[0];
+                items.push(self.option_item(*key, value, key.label(), cx));
+            } else {
+                let submenu = options.iter().map(|(value, label)| self.option_item(*key, value, label, cx)).collect();
+                items.push(MenuItem::submenu(key.label(), submenu));
+            }
+        }
+        if items.is_empty() {
+            return;
+        }
+        let trigger = self.filter_bounds.get();
+        open_menu(gpui::point(trigger.left(), trigger.bottom() + px(8.)), Anchor::TopLeft, items, cx);
+    }
+
+    /// An applied filter's options, opened from its pill (`MultiSelect`).
+    fn preview_menu(&self, event: &ClickEvent, key: FilterKey, options: &[(String, String)], cx: &mut Context<Self>) {
+        let items = options.iter().map(|(value, label)| self.option_item(key, value, label, cx)).collect();
         open_menu(event.position(), Anchor::TopLeft, items, cx);
     }
 
@@ -856,6 +1140,8 @@ impl Render for ManagedContentModal {
             });
         });
 
+        let categories = self.categories();
+        self.prune_filters(&categories);
         let query = self.search.read(cx).text().trim().to_lowercase();
         let all = self.all_items();
         // "Search {n} projects": the active type after filters, before the search.
@@ -877,12 +1163,17 @@ impl Render for ManagedContentModal {
         }
         let stats = if self.items.is_some() { stats } else { self.managed.counts.clone() };
 
-        let quick = |id: &'static str, label: &'static str, icon: &'static str, on: bool, f: fn(&mut Self), cx: &mut Context<Self>| {
-            super::quick_filter(id, label, Some(icon), on, cx).on_click(cx.listener(move |this, _, _, cx| {
-                f(this);
+        let disabled_on = self.selected_values(FilterKey::State).iter().any(|v| v == "disabled");
+        let quick_disabled = super::quick_filter("managed-quick-disabled", "Disabled", Some("history"), disabled_on, cx)
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.toggle_value(FilterKey::State, "disabled");
                 cx.notify();
-            }))
-        };
+            }));
+        let pills = self.filter_pills(&categories, cx);
+        let add_categories = categories.clone();
+        let show_add = categories
+            .iter()
+            .any(|(key, options)| *key != FilterKey::State || options.iter().any(|(v, _)| v != "disabled"));
         let toolbar = div()
             .flex()
             .flex_none()
@@ -924,14 +1215,16 @@ impl Render for ManagedContentModal {
                             .items_center()
                             .gap(px(8.))
                             .pt(px(16.))
-                            .child(quick("managed-quick-disabled", "Disabled", "history", self.filter_disabled, |t| t.filter_disabled = !t.filter_disabled, cx))
-                            .when(self.filter_enabled, |el| {
-                                el.child(quick("managed-quick-enabled", "Enabled", "power", true, |t| t.filter_enabled = false, cx))
-                            })
-                            .child(
-                                super::quick_filter("managed-add-filter", "Add filter", Some("funnel-plus"), false, cx)
-                                    .on_click(cx.listener(|this, event, _, cx| this.filter_menu(event, cx))),
-                            ),
+                            .child(quick_disabled)
+                            .children(pills)
+                            .when(show_add, |el| {
+                                el.child(
+                                    super::quick_filter("managed-add-filter", "Add filter", Some("funnel-plus"), false, cx)
+                                        .relative()
+                                        .child(super::content::track_bounds(&self.filter_bounds))
+                                        .on_click(cx.listener(move |this, _, _, cx| this.filter_menu(&add_categories, cx))),
+                                )
+                            }),
                     ),
             );
 

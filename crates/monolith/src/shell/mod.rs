@@ -5,6 +5,8 @@ mod nav;
 mod sidebar;
 mod title_bar;
 
+pub use downloads::track_publish;
+
 use gpui::{
     AnyElement, App, AppContext as _, Context, CursorStyle, Decorations, Entity, Global, InteractiveElement,
     IntoElement, MouseButton, ParentElement, Pixels, Point, Render, ResizeEdge, Size, Styled,
