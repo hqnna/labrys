@@ -17,6 +17,7 @@ gpui_platform = { version = "0.3.0", features = ["wayland", "x11"] }
 modrinth-sandbox = { workspace = true }
 open = { workspace = true }
 parking_lot = { workspace = true }
+pulldown-cmark = { version = "0.13", default-features = false }
 reqwest = { workspace = true, features = ["rustls-no-provider", "http2", "gzip", "brotli"] }
 rust-embed = { version = "8.7", features = ["debug-embed", "include-exclude"] }
 serde = { workspace = true }

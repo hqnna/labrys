@@ -109,12 +109,13 @@ pub struct ModalFrame {
     width: Option<Pixels>,
     content: Vec<AnyElement>,
     actions: Option<AnyElement>,
+    flush: bool,
     on_close: Option<Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>>,
 }
 
 impl ModalFrame {
     pub fn new(title: impl Into<SharedString>) -> Self {
-        Self { title: title.into(), width: None, content: Vec::new(), actions: None, on_close: None }
+        Self { title: title.into(), width: None, content: Vec::new(), actions: None, flush: false, on_close: None }
     }
 
     pub fn width(mut self, width: Pixels) -> Self {
@@ -124,6 +125,12 @@ impl ModalFrame {
 
     pub fn actions(mut self, actions: impl IntoElement) -> Self {
         self.actions = Some(actions.into_any_element());
+        self
+    }
+
+    /// Removes the content padding, for bodies with full-width sections.
+    pub fn flush(mut self) -> Self {
+        self.flush = true;
         self
     }
 
@@ -190,7 +197,7 @@ impl RenderOnce for ModalFrame {
                     .flex_1()
                     .min_h_0()
                     .overflow_y_scroll()
-                    .p(px(24.))
+                    .when(!self.flush, |el| el.p(px(24.)))
                     .children(self.content),
             )
             .when_some(self.actions, |el, actions| el.child(div().p(px(16.)).pt(px(0.)).child(actions)))
