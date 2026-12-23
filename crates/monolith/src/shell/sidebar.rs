@@ -15,6 +15,7 @@ pub fn render(shell: &mut Shell, window: &mut Window, cx: &mut Context<Shell>) -
     let t = sidebar_theme(cx.theme());
     let (bottom, top) = t.sidebar_gradient;
     let page_sidebar = shell.page.sidebar(window, cx);
+    let friends = crate::pages::friends::friends_list_for(shell.store.clone(), cx);
     let store = shell.store.read(cx);
     let onboarding = store.onboarding.clone();
     let mc_signed_in = !store.mc_accounts.is_empty();
@@ -37,7 +38,7 @@ pub fn render(shell: &mut Shell, window: &mut Window, cx: &mut Context<Shell>) -
             }
             if show_friends {
                 default = default
-                    .child(section("Friends", friends(modrinth_signed_in, &t), &t))
+                    .child(div().px(px(16.)).py(px(8.)).child(friends))
                     .child(sidebar_divider(&t));
             }
             content.push(default.into_any_element());
@@ -172,29 +173,6 @@ fn checklist_card(checklist: &theseus::prelude::OnboardingChecklist, t: &Theme) 
                         )
                 })),
         )
-}
-
-fn friends(signed_in: bool, t: &Theme) -> impl IntoElement {
-    let link = div()
-        .id("friends-sign-in")
-        .text_color(t.brand)
-        .font_weight(FontWeight::SEMIBOLD)
-        .cursor_pointer()
-        .on_click(|_, window, cx| {
-            if crate::shell::store(cx).read(cx).modrinth.is_none() {
-                crate::pages::accounts::modrinth_sign_in(window, cx)
-            }
-        });
-    div().text_size(px(14.)).text_color(t.base).child(if signed_in {
-        div().flex().flex_wrap().gap_x(px(4.)).child(link.child("Add friends")).child("to see what they're playing!")
-    } else {
-        div()
-            .flex()
-            .flex_wrap()
-            .gap_x(px(4.))
-            .child(link.child("Sign in to a Modrinth account"))
-            .child("to add friends and see what they're playing!")
-    })
 }
 
 #[allow(dead_code)]

@@ -443,10 +443,10 @@ pub fn modrinth_account_menu(cx: &mut App) {
         Some(user) => {
             let username = user.username.clone();
             vec![
-                MenuItem::new("View profile", move |_, _| {
-                    let _ = open::that_detached(format!("https://modrinth.com/user/{username}"));
-                })
-                .icon("user"),
+                MenuItem::new("View profile", move |_, cx| crate::shell::navigate(crate::router::Route::user(&username), cx))
+                    .icon("user"),
+                MenuItem::new("Add a friend", |window, cx| crate::pages::friends::open_add_friend_modal(window, cx))
+                    .icon("user-plus"),
                 MenuItem::Divider,
                 MenuItem::submenu("Switch account", switcher).icon("arrow-left-right"),
                 MenuItem::new("Sign out", |_, cx| update_accounts(mr_auth::logout(), cx)).icon("log-out").tone(|t| t.red),

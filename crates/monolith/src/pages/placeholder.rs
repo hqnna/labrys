@@ -26,6 +26,7 @@ impl PlaceholderPage {
             Route::Instance { .. } => "Instance",
             Route::Skins => "Skins",
             Route::Screenshots => "Screenshots",
+            Route::User { .. } => "User",
         }
     }
 

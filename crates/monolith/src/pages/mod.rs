@@ -3,12 +3,14 @@
 pub mod accounts;
 pub mod browse;
 pub mod create_instance;
+pub mod friends;
 pub mod home;
 pub mod icon_editor;
 pub mod instance;
 pub mod project;
 pub mod placeholder;
 pub mod settings;
+pub mod user;
 
 use gpui::{AnyElement, AnyView, App, AppContext as _, Context, Entity, SharedString, Window};
 
@@ -50,6 +52,7 @@ pub enum Page {
     Browse(Entity<browse::BrowsePage>),
     Project(Entity<project::ProjectPage>),
     Instance(Entity<instance::InstancePage>),
+    User(Entity<user::UserPage>),
     Placeholder(Entity<placeholder::PlaceholderPage>),
 }
 
@@ -62,6 +65,7 @@ impl Page {
             Route::Browse { .. } => Self::Browse(cx.new(|cx| browse::BrowsePage::new(r, store, cx))),
             Route::Project { .. } => Self::Project(cx.new(|cx| project::ProjectPage::new(r, store, cx))),
             Route::Instance { .. } => Self::Instance(cx.new(|cx| instance::InstancePage::new(r, store, cx))),
+            Route::User { .. } => Self::User(cx.new(|cx| user::UserPage::new(r, store, cx))),
             other => Self::Placeholder(cx.new(|_| placeholder::PlaceholderPage::new(other.clone()))),
         }
     }
@@ -73,6 +77,7 @@ impl Page {
             Self::Browse(page) => matches!(route, Route::Browse { .. }) && page.update(cx, |p, cx| p.accepts(route, cx)),
             Self::Project(page) => matches!(route, Route::Project { .. }) && page.update(cx, |p, cx| p.accepts(route, cx)),
             Self::Instance(page) => matches!(route, Route::Instance { .. }) && page.update(cx, |p, cx| p.accepts(route, cx)),
+            Self::User(page) => matches!(route, Route::User { .. }) && page.update(cx, |p, cx| p.accepts(route, cx)),
             Self::Placeholder(page) => page.read(cx).route == *route,
         }
     }
@@ -83,6 +88,7 @@ impl Page {
             Self::Browse(page) => page.clone().into(),
             Self::Project(page) => page.clone().into(),
             Self::Instance(page) => page.clone().into(),
+            Self::User(page) => page.clone().into(),
             Self::Placeholder(page) => page.clone().into(),
         }
     }
@@ -93,6 +99,7 @@ impl Page {
             Self::Browse(page) => page.read(cx).breadcrumbs(cx),
             Self::Project(page) => page.read(cx).breadcrumbs(cx),
             Self::Instance(page) => page.read(cx).breadcrumbs(cx),
+            Self::User(page) => page.read(cx).breadcrumbs(cx),
             Self::Placeholder(page) => page.read(cx).breadcrumbs(),
         }
     }
@@ -104,6 +111,7 @@ impl Page {
             Self::Browse(page) => page.clone().update(cx, |p, cx| p.sidebar(window, cx)),
             Self::Project(page) => page.clone().update(cx, |p, cx| p.sidebar(window, cx)),
             Self::Instance(page) => page.clone().update(cx, |p, cx| p.sidebar(window, cx)),
+            Self::User(page) => page.clone().update(cx, |p, cx| p.sidebar(window, cx)),
         }
     }
 }

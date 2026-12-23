@@ -10,6 +10,8 @@ pub enum Route {
     Instance { id: String, tab: InstanceTab },
     Skins,
     Screenshots,
+    /// `/user/:user/:projectType?`; `user` is a username or ID, `project_type` e.g. `mods`.
+    User { user: SharedString, project_type: Option<SharedString> },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
@@ -33,6 +35,10 @@ pub enum InstanceTab {
 impl Route {
     pub fn browse(project_type: &str) -> Self {
         Self::Browse { project_type: SharedString::from(project_type.to_string()), instance: None }
+    }
+
+    pub fn user(user: &str) -> Self {
+        Self::User { user: SharedString::from(user.to_string()), project_type: None }
     }
 }
 
