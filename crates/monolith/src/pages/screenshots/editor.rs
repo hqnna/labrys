@@ -2464,7 +2464,8 @@ impl ImageEditor {
                             .px(px(4.))
                             .rounded(px(12.))
                             .border_1()
-                            .border_color(t.surface_5)
+                            // The app's global input styles hide the `border-surface-5` stroke.
+                            .border_color(t.surface_4)
                             .bg(t.surface_4)
                             .when(focused, |el| el.shadow(vec![gpui::BoxShadow::new(px(0.), px(0.), t.brand_shadow).spread_radius(px(4.))]))
                             .flex()
@@ -2523,7 +2524,8 @@ impl ImageEditor {
                         .kind(ButtonKind::Quiet(None))
                         .full_width()
                         .tooltip("Fit to workspace")
-                        .custom(div().text_color(white60).child(if self.fit {
+                        // The quiet `Button`'s own colour wins over the `text-white/60` class.
+                        .custom(div().text_color(t.base).child(if self.fit {
                             "Fit".to_string()
                         } else {
                             format!("{}%", (zoom * 100.).round())
@@ -2580,9 +2582,9 @@ impl ImageEditor {
                     .on_click(cx.listener(|this, _, _, cx| this.cancel(cx))),
             )
             .child(
+                // `ButtonGroup`: the menu button overlaps by 1px so its stroke draws the seam.
                 div()
                     .flex()
-                    .gap(px(1.))
                     .child(
                         Button::new("editor-save")
                             .icon("save")
@@ -2596,12 +2598,21 @@ impl ImageEditor {
                         div()
                             .id("editor-save-menu-trigger")
                             .relative()
+                            .ml(px(-1.))
                             .child(probe(&self.save_bounds))
                             .on_mouse_down(
                                 MouseButton::Left,
                                 cx.listener(|this, _, _, _| this.save_menu_was_open = this.save_menu_open),
                             )
-                            .child(menu_button),
+                            .child(menu_button)
+                            // The group clips both strokes at the seam, leaving the menu
+                            // button's `::before` highlight as the divider.
+                            .child(div().absolute().top_0().bottom_0().left(px(-1.)).w(px(1.)).bg(t.green))
+                            .child(div().absolute().top_0().bottom_0().left_0().w(px(1.)).bg(linear_gradient(
+                                180.,
+                                linear_color_stop(gpui::hsla(0., 0., 1., 0.3), 0.),
+                                linear_color_stop(gpui::hsla(0., 0., 1., 0.), 1.),
+                            ))),
                     ),
             );
         div().absolute().left_0().right_0().bottom(px(24.)).flex().justify_center().child(bar)

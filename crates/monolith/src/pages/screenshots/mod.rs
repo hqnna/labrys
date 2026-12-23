@@ -348,19 +348,24 @@ impl ScreenshotsPage {
         cx.notify();
     }
 
+    /// Whether the search lists `s`, leaving aside a just-saved edit being revealed.
+    pub(super) fn matches_search(&self, s: &InstanceScreenshot, cx: &App) -> bool {
+        let query = self.search.read(cx).text().trim().to_lowercase();
+        query.is_empty() || s.file_name.to_lowercase().contains(&query) || s.instance_name.to_lowercase().contains(&query)
+    }
+
+    /// Whether the list has loaded `key`.
+    pub(super) fn has_loaded(&self, key: &ScreenshotKey) -> bool {
+        self.shots.iter().any(|s| key_of(s) == *key)
+    }
+
     /// Search and sort applied, in display order; the viewer pages through this list.
     fn filtered(&self, cx: &App) -> Vec<InstanceScreenshot> {
-        let query = self.search.read(cx).text().trim().to_lowercase();
         let mut list: Vec<_> = self
             .shots
             .iter()
-            .filter(|s| {
-                // `revealedScreenshotId`: a just-saved edit stays listed whatever the search.
-                self.highlighted.as_ref() == Some(&key_of(s))
-                    || query.is_empty()
-                    || s.file_name.to_lowercase().contains(&query)
-                    || s.instance_name.to_lowercase().contains(&query)
-            })
+            // `revealedScreenshotId`: a just-saved edit stays listed whatever the search.
+            .filter(|s| self.highlighted.as_ref() == Some(&key_of(s)) || self.matches_search(s, cx))
             .cloned()
             .collect();
         let sign = if self.prefs.ascending { 1 } else { -1 };

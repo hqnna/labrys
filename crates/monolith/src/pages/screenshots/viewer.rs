@@ -45,12 +45,17 @@ const MAX_ZOOM: f32 = 4.;
 impl Viewer {
     pub fn new(page: Entity<ScreenshotsPage>, items: Vec<InstanceScreenshot>, index: usize, global: bool, cx: &mut Context<Self>) -> Self {
         cx.observe(&page, |this: &mut Self, page, cx| {
+            // `markSavedAndView` runs before `revealScreenshot`, so it only moves to the
+            // saved edit when the search lists it; otherwise the viewer stays put.
             if let Some(key) = this.pending.clone() {
-                let list = page.read(cx).filtered(cx);
-                if let Some(index) = list.iter().position(|s| key_of(s) == key) {
-                    this.items = list;
-                    this.index = index;
+                let page = page.read(cx);
+                if page.has_loaded(&key) {
                     this.pending = None;
+                    let list = page.filtered(cx);
+                    if let Some(index) = list.iter().position(|s| key_of(s) == key && page.matches_search(s, cx)) {
+                        this.items = list;
+                        this.index = index;
+                    }
                 }
             }
             cx.notify()
@@ -333,7 +338,7 @@ impl Render for Viewer {
                                     .kind(ButtonKind::Quiet(None))
                                     .full_width()
                                     .tooltip("Fit to workspace")
-                                    .custom(div().text_color(t.secondary).child(format!("{}%", (view_zoom * 100.).round())))
+                                    .custom(div().text_color(t.base).child(format!("{}%", (view_zoom * 100.).round())))
                                     .on_click(cx.listener(|this, _, window, cx| this.set_view_zoom(1., window, cx))),
                             ),
                         )
