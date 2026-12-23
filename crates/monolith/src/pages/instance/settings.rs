@@ -30,6 +30,19 @@ pub fn open(id: &str, _window: &mut Window, cx: &mut App) {
     open_modal(view, cx);
 }
 
+/// Opens the settings on the Installation tab (the managed content card's wrench).
+pub fn open_installation(id: &str, cx: &mut App) {
+    let store = crate::shell::store(cx);
+    let id = id.to_string();
+    let view = cx.new(|cx| {
+        let mut settings = InstanceSettings::new(id, store, cx);
+        settings.tab = Tab::Installation;
+        settings.load_versions(cx);
+        settings
+    });
+    open_modal(view, cx);
+}
+
 /// Prompts for an image and sets it as the instance icon.
 pub fn pick_icon(id: &str, cx: &mut App) {
     let id = id.to_string();

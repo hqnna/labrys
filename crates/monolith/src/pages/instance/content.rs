@@ -59,6 +59,10 @@ pub struct ContentTab {
     /// Rows with an operation in flight, by file path.
     busy: HashSet<String>,
     bulk: Option<(String, usize, usize)>,
+    /// The linked modpack's card, for modpack instances.
+    managed: Option<super::managed::Managed>,
+    /// Set while the modpack switches versions.
+    updating_pack: bool,
 }
 
 pub fn type_label(t: ProjectType) -> &'static str {
@@ -99,7 +103,7 @@ fn type_icon(t: ProjectType) -> &'static str {
     }
 }
 
-fn title(item: &ContentItem) -> String {
+pub(super) fn title(item: &ContentItem) -> String {
     item.project
         .as_ref()
         .map(|p| p.title.clone())
@@ -136,6 +140,8 @@ impl ContentTab {
             selected: HashSet::new(),
             busy: HashSet::new(),
             bulk: None,
+            managed: None,
+            updating_pack: false,
         };
         tab.reload(cx);
         tab.refresh_updates(cx);
@@ -155,6 +161,7 @@ impl ContentTab {
     }
 
     fn reload(&mut self, cx: &mut Context<Self>) {
+        self.load_managed(cx);
         let id = self.id.clone();
         let task = crate::backend::run(async move { theseus::instance::get_content_items(&id, None).await });
         cx.spawn(async move |this, cx| {
@@ -172,6 +179,84 @@ impl ContentTab {
             })
         })
         .detach();
+    }
+
+    fn load_managed(&mut self, cx: &mut Context<Self>) {
+        // `get_linked_modpack_info` is `None` for instances without a modpack. (The store can't be
+        // read here: this also runs while the shell builds the page.)
+        let task = crate::backend::run(super::managed::load(self.id.clone()));
+        cx.spawn(async move |this, cx| {
+            let result = task.await;
+            this.update(cx, |this, cx| {
+                match result {
+                    Ok(managed) => this.managed = managed,
+                    Err(error) => tracing::warn!("Failed to load the linked modpack: {error:#}"),
+                }
+                cx.notify();
+            })
+        })
+        .detach();
+    }
+
+    /// The card's "Switch version": `ContentUpdaterModal` for the modpack, then
+    /// `update_managed_modrinth_version`.
+    fn switch_pack_version(&mut self, cx: &mut Context<Self>) {
+        let Some(managed) = self.managed.clone() else { return };
+        let Some(meta) = crate::shell::store(cx).read(cx).instance(&self.id).cloned() else { return };
+        let current = managed.info.version.as_ref().map(|v| v.id.clone());
+        let opts = crate::pages::project::updater::UpdaterOptions {
+            project_id: managed.info.project.id.clone(),
+            project_type: "modpack".into(),
+            project_name: managed.info.project.title.clone(),
+            icon_url: managed.info.project.icon_url.clone(),
+            game_version: meta.applied_content_set.game_version.clone(),
+            loader: meta.applied_content_set.loader.as_str().to_string(),
+            current_version: current.clone(),
+            initial_version: current,
+            mode: crate::pages::project::updater::UpdaterMode::Version { switch: true },
+            warning: None,
+        };
+        let weak = cx.weak_entity();
+        crate::pages::project::updater::open(
+            opts,
+            move |version, _, cx| {
+                let _ = weak.update(cx, |this, cx| {
+                    this.updating_pack = true;
+                    cx.notify();
+                    let id = this.id.clone();
+                    let task = crate::backend::run(async move {
+                        theseus::instance::update_managed_modrinth_version(&id, &version.id).await?;
+                        Ok(())
+                    });
+                    cx.spawn(async move |this, cx| {
+                        let result = task.await;
+                        this.update(cx, |this, cx| {
+                            this.updating_pack = false;
+                            if let Err(error) = result {
+                                super::show_error("Couldn't switch the modpack version", &error, cx);
+                            }
+                            this.reload(cx);
+                        })
+                    })
+                    .detach();
+                });
+            },
+            cx,
+        );
+    }
+
+    fn managed_card(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let managed = self.managed.as_ref()?;
+        let weak = cx.weak_entity();
+        Some(super::managed::card(
+            &self.id,
+            managed,
+            self.updating_pack,
+            move |_, cx| {
+                let _ = weak.update(cx, |this, cx| this.switch_pack_version(cx));
+            },
+            cx,
+        ))
     }
 
     /// Checks Modrinth for newer versions, then reloads (the refresh button).
@@ -1096,10 +1181,11 @@ impl Render for ContentTab {
             Some(Ok(items)) => items.clone(),
         };
 
+        let card = self.managed_card(cx);
         if items.is_empty() {
-            return super::empty_state(
+            let empty = super::empty_state(
                 "box",
-                "No content installed",
+                if card.is_some() { "No extra content installed" } else { "No content installed" },
                 "Upload or browse for content to get started.",
                 vec![
                     Button::new("empty-upload")
@@ -1119,6 +1205,7 @@ impl Render for ContentTab {
                 ],
                 cx,
             );
+            return div().flex().flex_col().gap(px(16.)).children(card).child(empty).into_any_element();
         }
 
         let toolbar = self.toolbar(&items, cx);
@@ -1221,6 +1308,16 @@ impl Render for ContentTab {
             .flex_col()
             .gap(px(16.))
             .pb(if self.selected.is_empty() { px(0.) } else { px(88.) })
+            .when_some(card, |el, card| {
+                el.child(card).child(
+                    div()
+                        .text_size(px(24.))
+                        .line_height(px(32.))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(t.contrast)
+                        .child("Additional content"),
+                )
+            })
             .child(toolbar)
             .child(body)
             .into_any_element()

@@ -5,6 +5,7 @@ mod export;
 mod files;
 mod header;
 mod logs;
+mod managed;
 mod screenshots;
 pub mod settings;
 mod share;
