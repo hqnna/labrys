@@ -191,15 +191,37 @@ impl PublishModal {
         close_modal(cx);
         on_state(PublishState::Publishing, cx);
         let id = self.instance_id.clone();
+        let progress = crate::shell::track_publish(&id, cx);
+        let (tx, mut rx) = futures::channel::mpsc::unbounded::<(u64, u64)>();
         let task = crate::backend::run(async move {
-            theseus::instance::publish_shared_instance(&id, paths, &|_, _| {}).await?;
-            Ok(())
+            let result = theseus::instance::publish_shared_instance(&id, paths, &move |uploaded, total| {
+                let _ = tx.unbounded_send((uploaded, total));
+            })
+            .await
+            .map(|_| ());
+            // `loadSupportDetails`, after success or failure.
+            let details = theseus::instance::get_shared_instance_publish_support_details(&id).await.ok().flatten();
+            Ok((result, details))
         });
         cx.spawn(async move |_, cx| {
-            let result = task.await;
+            use futures::StreamExt as _;
+            while let Some((uploaded, total)) = rx.next().await {
+                cx.update(|cx| progress.update(uploaded, total, cx));
+            }
+            let (result, details) = match task.await {
+                Ok(done) => done,
+                Err(error) => (Err(error), None),
+            };
             cx.update(|cx| {
-                if let Err(error) = result {
-                    handle_publish_error(&error, cx);
+                if let Some(details) = details {
+                    progress.set_details(details, cx);
+                }
+                match result {
+                    Ok(()) => progress.succeed(cx),
+                    Err(error) => {
+                        progress.fail(error.to_string(), cx);
+                        handle_publish_error(&error, cx);
+                    }
                 }
                 on_state(PublishState::Idle, cx);
             });

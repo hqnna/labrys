@@ -382,13 +382,9 @@ impl ShareTab {
             return;
         }
         if self.requires_unlink(cx) {
-            let backup = crate::shell::store(cx).read(cx).instance(&self.id).and_then(|meta| match &meta.link {
-                InstanceLink::ImportedModpack { name, filename, .. } => name.clone().or(filename.clone()),
-                _ => None,
-            });
             let tab = cx.weak_entity();
-            let _ = backup;
-            open_modal(cx.new(|_| UnlinkModal { tab }), cx);
+            let instance_id = self.id.clone();
+            open_modal(cx.new(|_| UnlinkModal { tab, instance_id, backup: Backup::Idle }), cx);
             return;
         }
         self.ensure_link(cx);
@@ -2212,20 +2208,135 @@ impl Render for RemoveMemberModal {
     }
 }
 
-/// `ConfirmUnlinkModal` with the "Sharing requires unlinking" warning.
+/// `useInlineBackup` state for the app (`provideInstanceBackup`).
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Backup {
+    Idle,
+    BackingUp,
+    Complete,
+    Failed,
+}
+
+/// `provideInstanceBackup().createBackup`: duplicates the instance as "{name} - Backup #{n}".
+async fn create_backup(instance_id: String) -> anyhow::Result<()> {
+    let instances = theseus::instance::list().await?;
+    let Some(source) = instances.iter().find(|i| i.instance.id == instance_id) else {
+        anyhow::bail!("instance not found");
+    };
+    let prefix = format!("{} - Backup #", source.instance.name);
+    let next = instances
+        .iter()
+        .filter_map(|i| i.instance.name.strip_prefix(&prefix))
+        .filter_map(|rest| {
+            let digits: String = rest.chars().take_while(char::is_ascii_digit).collect();
+            digits.parse::<u64>().ok()
+        })
+        .max()
+        .map_or(1, |n| n + 1);
+    let job = theseus::install::duplicate_instance(instance_id, None, None).await?;
+    let backup_id = job.instance_id.clone().or(match job.target {
+        theseus::install::model::InstallTarget::NewInstance { instance_id } => instance_id,
+        theseus::install::model::InstallTarget::ExistingInstance { instance_id } => Some(instance_id),
+    });
+    if let Some(backup_id) = backup_id {
+        theseus::instance::edit(
+            &backup_id,
+            theseus::prelude::EditInstance { name: Some(format!("{prefix}{next}")), ..Default::default() },
+        )
+        .await?;
+    }
+    Ok(())
+}
+
+/// `ConfirmUnlinkModal` with the "Sharing requires unlinking" warning and its `InlineBackupCreator`.
 struct UnlinkModal {
     tab: WeakEntity<ShareTab>,
+    instance_id: String,
+    backup: Backup,
+}
+
+impl UnlinkModal {
+    fn start_backup(&mut self, cx: &mut Context<Self>) {
+        if self.backup == Backup::BackingUp {
+            return;
+        }
+        self.backup = Backup::BackingUp;
+        cx.notify();
+        let task = crate::backend::run(create_backup(self.instance_id.clone()));
+        cx.spawn(async move |this, cx| {
+            let result = task.await;
+            this.update(cx, |this, cx| {
+                if let Err(error) = &result {
+                    tracing::warn!("instance backup failed: {error:#}");
+                }
+                this.backup = if result.is_ok() { Backup::Complete } else { Backup::Failed };
+                cx.notify();
+            })
+        })
+        .detach();
+    }
+
+    /// `InlineBackupCreator.vue` for an instance.
+    fn backup_creator(&self, cx: &mut Context<Self>) -> AnyElement {
+        let t = cx.theme().clone();
+        let available = crate::shell::store(cx).read(cx).instance(&self.instance_id).is_some_and(|m| !m.quarantined);
+        let backing_up = self.backup == Backup::BackingUp;
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(12.))
+            .line_height(gpui::relative(1.15))
+            .when(available, |el| {
+                el.child(div().text_color(t.base).child(
+                    "We recommend creating a backup before proceeding so you can restore your instance if anything breaks.",
+                ))
+                .child(div().flex().items_center().gap(px(8.)).child(match self.backup {
+                    Backup::Idle | Backup::BackingUp => Button::new("unlink-backup")
+                        .label(if backing_up { "Creating backup..." } else { "Create backup" })
+                        .disabled(backing_up)
+                        .when(backing_up, |b| b.custom(spinner("unlink-backup-spinner", px(20.), t.base)))
+                        .when(!backing_up, |b| b.icon("plus"))
+                        .on_click(cx.listener(|this, _, _, cx| this.start_backup(cx)))
+                        .into_any_element(),
+                    Backup::Complete => div()
+                        .flex()
+                        .items_center()
+                        .gap(px(6.))
+                        .text_size(px(14.))
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(t.green)
+                        .child(icon_sized("check-circle", px(20.), t.green))
+                        .child("Backup created successfully")
+                        .into_any_element(),
+                    Backup::Failed => div()
+                        .text_size(px(14.))
+                        .text_color(t.red)
+                        .child("Backup creation failed. You can still proceed.")
+                        .into_any_element(),
+                }))
+            })
+            .child(div().text_color(t.secondary).child("Hold Shift while clicking to skip confirmation."))
+            .into_any_element()
+    }
 }
 
 impl Render for UnlinkModal {
-    fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let tab = self.tab.clone();
+        let backing_up = self.backup == Backup::BackingUp;
         ModalFrame::new("Unlink modpack")
             .width(px(500.))
             .child(
-                Admonition::new(AdmonitionKind::Warning)
-                    .header("Sharing requires unlinking")
-                    .child("You must unlink this modpack to share your instance"),
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(24.))
+                    .child(
+                        Admonition::new(AdmonitionKind::Warning)
+                            .header("Sharing requires unlinking")
+                            .child("You must unlink this modpack to share your instance"),
+                    )
+                    .child(self.backup_creator(cx)),
             )
             .actions(
                 div()
@@ -2244,6 +2355,7 @@ impl Render for UnlinkModal {
                             .label("Unlink")
                             .icon("unlink")
                             .kind(ButtonKind::Colored(ButtonColor::Orange))
+                            .disabled(backing_up)
                             .on_click(move |_, _, cx| {
                                 close_modal(cx);
                                 let _ = tab.update(cx, |this, cx| this.unlink(cx));
