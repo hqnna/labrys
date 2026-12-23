@@ -238,10 +238,10 @@ impl Render for InstancePage {
             InstanceTab::Logs => self.logs.clone().map(|e| e.into_any_element()).unwrap_or_else(|| div().into_any_element()),
         };
 
-        let selection_bar = if self.tab == InstanceTab::Content {
-            self.content.update(cx, |content, cx| content.selection_bar(cx))
-        } else {
-            None
+        let selection_bar = match self.tab {
+            InstanceTab::Content => self.content.update(cx, |content, cx| content.selection_bar(cx)),
+            InstanceTab::Files => self.files.clone().and_then(|files| files.update(cx, |files, cx| files.floating_bar(cx))),
+            _ => None,
         };
         let page = div()
             .id("instance-page")
@@ -370,6 +370,41 @@ pub(super) fn quick_filter(id: impl Into<gpui::ElementId>, label: &str, icon: Op
         .hover(|s| s.bg(t.surface_4))
         .when_some(icon, |el, icon| el.child(crate::ui::icon_sized(icon, px(16.), t.base)))
         .child(label.to_string())
+}
+
+/// `FloatingActionBar.vue`: a raised bar pinned to the bottom of the page.
+pub(super) fn floating_bar(id: &'static str, left: AnyElement, right: AnyElement, cx: &App) -> AnyElement {
+    let t = cx.theme();
+    div()
+        .absolute()
+        .bottom_0()
+        .left_0()
+        .right_0()
+        .p(px(16.))
+        .flex()
+        .justify_center()
+        .child(
+            div()
+                .id(id)
+                .occlude()
+                .flex()
+                .items_center()
+                .gap(px(6.))
+                .min_w(px(560.))
+                .px(px(12.))
+                .py(px(10.))
+                .rounded(px(20.))
+                .bg(t.surface_3)
+                .border_1()
+                .border_color(t.surface_5)
+                .shadow(vec![
+                    gpui::BoxShadow::new(px(0.), px(1.), gpui::hsla(0., 0., 0., 0.3)).blur_radius(px(3.)),
+                    gpui::BoxShadow::new(px(0.), px(6.), gpui::hsla(0., 0., 0., 0.15)).blur_radius(px(10.)),
+                ])
+                .child(left)
+                .child(right),
+        )
+        .into_any_element()
 }
 
 /// `SplitButton`: a primary button joined to a menu button (`ButtonGroup`: squared inner corners, 1px seam).

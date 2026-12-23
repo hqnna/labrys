@@ -17,6 +17,7 @@ mod slider;
 mod tabbed_modal;
 mod tabs;
 mod tags;
+mod text_area;
 mod tooltip;
 
 pub use admonition::*;
@@ -36,6 +37,7 @@ pub use slider::*;
 pub use tabbed_modal::*;
 pub use tabs::*;
 pub use tags::*;
+pub use text_area::{TextArea, TextAreaEvent};
 pub use tooltip::*;
 
 use std::time::Duration;
@@ -49,6 +51,7 @@ use crate::theme::ActiveTheme as _;
 
 pub fn init(cx: &mut App) {
     input::init(cx);
+    text_area::init(cx);
     modal::init(cx);
     combobox::init(cx);
 }

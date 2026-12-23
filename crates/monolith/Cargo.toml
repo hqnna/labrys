@@ -38,6 +38,7 @@ tracing = { workspace = true }
 unicode-segmentation = "1.12"
 url = { workspace = true }
 uuid = { workspace = true }
+zip = { workspace = true }
 
 [lints]
 workspace = true
