@@ -1,6 +1,7 @@
 //! The Instance page (`pages/instance/layout.vue`): header, tabs, and the tab pages.
 
 mod content;
+mod export;
 mod files;
 mod header;
 mod logs;

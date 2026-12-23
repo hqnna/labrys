@@ -238,27 +238,31 @@ fn instance_actions(id: &str, running: bool, page: gpui::WeakEntity<InstancePage
     items
 }
 
-/// The header's overflow menu: folder, icon, duplicate.
+/// The header's overflow menu (`page-header/index.vue` `moreActions`).
 fn more_actions(meta: &InstanceMetadata, _page: gpui::WeakEntity<InstancePage>) -> Vec<MenuItem> {
     let id = meta.instance.id.clone();
-    let (folder_id, icon_id, remove_id, dup_id) = (id.clone(), id.clone(), id.clone(), id);
+    let (folder_id, icon_id, gen_id, remove_id, dup_id, export_id) =
+        (id.clone(), id.clone(), id.clone(), id.clone(), id.clone(), id);
     let has_icon = meta.instance.icon_path.is_some();
-    let mut items = vec![
-        MenuItem::new("Open folder", move |_, _| crate::pages::home::open_instance_folder(&folder_id)).icon("folder-open"),
+    let mut icon_items = vec![
         MenuItem::new(if has_icon { "Replace icon" } else { "Select icon" }, move |_, cx| {
             super::settings::pick_icon(&icon_id, cx)
         })
         .icon("upload"),
+        MenuItem::new("Create an icon", move |_, cx| super::settings::customize_icon(&gen_id, cx)).icon("palette"),
     ];
     if has_icon {
-        items.push(
-            MenuItem::new("Remove icon", move |_, _| super::settings::remove_icon(&remove_id)).icon("trash"),
-        );
+        icon_items.push(MenuItem::new("Remove icon", move |_, _| super::settings::remove_icon(&remove_id)).icon("trash"));
     }
-    items.push(
+    let mut items = vec![
+        MenuItem::new("Open folder", move |_, _| crate::pages::home::open_instance_folder(&folder_id)).icon("folder-open"),
+        MenuItem::submenu("Edit icon", icon_items).icon("edit"),
         MenuItem::new("Duplicate", move |_, cx| super::settings::duplicate(&dup_id, cx))
             .icon("copy")
             .disabled(meta.instance.install_stage.as_str() != "installed" || meta.quarantined),
-    );
+    ];
+    if !meta.quarantined {
+        items.push(MenuItem::new("Export modpack", move |_, cx| super::export::open(&export_id, cx)).icon("package"));
+    }
     items
 }

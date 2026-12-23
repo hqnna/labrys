@@ -51,6 +51,38 @@ pub fn pick_icon(id: &str, cx: &mut App) {
     .detach();
 }
 
+/// "Randomize": a random generated icon, applied right away.
+pub fn randomize_icon(id: &str, cx: &mut App) {
+    let (id, config) = (id.to_string(), crate::pages::icon_editor::random_config(None));
+    cx.spawn(async move |cx| {
+        if let Err(error) = crate::pages::icon_editor::apply_to_instance(id, config).await {
+            cx.update(|cx| super::show_error("Couldn't change the icon", &error, cx));
+        }
+    })
+    .detach();
+}
+
+/// "Customize": the icon editor, saving the result as the instance icon.
+pub fn customize_icon(id: &str, cx: &mut App) {
+    let id = id.to_string();
+    let editor = cx.new(|cx| {
+        crate::pages::icon_editor::IconEditorModal::new(
+            None,
+            move |_, config, _, cx| {
+                let id = id.clone();
+                cx.spawn(async move |cx| {
+                    if let Err(error) = crate::pages::icon_editor::apply_to_instance(id, config).await {
+                        cx.update(|cx| super::show_error("Couldn't change the icon", &error, cx));
+                    }
+                })
+                .detach();
+            },
+            cx,
+        )
+    });
+    crate::ui::open_modal(editor, cx);
+}
+
 /// Clears the instance icon.
 pub fn remove_icon(id: &str) {
     let id = id.to_string();
@@ -974,14 +1006,34 @@ impl InstanceSettings {
                     }),
             )
             .child(
-                div().flex().flex_col().gap(px(6.)).child({
-                    let id = id.clone();
-                    Button::new("icon-upload")
-                        .label("Upload")
-                        .icon("upload")
-                        .kind(ButtonKind::Outlined(None))
-                        .on_click(move |_, _, cx| pick_icon(&id, cx))
-                }),
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(6.))
+                    .child({
+                        let id = id.clone();
+                        Button::new("icon-upload")
+                            .label("Upload")
+                            .icon("upload")
+                            .kind(ButtonKind::Outlined(None))
+                            .on_click(move |_, _, cx| pick_icon(&id, cx))
+                    })
+                    .child({
+                        let id = id.clone();
+                        Button::new("icon-randomize")
+                            .label("Randomize")
+                            .icon("refresh-cw")
+                            .kind(ButtonKind::Outlined(None))
+                            .on_click(move |_, _, cx| randomize_icon(&id, cx))
+                    })
+                    .child({
+                        let id = id.clone();
+                        Button::new("icon-customize")
+                            .label("Customize")
+                            .icon("palette")
+                            .kind(ButtonKind::Outlined(None))
+                            .on_click(move |_, _, cx| customize_icon(&id, cx))
+                    }),
             );
 
         let installed = meta.instance.install_stage.as_str() == "installed";

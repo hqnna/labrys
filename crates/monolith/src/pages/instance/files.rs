@@ -45,8 +45,12 @@ fn can_open(name: &str) -> bool {
 
 /// The row icon (`FileTableRow.vue` + `getFileExtensionIcon`).
 fn item_icon(item: &FileItem) -> &'static str {
-    if item.is_dir {
-        return match item.name.as_str() {
+    name_icon(&item.name, item.is_dir)
+}
+
+pub(super) fn name_icon(name: &str, is_dir: bool) -> &'static str {
+    if is_dir {
+        return match name {
             "config" => "folder-cog",
             "world" | "saves" => "globe",
             "mods" => "box",
@@ -56,7 +60,7 @@ fn item_icon(item: &FileItem) -> &'static str {
             _ => "folder-open",
         };
     }
-    let ext = extension(&item.name);
+    let ext = extension(name);
     if CODE_EXTENSIONS.contains(&ext.as_str()) {
         "file-code"
     } else if TEXT_EXTENSIONS.contains(&ext.as_str()) {
@@ -71,7 +75,7 @@ fn item_icon(item: &FileItem) -> &'static str {
 }
 
 /// `useFormatBytes`: bytes, then KiB/MiB/… with up to two decimals.
-fn format_bytes(bytes: u64) -> String {
+pub(super) fn format_bytes(bytes: u64) -> String {
     const UNITS: [&str; 5] = ["bytes", "KiB", "MiB", "GiB", "TiB"];
     if bytes == 1 {
         return "1 byte".into();
@@ -86,7 +90,7 @@ fn format_bytes(bytes: u64) -> String {
 }
 
 /// `useFormatDateTime({ year: '2-digit', month: '2-digit', day: '2-digit', hour, minute })`.
-fn format_time(secs: u64) -> String {
+pub(super) fn format_time(secs: u64) -> String {
     chrono::DateTime::from_timestamp(secs as i64, 0)
         .map(|t| t.with_timezone(&chrono::Local).format("%m/%d/%y, %-I:%M %p").to_string())
         .unwrap_or_default()

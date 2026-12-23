@@ -188,6 +188,13 @@ pub async fn generate(config: IconConfig, add_to_recents: bool) -> Result<String
     .await
 }
 
+/// Renders `config` and sets it as `instance_id`'s icon (`instance_edit_generated_icon`).
+pub async fn apply_to_instance(instance_id: String, config: IconConfig) -> Result<String> {
+    let file = symbol_asset(&config.symbol).context("unknown icon symbol")?;
+    let bytes = Assets::get(&format!("instance-icons/{file}.png")).context("missing icon symbol")?.data.to_vec();
+    crate::backend::run(async move { theseus::instance::edit_generated_icon(&instance_id, config, bytes).await }).await
+}
+
 type OnSaved = Rc<dyn Fn(String, IconConfig, &mut Window, &mut App)>;
 
 /// The "Icon editor" modal opened by "Customize".
