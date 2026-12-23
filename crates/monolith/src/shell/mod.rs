@@ -1,0 +1,267 @@
+//! The window chrome: title bar, navigation rail, content frame, and right sidebar.
+
+mod nav;
+mod sidebar;
+mod title_bar;
+
+use gpui::{
+    AnyElement, App, Context, CursorStyle, Decorations, Entity, Global, InteractiveElement,
+    IntoElement, MouseButton, ParentElement, Pixels, Point, Render, ResizeEdge, Size, Styled,
+    WeakEntity, Window, canvas, div, prelude::FluentBuilder as _, px,
+};
+
+use crate::pages::Page;
+use crate::router::{Route, Router};
+use crate::store::{Store, StoreEvent};
+use crate::theme::ActiveTheme as _;
+use crate::ui;
+
+pub const TITLE_BAR_HEIGHT: Pixels = px(48.);
+pub const NAV_WIDTH: Pixels = px(64.);
+pub const SIDEBAR_WIDTH: Pixels = px(300.);
+const RESIZE_EDGE: Pixels = px(6.);
+
+pub struct Shell {
+    pub store: Entity<Store>,
+    pub router: Router,
+    pub page: Page,
+    /// Set on mouse down in the title bar; the next mouse move starts a window move.
+    drag_pending: bool,
+}
+
+struct ShellHandle(WeakEntity<Shell>);
+
+impl Global for ShellHandle {}
+
+/// Navigates the main window to `route`.
+pub fn navigate(route: Route, cx: &mut App) {
+    if let Some(shell) = cx.try_global::<ShellHandle>().and_then(|h| h.0.upgrade()) {
+        shell.update(cx, |shell, cx| shell.go(route, cx));
+    }
+}
+
+/// Changes the current route in place, without a history entry.
+pub fn replace_route(route: Route, cx: &mut App) {
+    if let Some(shell) = cx.try_global::<ShellHandle>().and_then(|h| h.0.upgrade()) {
+        shell.update(cx, |shell, cx| {
+            shell.router.replace(route);
+            cx.notify();
+        });
+    }
+}
+
+pub fn store(cx: &App) -> Entity<Store> {
+    cx.global::<ShellHandle>().0.upgrade().expect("shell is alive").read(cx).store.clone()
+}
+
+impl Shell {
+    pub fn new(store: Entity<Store>, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let handle = ShellHandle(cx.weak_entity());
+        cx.set_global(handle);
+        cx.observe(&store, |_, _, cx| cx.notify()).detach();
+        let overlay = ui::overlay(cx);
+        cx.observe(&overlay, |_, _, cx| cx.notify()).detach();
+        cx.subscribe_in(&store, window, |_, _, event, window, _| match event {
+            StoreEvent::MinimizeWindow => window.minimize_window(),
+            StoreEvent::FocusWindow => window.activate_window(),
+            StoreEvent::Warning(message) => tracing::warn!("{message}"),
+            StoreEvent::Command(command) => {
+                tracing::info!("Command: {}", serde_json::to_string(command).unwrap_or_default())
+            }
+        })
+        .detach();
+        let page = Page::new(&Route::Home, &store, cx);
+        Self { store, router: Router::new(), page, drag_pending: false }
+    }
+
+    pub fn go(&mut self, route: Route, cx: &mut Context<Self>) {
+        self.router.push(route);
+        self.open_current(cx);
+    }
+
+    pub fn back(&mut self, cx: &mut Context<Self>) {
+        self.router.back();
+        self.open_current(cx);
+    }
+
+    pub fn forward(&mut self, cx: &mut Context<Self>) {
+        self.router.forward();
+        self.open_current(cx);
+    }
+
+    fn open_current(&mut self, cx: &mut Context<Self>) {
+        let route = self.router.current().clone();
+        let store = self.store.clone();
+        if !self.page.accepts(&route, cx) {
+            self.page = Page::new(&route, &store, cx);
+        }
+        ui::close_menu(cx);
+        cx.notify();
+    }
+
+    fn sidebar_visible(&self) -> bool {
+        // The original shows the sidebar by default; Browse, Project, and User always show it.
+        true
+    }
+}
+
+impl Render for Shell {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let t = cx.theme().clone();
+        let store = self.store.read(cx);
+        let ready = store.ready;
+        let init_error = store.init_error.clone();
+        let sidebar_visible = self.sidebar_visible();
+        let decorations = window.window_decorations();
+        window.set_client_inset(px(0.));
+
+        let content: AnyElement = if let Some(error) = init_error {
+            startup_error(&error, cx).into_any_element()
+        } else if !ready {
+            splash(cx).into_any_element()
+        } else {
+            div()
+                .size_full()
+                .flex()
+                .child(
+                    div()
+                        .id("page-viewport")
+                        .flex_1()
+                        .min_w_0()
+                        .h_full()
+                        .child(self.page.view()),
+                )
+                .when(sidebar_visible, |el| el.child(sidebar::render(self, window, cx)))
+                .into_any_element()
+        };
+
+        div()
+            .id("shell")
+            .size_full()
+            .relative()
+            .font_family(crate::assets::FONT_FAMILY)
+            .text_color(t.base)
+            .text_size(px(16.))
+            .bg(t.surface_3)
+            .flex()
+            .flex_col()
+            .child(title_bar::render(self, window, cx))
+            .child(
+                div()
+                    .flex_1()
+                    .min_h_0()
+                    .flex()
+                    .child(nav::render(self, window, cx))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .h_full()
+                            .relative()
+                            .bg(t.surface_1)
+                            .rounded_tl(px(20.))
+                            .overflow_hidden()
+                            .child(content)
+                            .child(
+                                // The 1px frame on the top and left edges, drawn above the page.
+                                div()
+                                    .absolute()
+                                    .top_0()
+                                    .left_0()
+                                    .right(px(-64.))
+                                    .bottom(px(-64.))
+                                    .rounded(px(20.))
+                                    .border_1()
+                                    .border_color(t.surface_5)
+                                    .shadow(vec![
+                                        gpui::BoxShadow::new(px(1.), px(1.), gpui::hsla(0., 0., 0., 0.1))
+                                            .blur_radius(px(15.))
+                                            .inset(),
+                                    ]),
+                            ),
+                    ),
+            )
+            .child(ui::overlay(cx))
+            .when(matches!(decorations, Decorations::Client { .. }), |el| {
+                el.child(resize_handles(window))
+            })
+    }
+}
+
+/// Invisible hit areas along the window edges that start an interactive resize.
+fn resize_handles(window: &mut Window) -> impl IntoElement {
+    let size = window.viewport_size();
+    div()
+        .id("resize-edges")
+        .absolute()
+        .inset_0()
+        .on_mouse_down(MouseButton::Left, move |event, window, cx| {
+            if let Some(edge) = resize_edge(event.position, size) {
+                cx.stop_propagation();
+                window.start_window_resize(edge);
+            }
+        })
+        .child(
+            canvas(
+                move |bounds, window, _| window.insert_hitbox(bounds, gpui::HitboxBehavior::Normal),
+                move |_, hitbox, window, _| {
+                    if let Some(edge) = resize_edge(window.mouse_position(), size) {
+                        window.set_cursor_style(edge_cursor(edge), &hitbox);
+                    }
+                },
+            )
+            .size_full(),
+        )
+}
+
+fn resize_edge(pos: Point<Pixels>, size: Size<Pixels>) -> Option<ResizeEdge> {
+    let (left, right) = (pos.x < RESIZE_EDGE, pos.x > size.width - RESIZE_EDGE);
+    let (top, bottom) = (pos.y < RESIZE_EDGE, pos.y > size.height - RESIZE_EDGE);
+    Some(match (top, bottom, left, right) {
+        (true, _, true, _) => ResizeEdge::TopLeft,
+        (true, _, _, true) => ResizeEdge::TopRight,
+        (_, true, true, _) => ResizeEdge::BottomLeft,
+        (_, true, _, true) => ResizeEdge::BottomRight,
+        (true, ..) => ResizeEdge::Top,
+        (_, true, ..) => ResizeEdge::Bottom,
+        (_, _, true, _) => ResizeEdge::Left,
+        (_, _, _, true) => ResizeEdge::Right,
+        _ => return None,
+    })
+}
+
+fn edge_cursor(edge: ResizeEdge) -> CursorStyle {
+    match edge {
+        ResizeEdge::Top | ResizeEdge::Bottom => CursorStyle::ResizeUpDown,
+        ResizeEdge::Left | ResizeEdge::Right => CursorStyle::ResizeLeftRight,
+        ResizeEdge::TopLeft | ResizeEdge::BottomRight => CursorStyle::ResizeUpLeftDownRight,
+        ResizeEdge::TopRight | ResizeEdge::BottomLeft => CursorStyle::ResizeUpRightDownLeft,
+    }
+}
+
+fn splash(cx: &App) -> impl IntoElement {
+    let t = cx.theme();
+    div()
+        .size_full()
+        .flex()
+        .flex_col()
+        .items_center()
+        .justify_center()
+        .gap(px(16.))
+        .child(ui::icon_sized("spinner", px(32.), t.brand))
+        .child(div().text_color(t.secondary).child("Loading…"))
+}
+
+fn startup_error(error: &str, cx: &App) -> impl IntoElement {
+    let t = cx.theme();
+    div()
+        .size_full()
+        .flex()
+        .flex_col()
+        .items_center()
+        .justify_center()
+        .gap(px(12.))
+        .p(px(24.))
+        .child(ui::heading("Monolith couldn't start", cx))
+        .child(div().text_color(t.secondary).max_w(px(640.)).child(error.to_string()))
+}

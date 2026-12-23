@@ -1,16 +1,67 @@
-use gpui::{App, AppContext, Bounds, Context, IntoElement, ParentElement, QuitMode, Render, Styled, TaskExt, Window, WindowBounds, WindowOptions, div, px, rgb, size};
+#![recursion_limit = "512"]
 
-struct Root;
+mod assets;
+mod backend;
+mod router;
+mod shell;
+mod pages;
+mod store;
+mod theme;
+mod ui;
 
-impl Render for Root {
-    fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
-        div().size_full().flex().items_center().justify_center().bg(rgb(0x16181c)).text_color(rgb(0xffffff)).child("monolith")
+use gpui::{
+    App, AppContext, Bounds, QuitMode, TaskExt, TitlebarOptions, WindowBackgroundAppearance,
+    WindowBounds, WindowDecorations, WindowKind, WindowOptions, px, size,
+};
+
+/// The directory name under the platform data dir, e.g. `~/.local/share/monolith`.
+pub const APP_IDENTIFIER: &str = "monolith";
+pub const USER_AGENT: &str = concat!("monolith/", env!("CARGO_PKG_VERSION"));
+
+fn main() -> anyhow::Result<()> {
+    // The sandbox re-executes this binary as its helper; handle that before anything else.
+    if modrinth_sandbox::helper::run_default()? {
+        return Ok(());
     }
-}
+    theseus::install_crypto_provider();
 
-fn main() {
-    gpui_platform::application().with_quit_mode(QuitMode::LastWindowClosed).run(|cx: &mut App| {
-        let bounds = Bounds::centered(None, size(px(1280.), px(800.)), cx);
-        cx.open_window(WindowOptions { window_bounds: Some(WindowBounds::Windowed(bounds)), ..Default::default() }, |_, cx| cx.new(|_| Root)).detach_and_log_err(cx);
-    });
+    let runtime = backend::init_runtime();
+    let _ = theseus::start_logger(APP_IDENTIFIER);
+    runtime.block_on(theseus::EventState::init())?;
+    let events = theseus::EventState::get().subscribe();
+    let init = backend::run(async { theseus::State::init(APP_IDENTIFIER.to_string()).await });
+
+    gpui_platform::application()
+        .with_assets(assets::Assets)
+        .with_quit_mode(QuitMode::LastWindowClosed)
+        .run(move |cx: &mut App| {
+            if let Err(error) = assets::load_fonts(cx) {
+                tracing::error!("Failed to load fonts: {error:#}");
+            }
+            cx.set_http_client(backend::ReqwestHttpClient::new());
+            cx.set_global(theme::Theme::dark());
+            ui::init(cx);
+            let store = store::Store::init(init, events, cx);
+
+            let bounds = Bounds::centered(None, size(px(1280.), px(800.)), cx);
+            cx.open_window(
+                WindowOptions {
+                    window_bounds: Some(WindowBounds::Windowed(bounds)),
+                    window_min_size: Some(size(px(1100.), px(700.))),
+                    titlebar: Some(TitlebarOptions {
+                        title: Some("Monolith".into()),
+                        ..Default::default()
+                    }),
+                    app_id: Some(APP_IDENTIFIER.into()),
+                    window_background: WindowBackgroundAppearance::Opaque,
+                    window_decorations: Some(WindowDecorations::Client),
+                    kind: WindowKind::Normal,
+                    ..Default::default()
+                },
+                move |window, cx| cx.new(|cx| shell::Shell::new(store, window, cx)),
+            )
+            .detach_and_log_err(cx);
+            cx.activate(true);
+        });
+    Ok(())
 }

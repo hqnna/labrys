@@ -56,6 +56,7 @@
             freetype
             dbus
             openssl
+            libseccomp
           ];
 
           nativeBuildInputs = with pkgs; [
@@ -96,7 +97,7 @@
               wrapProgram $out/bin/monolith \
                 --prefix LD_LIBRARY_PATH : ${lib.makeLibraryPath runtimeLibs}
               install -Dm644 assets/monolith.desktop $out/share/applications/monolith.desktop
-              install -Dm644 assets/icons/monolith.svg $out/share/icons/hicolor/scalable/apps/monolith.svg
+              install -Dm644 assets/brand/monolith.svg $out/share/icons/hicolor/scalable/apps/monolith.svg
             '';
             meta = {
               description = "Native Minecraft launcher for Modrinth content";

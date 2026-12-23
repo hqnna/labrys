@@ -1,0 +1,198 @@
+//! Modals (`NewModal.vue`) and the overlay layer that also hosts popover menus.
+
+use gpui::{
+    AnyElement, AnyView, App, AppContext as _, ClickEvent, Context, Entity, FontWeight, Global,
+    InteractiveElement, IntoElement, KeyBinding, ParentElement, Pixels, Render, RenderOnce,
+    SharedString, StatefulInteractiveElement, Styled, Window, actions, div, linear_color_stop,
+    linear_gradient, prelude::FluentBuilder as _, px,
+};
+
+use super::{Button, Menu};
+use crate::theme::ActiveTheme as _;
+
+actions!(modal, [Dismiss]);
+
+pub fn init(cx: &mut App) {
+    cx.bind_keys([KeyBinding::new("escape", Dismiss, None)]);
+    let layer = cx.new(|_| OverlayLayer::default());
+    cx.set_global(Overlay(layer));
+}
+
+/// Everything drawn above the page: stacked modals and at most one open menu.
+#[derive(Default)]
+pub struct OverlayLayer {
+    pub modals: Vec<AnyView>,
+    pub menu: Option<Entity<Menu>>,
+}
+
+pub struct Overlay(pub Entity<OverlayLayer>);
+
+impl Global for Overlay {}
+
+pub fn overlay(cx: &App) -> Entity<OverlayLayer> {
+    cx.global::<Overlay>().0.clone()
+}
+
+pub fn open_modal(view: impl Into<AnyView>, cx: &mut App) {
+    let view = view.into();
+    overlay(cx).update(cx, |layer, cx| {
+        layer.menu = None;
+        layer.modals.push(view);
+        cx.notify();
+    });
+}
+
+pub fn close_modal(cx: &mut App) {
+    overlay(cx).update(cx, |layer, cx| {
+        layer.modals.pop();
+        cx.notify();
+    });
+}
+
+pub fn close_menu(cx: &mut App) {
+    overlay(cx).update(cx, |layer, cx| {
+        if layer.menu.take().is_some() {
+            cx.notify();
+        }
+    });
+}
+
+impl OverlayLayer {
+    pub fn dismiss(&mut self, _: &Dismiss, _: &mut Window, cx: &mut Context<Self>) {
+        if self.menu.take().is_none() {
+            self.modals.pop();
+        }
+        cx.notify();
+    }
+}
+
+impl Render for OverlayLayer {
+    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let (top, bottom) = cx.theme().modal_backdrop();
+        let count = self.modals.len();
+        div()
+            .absolute()
+            .inset_0()
+            .on_action(cx.listener(Self::dismiss))
+            .children(self.modals.iter().enumerate().map(|(i, modal)| {
+                div()
+                    .id(("modal-layer", i))
+                    .absolute()
+                    .inset_0()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .occlude()
+                    .bg(linear_gradient(
+                        180.,
+                        linear_color_stop(top, 0.),
+                        linear_color_stop(bottom, 1.),
+                    ))
+                    .when(i + 1 == count, |el| {
+                        el.on_click(|_, _, cx| close_modal(cx)).child(
+                            div()
+                                .id("modal-body")
+                                .on_click(|_, _, cx| cx.stop_propagation())
+                                .child(modal.clone()),
+                        )
+                    })
+                    .when(i + 1 != count, |el| el.child(modal.clone()))
+            }))
+            .when_some(self.menu.clone(), |el, menu| el.child(menu))
+    }
+}
+
+/// The modal chrome: raised panel, 24px semibold title, round close button.
+#[derive(IntoElement)]
+pub struct ModalFrame {
+    title: SharedString,
+    width: Option<Pixels>,
+    content: Vec<AnyElement>,
+    actions: Option<AnyElement>,
+    on_close: Option<Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>>,
+}
+
+impl ModalFrame {
+    pub fn new(title: impl Into<SharedString>) -> Self {
+        Self { title: title.into(), width: None, content: Vec::new(), actions: None, on_close: None }
+    }
+
+    pub fn width(mut self, width: Pixels) -> Self {
+        self.width = Some(width);
+        self
+    }
+
+    pub fn actions(mut self, actions: impl IntoElement) -> Self {
+        self.actions = Some(actions.into_any_element());
+        self
+    }
+
+    pub fn on_close(mut self, f: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self {
+        self.on_close = Some(Box::new(f));
+        self
+    }
+}
+
+impl ParentElement for ModalFrame {
+    fn extend(&mut self, elements: impl IntoIterator<Item = AnyElement>) {
+        self.content.extend(elements);
+    }
+}
+
+impl RenderOnce for ModalFrame {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let t = cx.theme();
+        let max_h = window.viewport_size().height - px(96.);
+        let on_close = self.on_close;
+        div()
+            .flex()
+            .flex_col()
+            .when_some(self.width, |el, w| el.w(w))
+            .max_w(window.viewport_size().width - px(96.))
+            .max_h(max_h)
+            .bg(t.surface_3)
+            .rounded(px(16.))
+            .border_1()
+            .border_color(t.surface_5)
+            .overflow_hidden()
+            .shadow(vec![
+                gpui::BoxShadow::new(px(4.), px(4.), gpui::hsla(0., 0., 0., 0.08))
+                    .blur_radius(px(26.))
+                    .spread_radius(px(10.)),
+            ])
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .gap(px(16.))
+                    .p(px(24.))
+                    .border_b_1()
+                    .border_color(t.surface_5)
+                    .child(
+                        div()
+                            .text_size(px(24.))
+                            .line_height(px(32.))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(t.contrast)
+                            .child(self.title),
+                    )
+                    .child(Button::icon_button("modal-close", "x", "Close").on_click(
+                        move |event, window, cx| match &on_close {
+                            Some(f) => f(event, window, cx),
+                            None => close_modal(cx),
+                        },
+                    )),
+            )
+            .child(
+                div()
+                    .id("modal-content")
+                    .flex_1()
+                    .min_h_0()
+                    .overflow_y_scroll()
+                    .p(px(24.))
+                    .children(self.content),
+            )
+            .when_some(self.actions, |el, actions| el.child(div().p(px(16.)).pt(px(0.)).child(actions)))
+    }
+}

@@ -1,0 +1,200 @@
+//! App-wide state mirrored from theseus and kept current by its events.
+
+use std::collections::HashMap;
+use std::future::Future;
+use std::sync::Arc;
+
+use anyhow::Result;
+use futures::StreamExt as _;
+use gpui::{App, AppContext as _, Context, Entity, EventEmitter};
+use theseus::event::{AppEvent, LoadingPayload, ProcessPayloadType};
+use theseus::install::InstallJobSnapshot;
+use theseus::prelude::*;
+
+use crate::backend;
+
+pub enum StoreEvent {
+    MinimizeWindow,
+    FocusWindow,
+    Warning(String),
+    Command(CommandPayload),
+}
+
+#[derive(Default)]
+pub struct Store {
+    pub ready: bool,
+    pub init_error: Option<String>,
+    pub instances: Vec<InstanceMetadata>,
+    pub processes: Vec<ProcessMetadata>,
+    pub settings: Option<Settings>,
+    pub mc_accounts: Vec<Credentials>,
+    pub modrinth: Option<ModrinthCredentials>,
+    pub onboarding: Option<OnboardingChecklist>,
+    pub loading: HashMap<String, LoadingPayload>,
+    pub jobs: HashMap<String, Arc<InstallJobSnapshot>>,
+    pub offline: bool,
+}
+
+impl EventEmitter<StoreEvent> for Store {}
+
+impl Store {
+    pub fn init(
+        init: impl Future<Output = Result<()>> + 'static,
+        mut events: tokio::sync::broadcast::Receiver<AppEvent>,
+        cx: &mut App,
+    ) -> Entity<Self> {
+        let store = cx.new(|_| Self::default());
+
+        let (tx, mut rx) = futures::channel::mpsc::unbounded();
+        backend::runtime().spawn(async move {
+            loop {
+                match events.recv().await {
+                    Ok(event) => {
+                        if tx.unbounded_send(event).is_err() {
+                            break;
+                        }
+                    }
+                    Err(tokio::sync::broadcast::error::RecvError::Lagged(n)) => {
+                        tracing::warn!("UI dropped {n} backend events");
+                    }
+                    Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
+                }
+            }
+        });
+        let weak = store.downgrade();
+        cx.spawn(async move |cx| {
+            while let Some(event) = rx.next().await {
+                if weak.update(cx, |store, cx| store.handle_event(event, cx)).is_err() {
+                    break;
+                }
+            }
+        })
+        .detach();
+
+        store.update(cx, |_, cx| {
+            cx.spawn(async move |this, cx| {
+                let result = init.await;
+                this.update(cx, |store, cx| {
+                    match result {
+                        Ok(()) => {
+                            store.ready = true;
+                            store.refresh_all(cx);
+                        }
+                        Err(error) => store.init_error = Some(format!("{error:#}")),
+                    }
+                    cx.notify();
+                })
+            })
+            .detach();
+        });
+        store
+    }
+
+    pub fn refresh_all(&mut self, cx: &mut Context<Self>) {
+        self.refresh_instances(cx);
+        self.refresh_processes(cx);
+        self.refresh_settings(cx);
+        self.refresh_accounts(cx);
+        self.load(
+            onboarding_checklist::get(),
+            |store, checklist| store.onboarding = Some(checklist),
+            cx,
+        );
+    }
+
+    /// Runs `fut` on the backend and applies its result with `apply`.
+    pub fn load<T: Send + 'static>(
+        &mut self,
+        fut: impl Future<Output = Result<T>> + Send + 'static,
+        apply: impl FnOnce(&mut Self, T) + 'static,
+        cx: &mut Context<Self>,
+    ) {
+        let task = backend::run(fut);
+        cx.spawn(async move |this, cx| match task.await {
+            Ok(value) => {
+                let _ = this.update(cx, |store, cx| {
+                    apply(store, value);
+                    cx.notify();
+                });
+            }
+            Err(error) => tracing::error!("{error:#}"),
+        })
+        .detach();
+    }
+
+    pub fn refresh_instances(&mut self, cx: &mut Context<Self>) {
+        self.load(instance::list(), |store, list| store.instances = list, cx);
+    }
+
+    pub fn refresh_processes(&mut self, cx: &mut Context<Self>) {
+        self.load(process::get_all(), |store, list| store.processes = list, cx);
+    }
+
+    pub fn refresh_settings(&mut self, cx: &mut Context<Self>) {
+        self.load(settings::get(), |store, s| store.settings = Some(s), cx);
+    }
+
+    pub fn refresh_accounts(&mut self, cx: &mut Context<Self>) {
+        self.load(
+            async { Ok((minecraft_auth::users().await?, mr_auth::get_credentials().await?)) },
+            |store, (users, modrinth)| {
+                store.mc_accounts = users;
+                store.modrinth = modrinth;
+            },
+            cx,
+        );
+    }
+
+    pub fn active_account(&self) -> Option<&Credentials> {
+        self.mc_accounts.iter().find(|c| c.active).or(self.mc_accounts.first())
+    }
+
+    pub fn instance(&self, id: &str) -> Option<&InstanceMetadata> {
+        self.instances.iter().find(|i| i.instance.id == id)
+    }
+
+    pub fn is_running(&self, id: &str) -> bool {
+        self.processes.iter().any(|p| p.instance_id == id)
+    }
+
+    /// The install job currently working on an instance, if any.
+    pub fn active_job(&self, instance_id: &str) -> Option<&Arc<InstallJobSnapshot>> {
+        self.jobs.values().find(|job| {
+            job.instance_id.as_deref() == Some(instance_id) && job.finished.is_none()
+        })
+    }
+
+    fn handle_event(&mut self, event: AppEvent, cx: &mut Context<Self>) {
+        match event {
+            AppEvent::Loading(payload) => {
+                if payload.fraction.is_none() {
+                    self.loading.remove(&payload.loader_uuid);
+                } else {
+                    self.loading.insert(payload.loader_uuid.clone(), payload);
+                }
+            }
+            AppEvent::Process(payload) => {
+                if matches!(payload.event, ProcessPayloadType::Finished) {
+                    self.refresh_instances(cx);
+                }
+                self.refresh_processes(cx);
+            }
+            AppEvent::Instance(_) | AppEvent::InstanceGroupsChanged(_) => self.refresh_instances(cx),
+            AppEvent::OnboardingChecklist(checklist) => self.onboarding = Some(checklist),
+            AppEvent::InstallJob(job) => {
+                let finished = job.finished.is_some();
+                self.jobs.insert(job.job_id.clone(), job);
+                if finished {
+                    self.refresh_instances(cx);
+                }
+            }
+            AppEvent::Command(command) => cx.emit(StoreEvent::Command(command)),
+            AppEvent::Warning(warning) => cx.emit(StoreEvent::Warning(warning.message)),
+            AppEvent::MinimizeWindow => cx.emit(StoreEvent::MinimizeWindow),
+            AppEvent::FocusWindow => cx.emit(StoreEvent::FocusWindow),
+            AppEvent::Friend(_) | AppEvent::Notification(_) | AppEvent::Log(_) => {}
+            AppEvent::GameOptionLocalesUpdated => {}
+        }
+        cx.notify();
+    }
+}

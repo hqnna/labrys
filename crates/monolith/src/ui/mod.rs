@@ -1,0 +1,155 @@
+//! Components mirroring `@modrinth/ui`.
+
+mod avatar;
+mod button;
+mod controls;
+mod input;
+mod menu;
+mod modal;
+mod tooltip;
+
+pub use avatar::*;
+pub use button::*;
+pub use controls::*;
+pub use input::*;
+pub use menu::*;
+pub use modal::*;
+pub use tooltip::*;
+
+use std::time::Duration;
+
+use gpui::{
+    Animation, AnimationExt as _, App, Div, FontWeight, Hsla, IntoElement, ParentElement as _,
+    Pixels, Styled, Svg,
+    Transformation, div, percentage, px, svg,
+};
+
+use crate::theme::ActiveTheme as _;
+
+pub fn init(cx: &mut App) {
+    input::init(cx);
+    modal::init(cx);
+}
+
+/// An icon from `assets/icons`, named like Modrinth's (`play`, `chevron-left`, …).
+pub fn icon(name: &str) -> Svg {
+    svg().path(format!("icons/{name}.svg")).flex_none()
+}
+
+pub fn icon_sized(name: &str, size: Pixels, color: Hsla) -> Svg {
+    icon(name).size(size).text_color(color)
+}
+
+/// A spinning `spinner` icon, like `<SpinnerIcon class="animate-spin">`.
+pub fn spinner(id: impl Into<gpui::ElementId>, size: Pixels, color: Hsla) -> impl IntoElement {
+    icon_sized("spinner", size, color).with_animation(
+        id,
+        Animation::new(Duration::from_secs(1)).repeat(),
+        |svg, delta| svg.with_transformation(Transformation::rotate(percentage(delta))),
+    )
+}
+
+pub fn h_flex() -> Div {
+    div().flex().flex_row().items_center()
+}
+
+pub fn v_flex() -> Div {
+    div().flex().flex_col()
+}
+
+/// `text-2xl font-semibold text-contrast`, the section heading used across pages.
+pub fn heading(text: impl Into<gpui::SharedString>, cx: &App) -> Div {
+    div()
+        .text_size(px(24.))
+        .line_height(px(32.))
+        .font_weight(FontWeight::SEMIBOLD)
+        .text_color(cx.theme().contrast)
+        .child(text.into())
+}
+
+/// A 1px horizontal rule in `surface-5`.
+pub fn divider(cx: &App) -> Div {
+    div().h(px(1.)).w_full().bg(cx.theme().surface_5)
+}
+
+/// The Tailwind `text-*` sizes with their default line heights.
+pub trait TextSize: Styled + Sized {
+    fn text_xs_tw(self) -> Self {
+        self.text_size(px(12.)).line_height(px(16.))
+    }
+    fn text_sm_tw(self) -> Self {
+        self.text_size(px(14.)).line_height(px(20.))
+    }
+    fn text_base_tw(self) -> Self {
+        self.text_size(px(16.)).line_height(px(24.))
+    }
+    fn text_lg_tw(self) -> Self {
+        self.text_size(px(18.)).line_height(px(28.))
+    }
+    fn text_xl_tw(self) -> Self {
+        self.text_size(px(20.)).line_height(px(28.))
+    }
+    fn text_2xl_tw(self) -> Self {
+        self.text_size(px(24.)).line_height(px(32.))
+    }
+}
+
+impl<T: Styled> TextSize for T {}
+
+/// Formats seconds as the app's playtime strings ("3 hours", "12 minutes").
+pub fn format_playtime(seconds: u64) -> String {
+    let hours = seconds / 3600;
+    let minutes = (seconds % 3600) / 60;
+    if hours > 0 {
+        format!("{hours} hour{}", if hours == 1 { "" } else { "s" })
+    } else if minutes > 0 {
+        format!("{minutes} minute{}", if minutes == 1 { "" } else { "s" })
+    } else {
+        "Less than a minute".into()
+    }
+}
+
+/// Formats a past time relative to now ("2 hours ago", "yesterday").
+pub fn time_ago(time: chrono::DateTime<chrono::Utc>) -> String {
+    let secs = (chrono::Utc::now() - time).num_seconds().max(0);
+    let (value, unit) = match secs {
+        0..60 => return "just now".into(),
+        60..3600 => (secs / 60, "minute"),
+        3600..86400 => (secs / 3600, "hour"),
+        86400..172800 => return "yesterday".into(),
+        172800..2_592_000 => (secs / 86400, "day"),
+        2_592_000..31_536_000 => (secs / 2_592_000, "month"),
+        _ => (secs / 31_536_000, "year"),
+    };
+    format!("{value} {unit}{} ago", if value == 1 { "" } else { "s" })
+}
+
+/// Formats a count like Modrinth's compact numbers ("1.2M", "34.5k").
+pub fn format_number(n: u64) -> String {
+    match n {
+        0..1_000 => n.to_string(),
+        1_000..1_000_000 => trim_decimal(n as f64 / 1_000., "k"),
+        1_000_000..1_000_000_000 => trim_decimal(n as f64 / 1_000_000., "M"),
+        _ => trim_decimal(n as f64 / 1_000_000_000., "B"),
+    }
+}
+
+fn trim_decimal(value: f64, suffix: &str) -> String {
+    let s = format!("{value:.1}");
+    format!("{}{suffix}", s.trim_end_matches(".0"))
+}
+
+/// Capitalizes loader names the way the app shows them ("NeoForge", "Fabric").
+pub fn loader_label(loader: &str) -> String {
+    match loader.to_ascii_lowercase().as_str() {
+        "neoforge" => "NeoForge".into(),
+        "liteloader" => "LiteLoader".into(),
+        "bungeecord" => "BungeeCord".into(),
+        "modloader" => "ModLoader".into(),
+        "vanilla" => "Vanilla".into(),
+        other => {
+            let mut chars = other.chars();
+            chars.next().map(|c| c.to_uppercase().chain(chars).collect()).unwrap_or_default()
+        }
+    }
+}
