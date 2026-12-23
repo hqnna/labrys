@@ -327,7 +327,7 @@ fn empty_state(icon: &str, heading: &str, description: &str, actions: Vec<AnyEle
         .px(px(16.))
         .pt(px(160.))
         .pb(px(63.))
-        .child(crate::pages::home::dot_pattern(px(-31.)))
+        .child(empty_dot_pattern())
         .child(icon_sized(icon, px(72.), t.base))
         .child(
             div()
@@ -343,6 +343,43 @@ fn empty_state(icon: &str, heading: &str, description: &str, actions: Vec<AnyEle
             el.child(div().mt(px(24.)).flex().flex_wrap().justify_center().gap(px(8.)).children(actions))
         })
         .into_any_element()
+}
+
+/// `EmptyState.vue` `.dot-pattern`: `#d9d9d9` dots every 9px under a `closest-side` radial mask,
+/// at `opacity: 0.1` in dark themes. A dot only half covers its pixel, hence the 0.045 peak.
+fn empty_dot_pattern() -> impl IntoElement {
+    let (w, h) = (px(415.), px(478.));
+    div().absolute().top(px(-31.)).left(gpui::relative(0.5)).ml(-w / 2.).w(w).h(h).child(
+        gpui::canvas(
+            |_, _, _| (),
+            move |bounds, _, window, _| {
+                let dot = gpui::rgb(0xd9d9d9);
+                let (half_w, half_h) = (bounds.size.width / 2., bounds.size.height / 2.);
+                let mut y = px(4.5);
+                while y < bounds.size.height {
+                    let mut x = px(4.5);
+                    while x < bounds.size.width {
+                        let (dx, dy) = ((x - half_w) / half_w, (y - half_h) / half_h);
+                        let mask = 1. - (dx * dx + dy * dy).sqrt();
+                        if mask > 0. {
+                            let mut color: gpui::Hsla = dot.into();
+                            color.a = 0.045 * mask;
+                            window.paint_quad(gpui::fill(
+                                gpui::Bounds::new(
+                                    bounds.origin + gpui::point(x - px(0.5), y - px(0.5)),
+                                    gpui::size(px(1.), px(1.)),
+                                ),
+                                color,
+                            ));
+                        }
+                        x += px(9.);
+                    }
+                    y += px(9.);
+                }
+            },
+        )
+        .size_full(),
+    )
 }
 
 static RAIL_VISIBLE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
