@@ -2,9 +2,9 @@
 //! and a numeric field that mirrors the value.
 
 use gpui::{
-    App, AppContext as _, Bounds, Context, CursorStyle, Entity, EventEmitter, InteractiveElement as _,
+    AppContext as _, Bounds, Context, CursorStyle, Entity, EventEmitter, InteractiveElement as _,
     IntoElement, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement, Pixels,
-    Render, SharedString, Styled, Subscription, Window, canvas, div, prelude::FluentBuilder as _, px,
+    Render, SharedString, Styled, Subscription, Window, canvas, div, px,
     relative,
 };
 
