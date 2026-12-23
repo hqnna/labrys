@@ -260,7 +260,8 @@ impl Store {
             AppEvent::FocusWindow => cx.emit(StoreEvent::FocusWindow),
             AppEvent::Friend(theseus::event::FriendPayload::FriendRequest { .. }) => self.friend_requests_seen += 1,
             AppEvent::Friend(_) => self.friend_statuses_seen += 1,
-            AppEvent::Notification(_) | AppEvent::Log(_) => {}
+            AppEvent::Notification(payload) => cx.defer(move |cx| crate::pages::shared::notifications::handle(&payload, cx)),
+            AppEvent::Log(_) => {}
             AppEvent::GameOptionLocalesUpdated => {}
         }
         cx.notify();

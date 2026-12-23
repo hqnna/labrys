@@ -8,7 +8,7 @@ use std::collections::HashSet;
 use std::time::Duration;
 
 use gpui::{
-    Animation, AnimationExt as _, App, AppContext as _, ClipboardItem, Entity, FontWeight, Global,
+    Animation, AnimationExt as _, AnyView, App, AppContext as _, ClipboardItem, Entity, FontWeight, Global,
     Hsla, InteractiveElement, IntoElement, ParentElement, Pixels, SharedString,
     StatefulInteractiveElement, Styled, div, ease_in_out, prelude::FluentBuilder as _, px, relative,
 };
@@ -83,6 +83,8 @@ pub struct Notifications {
     copied: HashSet<u64>,
     /// Keys of "Downloads" popup items the user hid (`hiddenDownloadItemKeys`).
     hidden_downloads: HashSet<SharedString>,
+    /// Other popup cards (`addPopupNotification` toasts such as invites), drawn by their own views.
+    popups: Vec<(u64, AnyView)>,
 }
 
 struct NotificationsGlobal(Entity<Notifications>);
@@ -202,6 +204,25 @@ impl Notifications {
         self.hidden_downloads.insert(key);
         cx.notify();
     }
+}
+
+/// Adds a card to the top-right popup stack and returns its ID for [`remove_popup`].
+pub fn add_popup(cx: &mut App, view: impl Into<AnyView>) -> u64 {
+    let view = view.into();
+    notifications(cx).update(cx, |state, cx| {
+        state.next_id += 1;
+        let id = state.next_id;
+        state.popups.push((id, view));
+        cx.notify();
+        id
+    })
+}
+
+pub fn remove_popup(cx: &mut App, id: u64) {
+    notifications(cx).update(cx, |state, cx| {
+        state.popups.retain(|(popup, _)| *popup != id);
+        cx.notify();
+    });
 }
 
 fn kind_color(kind: ToastKind, t: &Theme) -> Hsla {
@@ -384,6 +405,7 @@ pub fn popup_layer(items: Vec<ProgressItem>, sidebar_width: Option<Pixels>, cx: 
     let modal_open = !super::overlay(cx).read(cx).modals.is_empty();
     let hidden = state.read(cx);
     let visible: Vec<_> = items.into_iter().filter(|item| !hidden.is_download_hidden(&item.key)).collect();
+    let popups: Vec<AnyView> = hidden.popups.iter().map(|(_, view)| view.clone()).collect();
     let right = sidebar_width.unwrap_or(px(0.)) + px(24.);
 
     div()
@@ -396,6 +418,7 @@ pub fn popup_layer(items: Vec<ProgressItem>, sidebar_width: Option<Pixels>, cx: 
         .gap(px(12.))
         .when(modal_open, |el| el.invisible())
         .children(visible.into_iter().map(|item| progress_card(item, &state, &t)))
+        .children(popups)
 }
 
 fn progress_card(item: ProgressItem, state: &Entity<Notifications>, t: &Theme) -> impl IntoElement {
