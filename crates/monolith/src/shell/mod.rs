@@ -1,11 +1,12 @@
 //! The window chrome: title bar, navigation rail, content frame, and right sidebar.
 
+mod downloads;
 mod nav;
 mod sidebar;
 mod title_bar;
 
 use gpui::{
-    AnyElement, App, Context, CursorStyle, Decorations, Entity, Global, InteractiveElement,
+    AnyElement, App, AppContext as _, Context, CursorStyle, Decorations, Entity, Global, InteractiveElement,
     IntoElement, MouseButton, ParentElement, Pixels, Point, Render, ResizeEdge, Size, Styled,
     WeakEntity, Window, canvas, div, prelude::FluentBuilder as _, px,
 };
@@ -27,6 +28,11 @@ pub struct Shell {
     pub page: Page,
     /// Set on mouse down in the title bar; the next mouse move starts a window move.
     drag_pending: bool,
+    downloads: Entity<downloads::DownloadTracker>,
+    /// The running instance the title bar's pill shows ("primary instance").
+    selected_process: Option<uuid::Uuid>,
+    /// The startup error modal has been shown.
+    init_error_shown: bool,
 }
 
 struct ShellHandle(WeakEntity<Shell>);
@@ -58,20 +64,44 @@ impl Shell {
     pub fn new(store: Entity<Store>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let handle = ShellHandle(cx.weak_entity());
         cx.set_global(handle);
-        cx.observe(&store, |_, _, cx| cx.notify()).detach();
+        cx.observe(&store, |shell, store, cx| {
+            if !shell.init_error_shown
+                && let Some(error) = store.read(cx).init_error.clone()
+            {
+                shell.init_error_shown = true;
+                ui::show_state_init_error(error, cx);
+            }
+            cx.notify()
+        })
+        .detach();
+        let downloads = cx.new(|cx| downloads::DownloadTracker::new(store.clone(), cx));
+        cx.observe(&downloads, |_, _, cx| cx.notify()).detach();
+        cx.observe(&ui::notifications(cx), |_, _, cx| cx.notify()).detach();
+        cx.observe(&ui::loading_state(cx), |_, _, cx| cx.notify()).detach();
         let overlay = ui::overlay(cx);
         cx.observe(&overlay, |_, _, cx| cx.notify()).detach();
-        cx.subscribe_in(&store, window, |_, _, event, window, _| match event {
+        cx.subscribe_in(&store, window, |_, _, event, window, cx| match event {
             StoreEvent::MinimizeWindow => window.minimize_window(),
             StoreEvent::FocusWindow => window.activate_window(),
-            StoreEvent::Warning(message) => tracing::warn!("{message}"),
+            StoreEvent::Warning(message) => {
+                tracing::warn!("{message}");
+                ui::notify_warning(cx, message.clone());
+            }
             StoreEvent::Command(command) => {
                 tracing::info!("Command: {}", serde_json::to_string(command).unwrap_or_default())
             }
         })
         .detach();
         let page = Page::new(&Route::Home, &store, cx);
-        Self { store, router: Router::new(), page, drag_pending: false }
+        Self {
+            store,
+            router: Router::new(),
+            page,
+            drag_pending: false,
+            downloads,
+            selected_process: None,
+            init_error_shown: false,
+        }
     }
 
     pub fn go(&mut self, route: Route, cx: &mut Context<Self>) {
@@ -96,6 +126,8 @@ impl Shell {
             self.page = Page::new(&route, &store, cx);
         }
         ui::close_menu(cx);
+        // The original's route navigation token, released 100ms after the route settles.
+        ui::begin_loading_for(std::time::Duration::from_millis(100), cx);
         cx.notify();
     }
 
@@ -115,9 +147,7 @@ impl Render for Shell {
         let decorations = window.window_decorations();
         window.set_client_inset(px(0.));
 
-        let content: AnyElement = if let Some(error) = init_error {
-            startup_error(&error, cx).into_any_element()
-        } else if !ready {
+        let content: AnyElement = if init_error.is_some() || !ready {
             splash(cx).into_any_element()
         } else {
             div()
@@ -163,6 +193,15 @@ impl Render for Shell {
                             .overflow_hidden()
                             .child(content)
                             .child(
+                                div()
+                                    .absolute()
+                                    .top_0()
+                                    .left_0()
+                                    .right(if sidebar_visible && ready { SIDEBAR_WIDTH } else { px(0.) })
+                                    .h(px(32.))
+                                    .child(ui::loading_bar(cx)),
+                            )
+                            .child(
                                 // The 1px frame on the top and left edges, drawn above the page.
                                 div()
                                     .absolute()
@@ -181,7 +220,13 @@ impl Render for Shell {
                             ),
                     ),
             )
+            .when(ready, |el| {
+                let sidebar = sidebar_visible.then_some(SIDEBAR_WIDTH);
+                let items = title_bar::download_items(self.store.read(cx));
+                el.child(ui::popup_layer(items, sidebar, cx))
+            })
             .child(ui::overlay(cx))
+            .child(ui::toast_layer(sidebar_visible.then_some(SIDEBAR_WIDTH), cx))
             .when(matches!(decorations, Decorations::Client { .. }), |el| {
                 el.child(resize_handles(window))
             })
@@ -250,18 +295,4 @@ fn splash(cx: &App) -> impl IntoElement {
         .gap(px(16.))
         .child(ui::icon_sized("spinner", px(32.), t.brand))
         .child(div().text_color(t.secondary).child("Loading…"))
-}
-
-fn startup_error(error: &str, cx: &App) -> impl IntoElement {
-    let t = cx.theme();
-    div()
-        .size_full()
-        .flex()
-        .flex_col()
-        .items_center()
-        .justify_center()
-        .gap(px(12.))
-        .p(px(24.))
-        .child(ui::heading("Monolith couldn't start", cx))
-        .child(div().text_color(t.secondary).max_w(px(640.)).child(error.to_string()))
 }

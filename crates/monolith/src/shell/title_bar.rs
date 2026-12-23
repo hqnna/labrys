@@ -1,14 +1,19 @@
 //! Port of `app/shell/title-bar`: wordmark, history, breadcrumbs, action bar, window controls.
 
+use std::cell::Cell;
+
 use gpui::{
-    App, Context, FontWeight, InteractiveElement, IntoElement, MouseButton, ParentElement,
-    StatefulInteractiveElement, Styled, Window, div, prelude::FluentBuilder as _, px,
+    Anchor, App, AppContext as _, Bounds, Context, Entity, FontWeight, Hsla, InteractiveElement, IntoElement,
+    MouseButton, ParentElement, Pixels, Render, SharedString, StatefulInteractiveElement, Styled, WeakEntity, Window,
+    anchored, canvas, deferred, div, point, prelude::FluentBuilder as _, px,
 };
+use theseus::event::LoadingBarType;
 
 use super::{Shell, TITLE_BAR_HEIGHT, navigate};
 use crate::router::{InstanceTab, Route};
+use crate::store::Store;
 use crate::theme::ActiveTheme as _;
-use crate::ui::{Avatar, Button, ButtonKind, ButtonSize, Tooltip, icon_sized};
+use crate::ui::{self, Avatar, AvatarSource, Button, ButtonColor, ButtonKind, ProgressItem, Tooltip, icon_sized};
 
 pub fn render(shell: &mut Shell, window: &mut Window, cx: &mut Context<Shell>) -> impl IntoElement {
     let t = cx.theme().clone();
@@ -117,7 +122,7 @@ pub fn render(shell: &mut Shell, window: &mut Window, cx: &mut Context<Shell>) -
         .flex()
         .flex_none()
         .items_center()
-        .child(div().flex().mr(px(12.)).child(running_pill(shell, cx)))
+        .child(div().flex().mr(px(12.)).child(action_bar(shell, cx)))
         .child(window_controls(window, cx));
 
     div()
@@ -165,6 +170,122 @@ fn wordmark(cx: &App) -> impl IntoElement {
         )
 }
 
+/// The "Downloads" popup items (`refreshLoadingBars`): loading bars except the kinds the
+/// download manager already shows.
+pub fn download_items(store: &Store) -> Vec<ProgressItem> {
+    let mut bars: Vec<_> = store
+        .loading
+        .values()
+        .filter(|bar| {
+            !matches!(
+                bar.event,
+                LoadingBarType::LauncherUpdate { .. }
+                    | LoadingBarType::JavaDownload { .. }
+                    | LoadingBarType::PackFileDownload { .. }
+                    | LoadingBarType::PackDownload { .. }
+                    | LoadingBarType::MinecraftDownload { .. }
+                    | LoadingBarType::CopyInstance { .. }
+            )
+        })
+        .collect();
+    bars.sort_by(|a, b| a.loader_uuid.cmp(&b.loader_uuid));
+    bars.into_iter()
+        .map(|bar| {
+            let (title, instance_id, icon) = match &bar.event {
+                LoadingBarType::ZipExtract { instance_id, instance_name }
+                | LoadingBarType::PackExport { instance_id, instance_name } => {
+                    (instance_name.clone(), Some(instance_id.clone()), None)
+                }
+                LoadingBarType::PackImport { pack_name } => (pack_name.clone(), None, None),
+                _ => (String::new(), None, None::<String>),
+            };
+            let icon = icon
+                .or_else(|| {
+                    instance_id
+                        .as_deref()
+                        .and_then(|id| store.instance(id))
+                        .and_then(|i| i.instance.icon_path.clone())
+                });
+            ProgressItem {
+                key: bar.loader_uuid.clone().into(),
+                title: if title.is_empty() { "Downloads".into() } else { title.into() },
+                text: bar.message.clone().into(),
+                icon: AvatarSource::from_icon(icon.as_deref()),
+                progress: bar.fraction.unwrap_or(0.) as f32,
+                waiting: bar.fraction.is_none(),
+            }
+        })
+        .collect()
+}
+
+/// `action-bar.vue`: download manager, downloads toggle, offline indicator, running instances.
+fn action_bar(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoElement {
+    let t = cx.theme().clone();
+    let store = shell.store.read(cx);
+    let offline = store.offline;
+    let keys: Vec<SharedString> = download_items(store).into_iter().map(|item| item.key).collect();
+    let notifications = ui::notifications(cx);
+    let hidden = keys.iter().filter(|k| notifications.read(cx).is_download_hidden(k)).count();
+    let label = if hidden > 0 { "Show active downloads" } else { "Hide active downloads" };
+    div()
+        .flex()
+        .items_center()
+        .gap(px(8.))
+        .children(super::downloads::bar(&shell.downloads, cx))
+        .when(!keys.is_empty(), |el| {
+            el.child(
+                Button::icon_button("toggle-downloads", "download", label)
+                    .kind(ButtonKind::Quiet(if hidden > 0 { Some(ButtonColor::Brand) } else { None }))
+                    .on_click(move |_, _, cx| {
+                        let keys = keys.clone();
+                        ui::notifications(cx).update(cx, |n, cx| n.toggle_downloads(&keys, cx))
+                    }),
+            )
+        })
+        .when(offline, |el| {
+            el.child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(4.))
+                    .child(icon_sized("unplug", px(20.), t.secondary))
+                    .child(div().text_size(px(14.)).text_color(t.contrast).child("Offline")),
+            )
+        })
+        .child(running_pill(shell, cx))
+}
+
+thread_local! {
+    static RUNNING_TOGGLE_BOUNDS: Cell<Option<Bounds<Pixels>>> = const { Cell::new(None) };
+}
+
+/// A bare `StopCircleIcon` / `TerminalSquareIcon` button from the running pill.
+fn pill_icon(id: SharedString, icon: &'static str, label: &'static str, color: Hsla) -> gpui::Stateful<gpui::Div> {
+    div()
+        .id(id)
+        .flex()
+        .flex_none()
+        .cursor_pointer()
+        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+        .tooltip(Tooltip::text(label))
+        .child(icon_sized(icon, px(20.), color))
+}
+
+fn stop_process(uuid: uuid::Uuid, cx: &mut App) {
+    let task = crate::backend::run(async move { theseus::process::kill(uuid).await });
+    cx.spawn(async move |cx| {
+        if let Err(error) = task.await {
+            let _ = cx.update(|cx| ui::notify_error(cx, &error));
+        }
+        let _ = cx.update(|cx| super::store(cx).update(cx, |store, cx| store.refresh_processes(cx)));
+    })
+    .detach();
+}
+
+fn view_logs(id: String, cx: &mut App) {
+    navigate(Route::Instance { id, tab: InstanceTab::Logs }, cx);
+}
+
 fn running_pill(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoElement {
     let t = cx.theme().clone();
     let store = shell.store.read(cx);
@@ -180,24 +301,36 @@ fn running_pill(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoElement {
         .text_size(px(14.))
         .line_height(px(20.))
         .font_weight(FontWeight::MEDIUM);
-    match store.processes.first() {
-        None => pill
+    let processes: Vec<_> = store.processes.iter().filter(|p| store.instance(&p.instance_id).is_some()).collect();
+    let selected = processes
+        .iter()
+        .find(|p| Some(p.uuid) == shell.selected_process)
+        .or(processes.first())
+        .copied();
+    let Some(process) = selected else {
+        return pill
             .child(div().size(px(8.)).rounded_full().bg(t.secondary))
-            .child(div().text_color(t.secondary).child("No instances running")),
-        Some(process) => {
-            let name = store
-                .instance(&process.instance_id)
-                .map(|i| i.instance.name.clone())
-                .unwrap_or_else(|| process.instance_name.clone());
-            let id = process.instance_id.clone();
-            let logs_id = id.clone();
-            let uuid = process.uuid;
-            pill.child(icon_sized("online-indicator", px(18.), t.green))
+            .child(div().text_color(t.secondary).child("No instances running"));
+    };
+    let name = store.instance(&process.instance_id).map(|i| i.instance.name.clone()).unwrap_or_default();
+    let id = process.instance_id.clone();
+    let logs_id = id.clone();
+    let uuid = process.uuid;
+    let many = processes.len() > 1;
+    let open = many && RUNNING_MENU_OPEN.get() && ui::overlay(cx).read(cx).popover_open();
+    let contrast = t.contrast;
+    pill.child(icon_sized("online-indicator", px(16.), t.brand))
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(8.))
+                .text_color(t.contrast)
                 .child(
                     div()
                         .id("running-name")
-                        .text_color(t.contrast)
                         .cursor_pointer()
+                        .hover(|s| s.underline())
                         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                         .tooltip(Tooltip::text("View instance"))
                         .on_click(move |_, _, cx| {
@@ -205,23 +338,187 @@ fn running_pill(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoElement {
                         })
                         .child(name),
                 )
+                .when(many, |el| {
+                    let shell_handle = cx.entity().downgrade();
+                    el.child(
+                        div()
+                            .id("running-more")
+                            .group("running-more")
+                            .relative()
+                            .flex()
+                            .size(px(24.))
+                            .items_center()
+                            .justify_center()
+                            .rounded_full()
+                            .cursor_pointer()
+                            .hover(|s| s.bg(t.hover(t.surface_4)))
+                            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                            .tooltip(Tooltip::text(if open {
+                                "Hide more running instances"
+                            } else {
+                                "Show more running instances"
+                            }))
+                            .on_click(move |_, _, cx| toggle_running_menu(shell_handle.clone(), cx))
+                            .child(
+                                canvas(|b, _, _| RUNNING_TOGGLE_BOUNDS.set(Some(b)), |_, _, _, _| {})
+                                    .absolute()
+                                    .top_0()
+                                    .left_0()
+                                    .size_full(),
+                            )
+                            .child(
+                                icon_sized("dropdown", px(16.), t.base)
+                                    .group_hover("running-more", move |s| s.text_color(contrast))
+                                    .with_transformation(gpui::Transformation::rotate(gpui::radians(
+                                        if open { std::f32::consts::PI } else { 0. },
+                                    ))),
+                            ),
+                    )
+                }),
+        )
+        .child(
+            pill_icon("stop-running".into(), "stop-circle", "Stop instance", t.red)
+                .on_click(move |_, _, cx| stop_process(uuid, cx)),
+        )
+        .child(
+            pill_icon("view-logs".into(), "terminal-square", "View logs", t.secondary)
+                .on_click(move |_, _, cx| view_logs(logs_id.clone(), cx)),
+        )
+}
+
+thread_local! {
+    static RUNNING_MENU_OPEN: Cell<bool> = const { Cell::new(false) };
+}
+
+fn toggle_running_menu(shell: WeakEntity<Shell>, cx: &mut App) {
+    if RUNNING_MENU_OPEN.get() && ui::overlay(cx).read(cx).popover_open() {
+        RUNNING_MENU_OPEN.set(false);
+        ui::close_menu(cx);
+        return;
+    }
+    let Some(trigger) = RUNNING_TOGGLE_BOUNDS.get() else { return };
+    let Some(shell) = shell.upgrade() else { return };
+    let menu = cx.new(|cx| {
+        cx.observe(&shell, |_, _, cx| cx.notify()).detach();
+        RunningMenu { shell, trigger }
+    });
+    ui::open_popover(menu, cx);
+    RUNNING_MENU_OPEN.set(true);
+}
+
+/// The list of running instances under the pill's chevron (`FloatingMenu placement="bottom"`).
+struct RunningMenu {
+    shell: Entity<Shell>,
+    trigger: Bounds<Pixels>,
+}
+
+impl Render for RunningMenu {
+    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let t = cx.theme().clone();
+        let shell = self.shell.read(cx);
+        let store = shell.store.read(cx);
+        let processes: Vec<_> = store.processes.iter().filter(|p| store.instance(&p.instance_id).is_some()).collect();
+        let primary = shell.selected_process.filter(|u| processes.iter().any(|p| p.uuid == *u))
+            .or(processes.first().map(|p| p.uuid));
+        let rows: Vec<_> = processes
+            .iter()
+            .enumerate()
+            .map(|(i, process)| {
+                let uuid = process.uuid;
+                let is_primary = Some(uuid) == primary;
+                let name = store.instance(&process.instance_id).map(|m| m.instance.name.clone()).unwrap_or_default();
+                let logs_id = process.instance_id.clone();
+                let handle = self.shell.clone();
+                div()
+                    .flex()
+                    .w_full()
+                    .items_center()
+                    .gap(px(8.))
+                    .rounded(px(12.))
+                    .bg(t.surface_4)
+                    .p(px(8.))
+                    .text_size(px(14.))
+                    .child(
+                        div()
+                            .id(("running-row", i))
+                            .flex()
+                            .flex_1()
+                            .min_w_0()
+                            .items_center()
+                            .gap(px(8.))
+                            .tooltip(Tooltip::text(if is_primary { "Primary instance" } else { "Make primary instance" }))
+                            .when(!is_primary, |el| {
+                                el.cursor_pointer().on_click(move |_, _, cx| {
+                                    handle.update(cx, |shell, cx| {
+                                        shell.selected_process = Some(uuid);
+                                        cx.notify();
+                                    })
+                                })
+                            })
+                            .child(icon_sized("online-indicator", px(16.), t.brand))
+                            .child(
+                                div()
+                                    .flex()
+                                    .min_w_0()
+                                    .items_center()
+                                    .gap(px(8.))
+                                    .text_color(t.contrast)
+                                    .child(div().truncate().child(name))
+                                    .when(is_primary, |el| el.child(icon_sized("star", px(16.), t.orange))),
+                            ),
+                    )
+                    .child(
+                        pill_icon(SharedString::from(format!("running-stop-{i}")), "stop-circle", "Stop instance", t.red)
+                            .on_click(move |_, _, cx| stop_process(uuid, cx)),
+                    )
+                    .child(
+                        pill_icon(SharedString::from(format!("running-logs-{i}")), "terminal-square", "View logs", t.secondary)
+                            .on_click(move |_, _, cx| {
+                                RUNNING_MENU_OPEN.set(false);
+                                ui::close_menu(cx);
+                                view_logs(logs_id.clone(), cx)
+                            }),
+                    )
+            })
+            .collect();
+        let trigger = self.trigger;
+        deferred(
+            anchored()
+                .position(point(trigger.center().x, trigger.bottom() + px(8.)))
+                .anchor(Anchor::TopLeft)
+                .snap_to_window_with_margin(px(8.))
                 .child(
-                    Button::icon_button("stop-running", "stop-circle", "Stop instance")
-                        .kind(ButtonKind::Quiet(Some(crate::ui::ButtonColor::Red)))
-                        .size(ButtonSize::Xs)
-                        .on_click(move |_, _, _| {
-                            let _ = crate::backend::run(async move { theseus::process::kill(uuid).await });
-                        }),
-                )
-                .child(
-                    Button::icon_button("view-logs", "terminal-square", "View logs")
-                        .kind(ButtonKind::Quiet(None))
-                        .size(ButtonSize::Xs)
-                        .on_click(move |_, _, cx| {
-                            navigate(Route::Instance { id: logs_id.clone(), tab: InstanceTab::Logs }, cx)
-                        }),
-                )
-        }
+                    div()
+                        .id("running-menu")
+                        .occlude()
+                        .ml(px(-169.))
+                        .p(px(8.))
+                        .rounded(px(12.))
+                        .border_1()
+                        .border_color(t.surface_5)
+                        .bg(t.surface_3)
+                        .shadow(vec![gpui::BoxShadow::new(px(3.), px(3.), gpui::hsla(0., 0., 0., 0.3)).blur_radius(px(12.8))])
+                        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                        .on_mouse_down_out(move |event, _, cx| {
+                            if !trigger.contains(&event.position) {
+                                RUNNING_MENU_OPEN.set(false);
+                                ui::close_menu(cx);
+                            }
+                        })
+                        .child(
+                            div()
+                                .id("running-menu-list")
+                                .w(px(320.))
+                                .max_h(px(384.))
+                                .overflow_y_scroll()
+                                .flex()
+                                .flex_col()
+                                .gap(px(8.))
+                                .children(rows),
+                        ),
+                ),
+        )
+        .with_priority(1)
     }
 }
 

@@ -1,7 +1,7 @@
 //! Modals (`NewModal.vue`) and the overlay layer that also hosts popover menus.
 
 use gpui::{
-    AnyElement, AnyView, App, AppContext as _, ClickEvent, Context, Entity, FontWeight, Global,
+    AnyElement, AnyView, App, AppContext as _, ClickEvent, Context, Entity, EntityId, FontWeight, Global,
     InteractiveElement, IntoElement, KeyBinding, ParentElement, Pixels, Render, RenderOnce,
     SharedString, StatefulInteractiveElement, Styled, Window, actions, div, linear_color_stop,
     linear_gradient, prelude::FluentBuilder as _, px,
@@ -14,15 +14,22 @@ actions!(modal, [Dismiss]);
 
 pub fn init(cx: &mut App) {
     cx.bind_keys([KeyBinding::new("escape", Dismiss, None)]);
+    // A global listener, so Escape also works when nothing has focus (the dispatch path is
+    // then just the window root, which doesn't contain the overlay's elements).
+    cx.on_action(|_: &Dismiss, cx: &mut App| dismiss(cx));
     let layer = cx.new(|_| OverlayLayer::default());
     cx.set_global(Overlay(layer));
 }
 
-/// Everything drawn above the page: stacked modals and at most one open menu.
+/// Everything drawn above the page: stacked modals and at most one open menu or popover.
 #[derive(Default)]
 pub struct OverlayLayer {
     pub modals: Vec<AnyView>,
     pub menu: Option<Entity<Menu>>,
+    /// A custom floating panel (`FloatingMenu` content), which positions itself.
+    pub popover: Option<AnyView>,
+    /// Modals that Escape and backdrop clicks don't close (`closable: false`).
+    locked: Vec<EntityId>,
 }
 
 pub struct Overlay(pub Entity<OverlayLayer>);
@@ -37,32 +44,67 @@ pub fn open_modal(view: impl Into<AnyView>, cx: &mut App) {
     let view = view.into();
     overlay(cx).update(cx, |layer, cx| {
         layer.menu = None;
+        layer.popover = None;
         layer.modals.push(view);
         cx.notify();
     });
 }
 
+/// Opens a modal that only its own buttons can close.
+pub fn open_locked_modal(view: impl Into<AnyView>, cx: &mut App) {
+    let view = view.into();
+    let id = view.entity_id();
+    open_modal(view, cx);
+    overlay(cx).update(cx, |layer, _| layer.locked.push(id));
+}
+
 pub fn close_modal(cx: &mut App) {
     overlay(cx).update(cx, |layer, cx| {
-        layer.modals.pop();
+        if let Some(view) = layer.modals.pop() {
+            layer.locked.retain(|id| *id != view.entity_id());
+        }
         cx.notify();
     });
 }
 
+/// Closes the open menu or popover, if any.
 pub fn close_menu(cx: &mut App) {
     overlay(cx).update(cx, |layer, cx| {
-        if layer.menu.take().is_some() {
+        if layer.menu.take().is_some() | layer.popover.take().is_some() {
             cx.notify();
         }
     });
 }
 
-impl OverlayLayer {
-    pub fn dismiss(&mut self, _: &Dismiss, _: &mut Window, cx: &mut Context<Self>) {
-        if self.menu.take().is_none() {
-            self.modals.pop();
-        }
+/// Shows `view` as the floating panel, replacing any open menu.
+pub fn open_popover(view: impl Into<AnyView>, cx: &mut App) {
+    let view = view.into();
+    overlay(cx).update(cx, |layer, cx| {
+        layer.menu = None;
+        layer.popover = Some(view);
         cx.notify();
+    });
+}
+
+/// Escape: closes the open menu or popover, otherwise the top modal unless it's locked.
+pub fn dismiss(cx: &mut App) {
+    overlay(cx).update(cx, |layer, cx| layer.dismiss_top(cx));
+}
+
+impl OverlayLayer {
+    fn dismiss_top(&mut self, cx: &mut Context<Self>) {
+        if self.menu.take().is_some() | self.popover.take().is_some() {
+            cx.notify();
+            return;
+        }
+        if self.modals.last().is_some_and(|view| !self.locked.contains(&view.entity_id())) {
+            self.modals.pop();
+            cx.notify();
+        }
+    }
+
+    pub fn popover_open(&self) -> bool {
+        self.popover.is_some()
     }
 }
 
@@ -70,10 +112,10 @@ impl Render for OverlayLayer {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let (top, bottom) = cx.theme().modal_backdrop();
         let count = self.modals.len();
+        let top_locked = self.modals.last().is_some_and(|view| self.locked.contains(&view.entity_id()));
         div()
             .absolute()
             .inset_0()
-            .on_action(cx.listener(Self::dismiss))
             .children(self.modals.iter().enumerate().map(|(i, modal)| {
                 div()
                     .id(("modal-layer", i))
@@ -89,7 +131,7 @@ impl Render for OverlayLayer {
                         linear_color_stop(bottom, 1.),
                     ))
                     .when(i + 1 == count, |el| {
-                        el.on_click(|_, _, cx| close_modal(cx)).child(
+                        el.when(!top_locked, |el| el.on_click(|_, _, cx| close_modal(cx))).child(
                             div()
                                 .id("modal-body")
                                 .on_click(|_, _, cx| cx.stop_propagation())
@@ -99,6 +141,7 @@ impl Render for OverlayLayer {
                     .when(i + 1 != count, |el| el.child(modal.clone()))
             }))
             .when_some(self.menu.clone(), |el, menu| el.child(menu))
+            .when_some(self.popover.clone(), |el, popover| el.child(popover))
     }
 }
 
@@ -114,6 +157,7 @@ pub struct ModalFrame {
     content: Vec<AnyElement>,
     actions: Option<AnyElement>,
     flush_scroll: bool,
+    closable: bool,
     on_close: Option<Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>>,
 }
 
@@ -127,6 +171,7 @@ impl ModalFrame {
             stage: false,
             flush: false,
             flush_scroll: false,
+            closable: true,
             content: Vec::new(),
             actions: None,
             on_close: None,
@@ -169,6 +214,12 @@ impl ModalFrame {
 
     pub fn actions(mut self, actions: impl IntoElement) -> Self {
         self.actions = Some(actions.into_any_element());
+        self
+    }
+
+    /// Hides the close button (`closable: false`).
+    pub fn closable(mut self, closable: bool) -> Self {
+        self.closable = closable;
         self
     }
 
@@ -228,12 +279,14 @@ impl RenderOnce for ModalFrame {
                             .text_color(t.contrast)
                             .child(self.title),
                     )
-                    .child(Button::icon_button("modal-close", "x", "Close").on_click(
-                        move |event, window, cx| match &on_close {
-                            Some(f) => f(event, window, cx),
-                            None => close_modal(cx),
-                        },
-                    )),
+                    .when(self.closable, |el| {
+                        el.child(Button::icon_button("modal-close", "x", "Close").on_click(
+                            move |event, window, cx| match &on_close {
+                                Some(f) => f(event, window, cx),
+                                None => close_modal(cx),
+                            },
+                        ))
+                    }),
             )
             .map(|el| {
                 if self.flush {
