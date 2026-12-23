@@ -11,6 +11,7 @@ pub mod project;
 pub mod placeholder;
 pub mod screenshots;
 pub mod settings;
+pub mod shared;
 pub mod skins;
 pub mod user;
 

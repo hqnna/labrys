@@ -144,8 +144,11 @@ pub fn run(command: &theseus::event::CommandPayload, window: &mut gpui::Window, 
                 })
                 .detach();
         }
-        command @ (CommandPayload::InstallSharedInstanceInvite { .. }
-        | CommandPayload::PlayHostingServer { .. }) => {
+        CommandPayload::InstallSharedInstanceInvite { invite_id } => {
+            crate::pages::shared::install::install_from_invite_id(invite_id, cx)
+        }
+        // Modrinth Hosting is left out of Monolith.
+        command @ CommandPayload::PlayHostingServer { .. } => {
             tracing::warn!(
                 "Unsupported command: {}",
                 serde_json::to_string(&command).unwrap_or_default()
