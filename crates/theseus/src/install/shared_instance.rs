@@ -36,7 +36,7 @@ use uuid::Uuid;
 
 /// Icon used for linked-server instances whose server has no icon of its own.
 const DEFAULT_SERVER_ICON: &[u8] = include_bytes!(
-    "../../../assets/external/illustrations/minecraft_server_icon.png"
+    "../../assets/illustrations/minecraft_server_icon.png"
 );
 const MAX_SHARED_INSTANCE_CONFIG_BUNDLE_SIZE: u64 = 500 * 1024 * 1024;
 const MAX_SHARED_INSTANCE_INITIAL_BUFFER_SIZE: u64 = 8 * 1024 * 1024;

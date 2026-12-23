@@ -36,13 +36,13 @@ static BYTES_SINCE_PRUNE: AtomicU64 = AtomicU64::new(0);
 
 static CLASSIC_MODEL: LazyLock<Model> = LazyLock::new(|| {
     Model::from_gltf(include_bytes!(
-        "../../../../assets/models/classic-player.gltf"
+        "../../../assets/models/classic-player.gltf"
     ))
     .expect("bundled classic player model is valid")
 });
 static SLIM_MODEL: LazyLock<Model> = LazyLock::new(|| {
     Model::from_gltf(include_bytes!(
-        "../../../../assets/models/slim-player.gltf"
+        "../../../assets/models/slim-player.gltf"
     ))
     .expect("bundled slim player model is valid")
 });

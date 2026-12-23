@@ -2,7 +2,6 @@ use crate::ErrorKind;
 use crate::State;
 use crate::event::emit::{emit_instance, emit_process};
 use crate::event::{InstancePayloadType, ProcessPayloadType};
-#[cfg(feature = "tauri")]
 use crate::event::{LogEvent, LogPayload};
 use crate::util::io::{IOError, OpenMode, open_no_follow};
 use crate::util::rpc::RpcServer;
@@ -591,10 +590,6 @@ struct Process {
 }
 
 #[derive(Debug, Default, Serialize, Deserialize, Clone)]
-#[cfg_attr(
-    feature = "export-ts",
-    derive(ts_rs::TS, postcard_bindgen::PostcardBindings)
-)]
 pub struct Log4jEvent {
     pub timestamp_millis: Option<i64>,
     pub logger_name: Option<String>,
@@ -896,8 +891,6 @@ impl Process {
                 push_log_line(instance_id, line.to_string());
             }
         }
-
-        #[cfg(feature = "tauri")]
         {
             let event_state = crate::EventState::get();
             let _ = event_state.send(crate::event::AppEvent::Log(LogPayload {
@@ -905,16 +898,10 @@ impl Process {
                 event: LogEvent::Log4j(event.clone()),
             }));
         }
-        #[cfg(not(feature = "tauri"))]
-        {
-            let _ = (instance_id, event);
-        }
     }
 
     fn emit_legacy_log(instance_id: &str, message: &str) {
         push_log_line(instance_id, message.to_string());
-
-        #[cfg(feature = "tauri")]
         {
             let event_state = crate::EventState::get();
             let _ = event_state.send(crate::event::AppEvent::Log(LogPayload {
@@ -923,10 +910,6 @@ impl Process {
                     message: message.to_string(),
                 },
             }));
-        }
-        #[cfg(not(feature = "tauri"))]
-        {
-            let _ = (instance_id, message);
         }
     }
 
@@ -1175,16 +1158,11 @@ impl Process {
             .await;
 
         let _ = state.presence.friends_socket.update_status(None).await;
-
-        #[cfg(feature = "tauri")]
         {
             let settings = crate::state::Settings::get(&state.pool).await?;
-            if settings.refocus_on_game_close
-                && let Some(window) =
-                    crate::EventState::get_main_window().await?
-            {
-                window.unminimize()?;
-                window.set_focus()?;
+            if settings.refocus_on_game_close {
+                crate::EventState::get()
+                    .send(crate::event::AppEvent::FocusWindow)?;
             }
         }
 

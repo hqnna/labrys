@@ -26,7 +26,6 @@ use tokio::sync::Semaphore;
 use tokio::{fs::File, io::AsyncReadExt, io::AsyncWriteExt};
 use tracing::{debug, info, warn};
 
-pub const DOWNLOAD_META_HEADER: &str = "modrinth-download-meta";
 
 #[derive(Debug, derive_more::Display, Clone, Copy, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -44,12 +43,6 @@ pub struct DownloadMeta {
     pub game_version: String,
     pub loader: String,
     pub dependent_on: Option<String>,
-}
-
-impl DownloadMeta {
-    pub fn to_header_value(&self) -> String {
-        serde_json::to_string(self).unwrap_or_default()
-    }
 }
 
 #[derive(Debug)]
@@ -962,8 +955,8 @@ async fn fetch_advanced_with_target(
         None
     };
 
-    let download_meta_header = download_meta
-        .map(|m| (DOWNLOAD_META_HEADER.to_string(), m.to_header_value()));
+    // Download context headers are telemetry; Monolith never sends them.
+    let _ = download_meta;
 
     for attempt in 1..=(FETCH_ATTEMPTS + 1) {
         if let Some(fence_key) = fence_key
@@ -1030,11 +1023,6 @@ async fn fetch_advanced_with_target(
 
         if let Some(ref creds) = creds {
             req = req.header("Authorization", &creds.session);
-        }
-
-        if let Some((name, value)) = &download_meta_header {
-            tracing::debug!("Sending download analytics: {value}");
-            req = req.header(name.as_str(), value.as_str());
         }
 
         let result = crate::install::control::download_step(async {
@@ -1188,27 +1176,6 @@ pub async fn fetch_mirrors(
     unreachable!()
 }
 
-/// Posts a JSON to a URL
-#[tracing::instrument(skip(json_body, semaphore))]
-pub async fn post_json(
-    url: &str,
-    json_body: serde_json::Value,
-    semaphore: &FetchSemaphore,
-    exec: impl sqlx::Executor<'_, Database = sqlx::Sqlite>,
-) -> crate::Result<()> {
-    let _permit = semaphore.0.acquire().await?;
-
-    let mut req = INSECURE_REQWEST_CLIENT.post(url).json(&json_body);
-
-    if let Some(creds) =
-        crate::state::ModrinthCredentials::get_active(exec).await?
-    {
-        req = req.header("Authorization", &creds.session);
-    }
-
-    req.send().await?.error_for_status()?;
-    Ok(())
-}
 
 pub async fn read_json<T>(
     path: &Path,

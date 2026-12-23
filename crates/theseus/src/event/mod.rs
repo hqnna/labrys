@@ -1,13 +1,7 @@
 //! Theseus state management system
 use dashmap::DashMap;
-#[cfg(feature = "tauri")]
-use parking_lot::RwLock;
 use serde::{Deserialize, Serialize};
-#[cfg(feature = "export-ts")]
-use std::path::PathBuf;
 use std::sync::Arc;
-#[cfg(feature = "tauri")]
-use tauri::ipc::{Channel, InvokeResponseBody};
 use tokio::sync::OnceCell;
 use uuid::Uuid;
 
@@ -16,43 +10,20 @@ use crate::install::InstallJobSnapshot;
 pub mod emit;
 
 // Global event state
-// Stores the Tauri app handle and other event-related state variables
 static EVENT_STATE: OnceCell<Arc<EventState>> = OnceCell::const_new();
 pub struct EventState {
-    /// Tauri app
-    #[cfg(feature = "tauri")]
-    pub app: tauri::AppHandle,
-    #[cfg(feature = "tauri")]
-    event_channel: RwLock<Channel<InvokeResponseBody>>,
+    /// Every event goes to this channel; the UI subscribes with [`EventState::subscribe`].
+    sender: tokio::sync::broadcast::Sender<AppEvent>,
     pub loading_bars: DashMap<Uuid, LoadingBar>,
 }
 
 impl EventState {
-    #[cfg(feature = "tauri")]
-    pub async fn init(
-        app: tauri::AppHandle,
-        event_channel: Channel<InvokeResponseBody>,
-    ) -> crate::Result<Arc<Self>> {
-        let state = EVENT_STATE
-            .get_or_try_init(|| async {
-                Ok::<_, crate::Error>(Arc::new(Self {
-                    app,
-                    event_channel: RwLock::new(event_channel.clone()),
-                    loading_bars: DashMap::new(),
-                }))
-            })
-            .await
-            .cloned()?;
-
-        *state.event_channel.write() = event_channel;
-        Ok(state)
-    }
-
-    #[cfg(not(feature = "tauri"))]
     pub async fn init() -> crate::Result<Arc<Self>> {
         EVENT_STATE
             .get_or_try_init(|| async {
+                let (sender, _) = tokio::sync::broadcast::channel(4096);
                 Ok(Arc::new(Self {
+                    sender,
                     loading_bars: DashMap::new(),
                 }))
             })
@@ -61,25 +32,21 @@ impl EventState {
     }
 
     pub fn get() -> Arc<Self> {
-        EVENT_STATE
-            .get()
-            .expect("should be initialized when used")
-            .clone()
+        EVENT_STATE.get().cloned().expect("EventState is not initialized")
     }
 
-    #[cfg(feature = "tauri")]
     pub(crate) fn try_get() -> Option<Arc<Self>> {
         EVENT_STATE.get().cloned()
     }
 
-    #[cfg(feature = "tauri")]
+    /// Receives every event emitted after this call.
+    pub fn subscribe(&self) -> tokio::sync::broadcast::Receiver<AppEvent> {
+        self.sender.subscribe()
+    }
+
     pub fn send(&self, event: AppEvent) -> crate::Result<()> {
-        let payload =
-            postcard::to_allocvec(&event).map_err(EventError::from)?;
-        self.event_channel
-            .read()
-            .send(InvokeResponseBody::Raw(payload))
-            .map_err(EventError::from)?;
+        // No subscriber is not an error: events are fire-and-forget.
+        let _ = self.sender.send(event);
         Ok(())
     }
 
@@ -90,32 +57,11 @@ impl EventState {
         Ok(value.loading_bars.clone())
     }
 
-    /// The ads child webview makes the main window a multi-webview window,
-    /// so Tauri's single-webview window lookup no longer returns it.
-    #[cfg(feature = "tauri")]
-    pub async fn get_main_window() -> crate::Result<Option<tauri::Window>> {
-        use tauri::Manager;
-        let value = Self::get();
-        Ok(value.app.get_window("main"))
-    }
 }
 
 #[derive(Clone)]
-#[cfg_attr(
-    feature = "export-ts",
-    derive(ts_rs::TS, postcard_bindgen::PostcardBindings)
-)]
 #[serde_binhum::serde_binhum]
 #[serde(tag = "type", content = "payload", rename_all = "snake_case")]
-#[cfg_attr(
-    feature = "export-ts",
-    ts(
-        tag = "type",
-        content = "payload",
-        rename_all = "snake_case",
-        export_to = "AppEvent.ts"
-    )
-)]
 pub enum AppEvent {
     Loading(LoadingPayload),
     Process(ProcessPayload),
@@ -127,89 +73,17 @@ pub enum AppEvent {
     Warning(WarningPayload),
     Friend(FriendPayload),
     Notification(
-        #[cfg_attr(feature = "export-ts", ts(type = "unknown"))] String,
+        String,
     ),
     Log(LogPayload),
-    AdsConsentRequired(bool),
+    /// Asks the UI to minimize its window, e.g. when a game starts.
+    MinimizeWindow,
+    /// Asks the UI to restore and focus its window, e.g. when a game exits.
+    FocusWindow,
+    GameOptionLocalesUpdated,
 }
 
-#[cfg(feature = "export-ts")]
-pub fn export_app_event_bindings(
-    output: impl Into<PathBuf>,
-) -> Result<(), Box<dyn std::error::Error>> {
-    use postcard_bindgen::{PackageInfo, generate_bindings, javascript};
-    use ts_rs::{Config, TS};
 
-    let output = output.into();
-    let config = Config::default()
-        .with_out_dir(output.clone())
-        .with_large_int("number");
-    AppEvent::export_all(&config)?;
-
-    javascript::build_package(
-        &output,
-        PackageInfo {
-            name: "postcard".into(),
-            version: "0.0.0".try_into()?,
-        },
-        javascript::GenerationSettings::default()
-            .type_script_types(true)
-            .module_structure(false)
-            .esm_module(true),
-        generate_bindings!(
-            AppEvent,
-            LoadingBarType,
-            LoadingPayload,
-            WarningPayload,
-            CommandPayload,
-            ProcessPayload,
-            ProcessPayloadType,
-            InstancePayload,
-            InstancePayloadType,
-            InstanceGroupsChangedPayload,
-            crate::state::OnboardingChecklist,
-            FriendPayload,
-            FriendStatusPayload,
-            LogEvent,
-            LogPayload,
-            crate::state::Log4jEvent,
-            crate::install::InstallJobSnapshot,
-            crate::install::InstallJobKind,
-            crate::install::InstallJobStatus,
-            crate::install::model::InstallTarget,
-            crate::install::InstallPhaseId,
-            crate::install::InstallProgress,
-            crate::install::InstallProgressSecondary,
-            crate::install::InstallPhaseDetails,
-            crate::install::InstallJavaStep,
-            crate::install::model::InstallJobDisplay,
-            crate::install::InstallErrorView,
-            crate::install::model::InstallApiErrorDetails,
-            crate::install::InstallErrorContext,
-            crate::api::pack::import::ImportLauncherType,
-            crate::state::ModLoader
-        ),
-    )?;
-    fix_postcard_javascript_utf8(&output.join("postcard/index.js"))?;
-    Ok(())
-}
-
-#[cfg(feature = "export-ts")]
-fn fix_postcard_javascript_utf8(
-    output: &std::path::Path,
-) -> Result<(), Box<dyn std::error::Error>> {
-    const GENERATED: &str = "deserialize_string = () => { const str = this.pop_n(Number(this.try_take(U32_BYTES))); return String.fromCharCode(...str) }";
-    const UTF8: &str = "deserialize_string = () => new TextDecoder().decode(new Uint8Array(this.pop_n(Number(this.try_take(U32_BYTES)))))";
-
-    let javascript = std::fs::read_to_string(output)?;
-    if !javascript.contains(GENERATED) {
-        return Err(
-            "postcard-bindgen's generated string decoder changed".into()
-        );
-    }
-    std::fs::write(output, javascript.replace(GENERATED, UTF8))?;
-    Ok(())
-}
 
 #[derive(Serialize, Debug, Clone)]
 pub struct LoadingBar {
@@ -235,11 +109,9 @@ impl Drop for LoadingBarId {
         let loader_uuid = self.0;
         tokio::spawn(async move {
             let event_state = EventState::get();
-            #[cfg(any(feature = "tauri", feature = "cli"))]
-            if let Some((_, bar)) =
+                        if let Some((_, bar)) =
                 event_state.loading_bars.remove(&loader_uuid)
             {
-                #[cfg(feature = "tauri")]
                 {
                     let loader_uuid = bar.loading_bar_uuid;
                     let event = bar.bar_type.clone();
@@ -266,21 +138,14 @@ impl Drop for LoadingBarId {
                 }
             }
 
-            #[cfg(not(any(feature = "tauri", feature = "cli")))]
-            event_state.loading_bars.remove(&loader_uuid);
         });
     }
 }
 
 #[derive(Clone, Debug, Hash, PartialEq, Eq)]
-#[cfg_attr(
-    feature = "export-ts",
-    derive(ts_rs::TS, postcard_bindgen::PostcardBindings)
-)]
 #[serde_binhum::serde_binhum]
 #[serde(tag = "type")]
 #[serde(rename_all = "snake_case")]
-#[cfg_attr(feature = "export-ts", ts(tag = "type", rename_all = "snake_case"))]
 pub enum LoadingBarType {
     LegacyDataMigration,
     DirectoryMove {
@@ -332,10 +197,6 @@ pub enum LoadingBarType {
 }
 
 #[derive(Serialize, Deserialize, Clone)]
-#[cfg_attr(
-    feature = "export-ts",
-    derive(ts_rs::TS, postcard_bindgen::PostcardBindings)
-)]
 pub struct LoadingPayload {
     pub event: LoadingBarType,
     pub loader_uuid: String,
@@ -344,22 +205,13 @@ pub struct LoadingPayload {
 }
 
 #[derive(Serialize, Deserialize, Clone)]
-#[cfg_attr(
-    feature = "export-ts",
-    derive(ts_rs::TS, postcard_bindgen::PostcardBindings)
-)]
 pub struct WarningPayload {
     pub message: String,
 }
 
 #[derive(Clone)]
-#[cfg_attr(
-    feature = "export-ts",
-    derive(ts_rs::TS, postcard_bindgen::PostcardBindings)
-)]
 #[serde_binhum::serde_binhum]
 #[serde(tag = "event")]
-#[cfg_attr(feature = "export-ts", ts(tag = "event"))]
 pub enum CommandPayload {
     InstallMod {
         id: String,
@@ -392,10 +244,6 @@ pub enum CommandPayload {
 }
 
 #[derive(Serialize, Deserialize, Clone)]
-#[cfg_attr(
-    feature = "export-ts",
-    derive(ts_rs::TS, postcard_bindgen::PostcardBindings)
-)]
 pub struct ProcessPayload {
     pub instance_id: String,
     pub uuid: String,
@@ -404,10 +252,6 @@ pub struct ProcessPayload {
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
-#[cfg_attr(
-    feature = "export-ts",
-    derive(ts_rs::TS, postcard_bindgen::PostcardBindings)
-)]
 #[serde(rename_all = "snake_case")]
 pub enum ProcessPayloadType {
     Launched,
@@ -415,36 +259,22 @@ pub enum ProcessPayloadType {
 }
 
 #[derive(Clone)]
-#[cfg_attr(
-    feature = "export-ts",
-    derive(ts_rs::TS, postcard_bindgen::PostcardBindings)
-)]
 #[serde_binhum::serde_binhum]
 pub struct InstancePayload {
     pub instance_id: String,
     #[serde(flatten)]
-    #[cfg_attr(feature = "export-ts", ts(flatten))]
     pub event: InstancePayloadType,
 }
 
 #[derive(Clone)]
-#[cfg_attr(
-    feature = "export-ts",
-    derive(ts_rs::TS, postcard_bindgen::PostcardBindings)
-)]
 #[serde_binhum::serde_binhum]
 pub struct InstanceGroupsChangedPayload {
     pub instance_ids: Vec<String>,
 }
 
 #[derive(Clone)]
-#[cfg_attr(
-    feature = "export-ts",
-    derive(ts_rs::TS, postcard_bindgen::PostcardBindings)
-)]
 #[serde_binhum::serde_binhum]
 #[serde(tag = "event", rename_all = "snake_case")]
-#[cfg_attr(feature = "export-ts", ts(tag = "event", rename_all = "snake_case"))]
 pub enum InstancePayloadType {
     Created,
     Synced,
@@ -470,14 +300,9 @@ pub enum InstancePayloadType {
 }
 
 #[derive(Clone)]
-#[cfg_attr(
-    feature = "export-ts",
-    derive(ts_rs::TS, postcard_bindgen::PostcardBindings)
-)]
 #[serde_binhum::serde_binhum]
 #[serde(rename_all = "snake_case")]
 #[serde(tag = "event")]
-#[cfg_attr(feature = "export-ts", ts(tag = "event", rename_all = "snake_case"))]
 pub enum FriendPayload {
     FriendRequest { from: String },
     UserOffline { id: String },
@@ -486,10 +311,6 @@ pub enum FriendPayload {
 }
 
 #[derive(Serialize, Deserialize, Clone)]
-#[cfg_attr(
-    feature = "export-ts",
-    derive(ts_rs::TS, postcard_bindgen::PostcardBindings)
-)]
 pub struct FriendStatusPayload {
     pub user_id: String,
     pub profile_name: Option<String>,
@@ -512,31 +333,18 @@ mod log_types {
     use crate::state::Log4jEvent;
 
     #[derive(Clone)]
-    #[cfg_attr(
-        feature = "export-ts",
-        derive(ts_rs::TS, postcard_bindgen::PostcardBindings)
-    )]
     #[serde_binhum::serde_binhum]
     #[serde(tag = "type", rename_all = "snake_case")]
-    #[cfg_attr(
-        feature = "export-ts",
-        ts(tag = "type", rename_all = "snake_case")
-    )]
     pub enum LogEvent {
         Log4j(Log4jEvent),
         Legacy { message: String },
     }
 
     #[derive(Clone)]
-    #[cfg_attr(
-        feature = "export-ts",
-        derive(ts_rs::TS, postcard_bindgen::PostcardBindings)
-    )]
     #[serde_binhum::serde_binhum]
     pub struct LogPayload {
         pub instance_id: String,
         #[serde(flatten)]
-        #[cfg_attr(feature = "export-ts", ts(flatten))]
         pub event: LogEvent,
     }
 }
@@ -546,11 +354,4 @@ pub enum EventError {
     #[error("Non-existent loading bar of key: {0}")]
     NoLoadingBar(Uuid),
 
-    #[cfg(feature = "tauri")]
-    #[error("Postcard encoding error: {0}")]
-    PostcardEncode(#[from] postcard::Error),
-
-    #[cfg(feature = "tauri")]
-    #[error("Tauri error: {0}")]
-    TauriError(#[from] tauri::Error),
 }

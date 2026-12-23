@@ -105,15 +105,9 @@ pub(crate) fn start_game_locale_indexer(state: Arc<State>) {
             if let Err(error) = index_installed_sources(&state).await {
                 tracing::warn!(%error, "Game setting locales: indexing failed");
             }
-            #[cfg(feature = "tauri")]
-            {
-                use tauri::Emitter;
-                if let Err(error) = crate::EventState::get()
-                    .app
-                    .emit("game-option-locales-updated", ())
-                {
-                    tracing::warn!(%error, "Game setting locales: update event failed");
-                }
+            if let Some(events) = crate::EventState::try_get() {
+                let _ = events
+                    .send(crate::event::AppEvent::GameOptionLocalesUpdated);
             }
         }
     });

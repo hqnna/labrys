@@ -4,9 +4,6 @@ name = "theseus"
 version = "1.0.0-local"
 edition.workspace = true
 
-[[bin]]
-name = "export_app_events"
-required-features = ["export-ts"]
 
 [dependencies]
 anyhow = { workspace = true }
@@ -46,7 +43,7 @@ infer = { workspace = true }
 itertools = { workspace = true }
 json5 = { workspace = true }
 minecraft-meta-manifest = { workspace = true }
-modrinth-app-analytics-sdk = { workspace = true }
+
 modrinth-content-management = { workspace = true }
 modrinth-sandbox = { workspace = true }
 modrinth-skin-rendering = { workspace = true, features = ["serde"] }
@@ -59,8 +56,8 @@ path-util = { workspace = true }
 pathdiff = { workspace = true }
 phf = { workspace = true }
 png = { workspace = true }
-postcard = { workspace = true, optional = true }
-postcard-bindgen = { workspace = true, features = ["generating", "std"], optional = true }
+
+
 quartz_nbt = { workspace = true, features = ["serde"] }
 quick-xml = { workspace = true, features = ["async-tokio"] }
 rand = { workspace = true }
@@ -98,7 +95,7 @@ sqlx = { workspace = true, features = [
 ] }
 sysinfo = { workspace = true, features = ["disk", "system"] }
 tar = { workspace = true }
-tauri = { workspace = true, features = ["unstable"], optional = true }
+
 tempfile = { workspace = true }
 thiserror = { workspace = true }
 tokio = { workspace = true, features = [
@@ -115,11 +112,6 @@ toml = { workspace = true }
 tracing = { workspace = true }
 tracing-error = { workspace = true }
 tracing-subscriber = { workspace = true, features = ["chrono", "env-filter"] }
-ts-rs = { workspace = true, features = [
-  "chrono-impl",
-  "no-serde-warnings",
-  "uuid-impl",
-], optional = true }
 url = { workspace = true, features = ["serde"] }
 urlencoding = { workspace = true }
 uuid = { workspace = true, features = ["serde", "v4"] }
@@ -144,8 +136,6 @@ winreg = { workspace = true }
 
 [features]
 cli = ["dep:indicatif"]
-export-ts = ["dep:postcard-bindgen", "dep:ts-rs"]
-tauri = ["dep:postcard", "dep:tauri"]
 
 [lints]
 workspace = true

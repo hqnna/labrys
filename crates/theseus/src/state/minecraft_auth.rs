@@ -7,9 +7,6 @@ use chrono::{DateTime, Duration, TimeZone, Utc};
 use dashmap::DashMap;
 use futures::TryStreamExt;
 use heck::ToTitleCase;
-use modrinth_app_analytics_sdk::types::enums::{
-    MinecraftAuthErrorCode, MinecraftAuthStep as AnalyticsAuthStep,
-};
 use p256::ecdsa::signature::Signer;
 use p256::ecdsa::{Signature, SigningKey, VerifyingKey};
 use p256::elliptic_curve::Generate;
@@ -95,22 +92,26 @@ struct XboxErrorResponse {
     xerr: u64,
 }
 
-impl From<MinecraftAuthStep> for AnalyticsAuthStep {
-    fn from(step: MinecraftAuthStep) -> Self {
-        match step {
-            MinecraftAuthStep::GetDeviceToken => Self::GetDeviceToken,
-            MinecraftAuthStep::SisuAuthenticate => Self::SisuAuthenticate,
-            MinecraftAuthStep::GetOAuthToken => Self::GetOAuthToken,
-            MinecraftAuthStep::RefreshOAuthToken => Self::RefreshOAuthToken,
-            MinecraftAuthStep::SisuAuthorize => Self::SisuAuthorize,
-            MinecraftAuthStep::XstsAuthorize => Self::XstsAuthorize,
-            MinecraftAuthStep::MinecraftToken => Self::MinecraftToken,
-            MinecraftAuthStep::MinecraftEntitlements => {
-                Self::MinecraftEntitlements
-            }
-            MinecraftAuthStep::MinecraftProfile => Self::MinecraftProfile,
-        }
-    }
+/// Why authenticating with Microsoft, Xbox or Minecraft services failed.
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum MinecraftAuthErrorCode {
+    TokenExpired,
+    ClockOutOfSync,
+    RateLimited,
+    ServiceUnavailable,
+    ConnectionRefused,
+    Network,
+    AgeVerification,
+    Banned,
+    Restricted,
+    NoXboxProfile,
+    TermsNotAccepted,
+    RegionUnavailable,
+    AdultVerification,
+    Underage,
+    XstsRejected(#[allow(dead_code)] Option<u64>),
+    OtherKnown(#[allow(dead_code)] u64),
+    OtherUnknown,
 }
 
 impl MinecraftAuthenticationError {
@@ -158,19 +159,6 @@ impl MinecraftAuthenticationError {
         }
     }
 
-    pub(crate) fn related_authentication_flow_step(
-        &self,
-    ) -> Option<MinecraftAuthStep> {
-        match self {
-            Self::SerializeBody { step, .. }
-            | Self::DeserializeResponse { step, .. }
-            | Self::Request { step, .. } => Some(*step),
-            Self::ReadingPublicKey
-            | Self::PEMSerialize(_)
-            | Self::NoSessionId
-            | Self::NoUserHash => None,
-        }
-    }
 
     pub(crate) fn error_code(&self) -> MinecraftAuthErrorCode {
         match self {
