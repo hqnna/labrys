@@ -104,13 +104,32 @@ impl Store {
             |store, checklist| store.onboarding = Some(checklist),
             cx,
         );
+        self.load(
+            install::list_jobs(true),
+            |store, jobs| {
+                store.jobs = jobs.into_iter().map(|job| (job.job_id.clone(), Arc::new(job))).collect();
+            },
+            cx,
+        );
     }
 
-    /// Runs `fut` on the backend and applies its result with `apply`.
+    /// Runs `fut` on the backend and applies its result with `apply`. Failures show an
+    /// error toast (`handleError`).
     pub fn load<T: Send + 'static>(
         &mut self,
         fut: impl Future<Output = Result<T>> + Send + 'static,
         apply: impl FnOnce(&mut Self, T) + 'static,
+        cx: &mut Context<Self>,
+    ) {
+        self.load_with(fut, apply, false, cx);
+    }
+
+    /// Like [`Store::load`], but failures open the error modal (`handleSevereError`).
+    fn load_with<T: Send + 'static>(
+        &mut self,
+        fut: impl Future<Output = Result<T>> + Send + 'static,
+        apply: impl FnOnce(&mut Self, T) + 'static,
+        severe: bool,
         cx: &mut Context<Self>,
     ) {
         let task = backend::run(fut);
@@ -121,7 +140,15 @@ impl Store {
                     cx.notify();
                 });
             }
-            Err(error) => tracing::error!("{error:#}"),
+            Err(error) => {
+                let _ = this.update(cx, |_, cx| {
+                    if severe {
+                        crate::ui::handle_severe_error(&error, cx);
+                    } else {
+                        crate::ui::notify_error(cx, &error);
+                    }
+                });
+            }
         })
         .detach();
     }
@@ -135,7 +162,8 @@ impl Store {
     }
 
     pub fn refresh_settings(&mut self, cx: &mut Context<Self>) {
-        self.load(settings::get(), |store, s| store.settings = Some(s), cx);
+        // Settings are read during the original's `setupApp`, whose failures are severe.
+        self.load_with(settings::get(), |store, s| store.settings = Some(s), true, cx);
     }
 
     pub fn refresh_accounts(&mut self, cx: &mut Context<Self>) {

@@ -10,7 +10,7 @@ use std::cell::Cell;
 use anyhow::{Context as _, anyhow, bail};
 use gpui::{
     App, AppContext as _, Bounds, Context, FontWeight, InteractiveElement as _, IntoElement,
-    ParentElement, Pixels, Render, SharedString, StatefulInteractiveElement as _, Styled, Window,
+    ParentElement, Pixels, Render, StatefulInteractiveElement as _, Styled, Window,
     canvas, div, px,
 };
 use theseus::prelude::*;
@@ -207,21 +207,17 @@ impl Render for SignInModal {
     }
 }
 
-/// The original's sign-in error modal, without its "Get support" link.
-struct ErrorModal {
-    title: SharedString,
-    message: SharedString,
-}
-
+/// Shows a sign-in failure in the general error modal, with a friendlier message.
 fn show_error(provider: Provider, error: &anyhow::Error, cx: &mut App) {
-    tracing::error!("Sign-in failed: {error:#}");
     let title = match provider {
         Provider::Minecraft => "Unable to sign in to Minecraft",
         Provider::Modrinth { .. } => "Unable to sign in to Modrinth",
     };
-    let message = error_message(error);
-    let modal = cx.new(|_| ErrorModal { title: title.into(), message: message.into() });
-    open_modal(modal, cx);
+    let retry: Option<std::rc::Rc<dyn Fn(&mut Window, &mut App)>> = match provider {
+        Provider::Minecraft => Some(std::rc::Rc::new(move |_, cx: &mut App| start_sign_in(provider, cx))),
+        Provider::Modrinth { .. } => None,
+    };
+    crate::ui::show_sign_in_error(title, error_message(error), error, retry, cx);
 }
 
 fn error_message(error: &anyhow::Error) -> String {
@@ -248,20 +244,6 @@ fn error_message(error: &anyhow::Error) -> String {
             "Monolith couldn't reach the sign-in servers. Check your internet connection and try again.".into()
         }
         _ => detail,
-    }
-}
-
-impl Render for ErrorModal {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let t = cx.theme();
-        ModalFrame::new(self.title.clone())
-            .width(px(550.))
-            .child(div().text_color(t.base).child(self.message.clone()))
-            .actions(
-                div().flex().justify_end().child(
-                    Button::new("error-close").label("Close").icon("x").on_click(|_, _, cx| close_modal(cx)),
-                ),
-            )
     }
 }
 

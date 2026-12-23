@@ -7,7 +7,9 @@ mod button;
 mod combobox;
 mod controls;
 mod dropdown;
+mod error_modal;
 mod input;
+mod loading_bar;
 mod menu;
 mod markdown;
 mod modal;
@@ -17,6 +19,7 @@ mod slider;
 mod tabbed_modal;
 mod tabs;
 mod tags;
+mod toast;
 mod tooltip;
 
 pub use admonition::*;
@@ -26,7 +29,9 @@ pub use button::*;
 pub use combobox::*;
 pub use controls::*;
 pub use dropdown::*;
+pub use error_modal::*;
 pub use input::*;
+pub use loading_bar::*;
 pub use menu::*;
 pub use markdown::*;
 pub use modal::*;
@@ -36,6 +41,7 @@ pub use slider::*;
 pub use tabbed_modal::*;
 pub use tabs::*;
 pub use tags::*;
+pub use toast::*;
 pub use tooltip::*;
 
 use std::time::Duration;
@@ -50,6 +56,8 @@ use crate::theme::ActiveTheme as _;
 pub fn init(cx: &mut App) {
     input::init(cx);
     modal::init(cx);
+    toast::init(cx);
+    loading_bar::init(cx);
     combobox::init(cx);
 }
 
