@@ -37,7 +37,7 @@ pub mod data {
         SandboxMode, SandboxOverrides, SandboxSettings, SearchResult,
         SearchResults, SearchResultsV3, Settings, SharedInstanceAttachment,
         SharedInstanceRole, TeamMember, Theme, User, UserFriend, Version,
-        VersionFile, WindowSize,
+        VersionEnvironment, VersionFile, WindowSize,
     };
     pub use ariadne::users::UserStatus;
     pub use modrinth_content_management::{
