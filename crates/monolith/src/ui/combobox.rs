@@ -288,6 +288,9 @@ impl Combobox {
         let options = self.visible_options(cx);
         let selected = self.selected.clone();
         let footer = self.footer.as_ref().map(|f| f(window, cx));
+        // GPUI clips to a rectangle, so the edge options round their own corners to the list's
+        // inner radius (14 - 1px border).
+        let last = if footer.is_some() { usize::MAX } else { options.len().saturating_sub(1) };
         let rows: Vec<AnyElement> = options
             .into_iter()
             .enumerate()
@@ -307,6 +310,8 @@ impl Combobox {
                     .line_height(px(20.))
                     .font_weight(FontWeight::SEMIBOLD)
                     .cursor_pointer()
+                    .when(i == 0, |el| el.rounded_t(px(13.)))
+                    .when(i == last, |el| el.rounded_b(px(13.)))
                     .when(chosen, |el| el.bg(t.green_highlight).text_color(t.green))
                     .when(!chosen, |el| el.text_color(t.base).hover(|s| s.bg(brightness(t.surface_4, 1.15))))
                     .on_click(cx.listener(move |this, _, _, cx| this.choose(value.clone(), cx)))

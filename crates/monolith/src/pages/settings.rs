@@ -733,7 +733,7 @@ impl SettingsModal {
                 .hover(|s| s.opacity(0.9))
                 .on_click(cx.listener(move |this, _, _, cx| this.set_theme(setting, cx)))
                 .child(
-                    div().p(px(24.)).bg(p.surface_1).child(
+                    div().p(px(24.)).rounded_t(px(11.)).bg(p.surface_1).child(
                         div()
                             .flex()
                             .gap(px(8.))
@@ -1482,7 +1482,17 @@ impl SettingsModal {
         let (unique, shared, unused) =
             usage.map(|u| (u.unique_bytes, u.shared_bytes, u.unused_cache_bytes)).unwrap_or_default();
         let total = (unique + shared + unused).max(1) as f32;
-        let segment = |bytes: u64, color: Hsla| div().h_full().w(gpui::relative(bytes as f32 / total)).bg(color);
+        // The bar clips to a rectangle in GPUI, so the end segments round their own outer ends.
+        let first = if unique > 0 { 0 } else if shared > 0 { 1 } else { 2 };
+        let last = if unused > 0 { 2 } else if shared > 0 { 1 } else { 0 };
+        let segment = |i: usize, bytes: u64, color: Hsla| {
+            div()
+                .h_full()
+                .w(gpui::relative(bytes as f32 / total))
+                .when(i == first, |el| el.rounded_l(px(6.)))
+                .when(i == last, |el| el.rounded_r(px(6.)))
+                .bg(color)
+        };
         let legend = |label: &str, bytes: u64, color: Hsla| {
             div()
                 .flex()
@@ -1527,9 +1537,9 @@ impl SettingsModal {
                             .rounded_full()
                             .overflow_hidden()
                             .bg(t.surface_4)
-                            .child(segment(unique, t.blue))
-                            .child(segment(shared, t.purple))
-                            .child(segment(unused, t.gray)),
+                            .child(segment(0, unique, t.blue))
+                            .child(segment(1, shared, t.purple))
+                            .child(segment(2, unused, t.gray)),
                     )
                     .child(
                         div()
@@ -1767,6 +1777,7 @@ impl Render for JavaDetectionModal {
             .gap(px(16.))
             .px(px(16.))
             .h(px(48.))
+            .rounded_t(px(15.))
             .bg(t.surface_4)
             .font_weight(FontWeight::SEMIBOLD)
             .text_color(t.contrast)

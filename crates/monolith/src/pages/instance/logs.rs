@@ -496,7 +496,9 @@ impl LogsTab {
                             ),
                         )
                     }),
-            );
+            )
+            // Highlighted lines scrolled under the corners stay inside the curve.
+            .child(crate::ui::corner_mask(gpui::Corners::all(px(20.)), Some((px(1.), t.surface_4)), t.surface_1));
 
         let body = div()
             .flex()

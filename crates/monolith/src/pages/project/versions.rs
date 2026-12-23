@@ -214,7 +214,7 @@ const W_PUBLISHED: f32 = 100.;
 const W_DOWNLOADS: f32 = 100.;
 const W_ACTIONS: f32 = 92.;
 
-fn version_row(page: &ProjectPage, data: &Rc<Data>, version: &Version, cx: &mut Context<ProjectPage>) -> AnyElement {
+fn version_row(page: &ProjectPage, data: &Rc<Data>, version: &Version, last: bool, cx: &mut Context<ProjectPage>) -> AnyElement {
     let t = cx.theme().clone();
     let id = version.id.clone();
     let weak = cx.weak_entity();
@@ -300,6 +300,7 @@ fn version_row(page: &ProjectPage, data: &Rc<Data>, version: &Version, cx: &mut 
         .pr(px(16.))
         .border_t_1()
         .border_color(t.surface_4)
+        .when(last, |el| el.rounded_b(px(15.)))
         .bg(t.surface_2)
         .text_color(t.secondary)
         .child(
@@ -518,6 +519,7 @@ pub fn render(page: &mut ProjectPage, data: &Rc<Data>, _window: &mut Window, cx:
         .items_center()
         .h(px(48.))
         .pr(px(16.))
+        .rounded_t(px(15.))
         .bg(t.surface_3)
         .text_color(t.base)
         .child(div().flex_none().w(px(W_CHANNEL)))
@@ -539,6 +541,7 @@ pub fn render(page: &mut ProjectPage, data: &Rc<Data>, _window: &mut Window, cx:
                 .gap(px(8.))
                 .border_t_1()
                 .border_color(t.surface_4)
+                .rounded_b(px(15.))
                 .bg(t.surface_2)
                 .text_color(t.secondary)
                 .child(icon_sized("search-x", px(32.), t.secondary))
@@ -546,7 +549,8 @@ pub fn render(page: &mut ProjectPage, data: &Rc<Data>, _window: &mut Window, cx:
                 .into_any_element(),
         ]
     } else {
-        visible.iter().map(|v| version_row(page, data, v, cx)).collect()
+        let n = visible.len();
+        visible.iter().enumerate().map(|(i, v)| version_row(page, data, v, i + 1 == n, cx)).collect()
     };
 
     div()

@@ -69,6 +69,7 @@ pub fn render(data: &Rc<Data>, window: &mut Window, cx: &mut Context<ProjectPage
                     img(SharedString::from(item.url.clone()))
                         .w_full()
                         .h(card_width / 2.)
+                        .rounded_t(px(15.))
                         .object_fit(ObjectFit::Cover),
                 )
                 .child(

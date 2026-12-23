@@ -110,6 +110,7 @@ impl RenderOnce for Dropdown {
         let selected = self.selected;
         let on_select = self.on_select.clone();
         let close = open.clone();
+        let last = self.options.len().saturating_sub(1);
         div().relative().flex_none().child(trigger).when(is_open, |el| {
             el.child(
                 div().absolute().top(px(44.)).left_0().child(deferred(
@@ -148,6 +149,8 @@ impl RenderOnce for Dropdown {
                                     .py(px(12.))
                                     .font_weight(FontWeight::SEMIBOLD)
                                     .cursor_pointer()
+                                    .when(i == 0, |el| el.rounded_t(px(13.)))
+                                    .when(i == last, |el| el.rounded_b(px(13.)))
                                     .when(chosen, |el| el.bg(t.green_highlight).text_color(t.green))
                                     .when(!chosen, |el| {
                                         el.text_color(t.contrast).hover(|s| s.bg(crate::theme::brightness(t.surface_4, 1.15)))

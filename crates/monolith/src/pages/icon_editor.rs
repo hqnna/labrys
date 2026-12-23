@@ -278,7 +278,7 @@ fn preview(background: &str, symbol: &str, size: f32, radius: f32) -> gpui::Div 
         .rounded(px(radius))
         .overflow_hidden()
         .bg(background_fill(top, bottom))
-        .child(img(symbol_path(file)).size_full())
+        .child(img(symbol_path(file)).size_full().rounded(px(radius)))
 }
 
 fn check_badge() -> gpui::Div {
@@ -418,7 +418,7 @@ impl Render for IconEditorModal {
                         this.symbol = id;
                         cx.notify();
                     }))
-                    .child(img(symbol_path(file)).size_full())
+                    .child(img(symbol_path(file)).size_full().rounded(px(18.)))
                     .when(selected, |el| el.child(check_badge()))
                     .into_any_element(),
             );

@@ -966,6 +966,7 @@ impl Render for InstanceSettings {
                             .flex_1()
                             .min_w_0()
                             .h_full()
+                            .rounded_br(px(19.))
                             .bg(t.surface_2)
                             .overflow_y_scroll()
                             .px(px(24.))

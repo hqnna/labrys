@@ -896,6 +896,7 @@ impl ShareTab {
                     .flex()
                     .items_center()
                     .h(px(48.))
+                    .rounded_t(px(15.))
                     .bg(t.surface_3)
                     .child(col(header("Username", Some(SortColumn::Username), cx)))
                     .child(col(header("Joined", Some(SortColumn::Joined), cx)))
@@ -923,6 +924,7 @@ impl ShareTab {
                     .items_center()
                     .justify_center()
                     .px(px(16.))
+                    .rounded_b(px(15.))
                     .bg(t.surface_2)
                     .border_t_1()
                     .border_color(t.surface_4)
@@ -931,6 +933,7 @@ impl ShareTab {
             );
         }
         let busy = self.exclusive_pending;
+        let last = rows.len().saturating_sub(1);
         for (i, row) in rows.into_iter().enumerate() {
             let username = row.username.clone();
             let remove_row = row.clone();
@@ -976,6 +979,7 @@ impl ShareTab {
                     .items_center()
                     .h(px(56.))
                     .bg(if i % 2 == 0 { t.surface_2 } else { t.surface_1_5 })
+                    .when(i == last, |el| el.rounded_b(px(15.)))
                     .border_t_1()
                     .border_color(t.surface_4)
                     .text_color(t.secondary)
@@ -1295,6 +1299,7 @@ impl InviteModal {
         }
         let t = cx.theme().clone();
         let entity = cx.entity();
+        let last = self.results.len().saturating_sub(1);
         let rows: Vec<AnyElement> = self
             .results
             .iter()
@@ -1309,6 +1314,8 @@ impl InviteModal {
                     .px(px(16.))
                     .py(px(12.))
                     .cursor_pointer()
+                    .when(i == 0, |el| el.rounded_t(px(13.)))
+                    .when(i == last, |el| el.rounded_b(px(13.)))
                     .hover(|s| s.bg(t.hover(t.surface_4)))
                     .on_click(cx.listener(move |this, _, _, cx| this.select(pick.clone(), cx)))
                     .child(Avatar::new(AvatarSource::from_icon(user.avatar_url.as_deref()), px(24.)).circle().tint_by(user.username.clone()))
@@ -1970,6 +1977,7 @@ impl LinkEditorModal {
                         .font_weight(FontWeight::SEMIBOLD)
                         .line_height(px(20.))
                         .cursor_pointer()
+                        .when(i == 0, |el| el.rounded_t(px(13.)))
                         .when(chosen, |el| el.bg(t.green_highlight).text_color(t.green))
                         .when(!chosen, |el| el.text_color(t.base).hover(|s| s.bg(t.hover(t.surface_4))))
                         .on_click(cx.listener(move |this, _, _, cx| this.select_preset(i, cx)))
@@ -1986,6 +1994,7 @@ impl LinkEditorModal {
                         .line_height(px(20.))
                         .text_color(t.base)
                         .cursor_pointer()
+                        .rounded_b(px(13.))
                         .hover(|s| s.bg(t.surface_5))
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.reset_custom(cx);

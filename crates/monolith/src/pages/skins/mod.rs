@@ -129,6 +129,7 @@ impl Render for SkinDragPreview {
                 div()
                     .absolute()
                     .inset_0()
+                    .rounded(px(19.))
                     .bg(linear_gradient(180., linear_color_stop(gpui::transparent_black(), 0.), linear_color_stop(shade, 1.))),
             )
     }
@@ -693,6 +694,7 @@ impl SkinsPage {
                 None => div()
                     .absolute()
                     .inset_0()
+                    .rounded(px(19.))
                     .bg(linear_gradient(145., linear_color_stop(t.surface_2, 0.), linear_color_stop(t.surface_3, 1.)))
                     .into_any_element(),
             })
@@ -700,6 +702,7 @@ impl SkinsPage {
                 div()
                     .absolute()
                     .inset_0()
+                    .rounded(px(19.))
                     .bg(linear_gradient(180., linear_color_stop(gpui::transparent_black(), 0.), linear_color_stop(shade, 1.))),
             )
             .when(active && !selected, |el| {

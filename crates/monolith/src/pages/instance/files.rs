@@ -888,7 +888,7 @@ impl FilesTab {
             .h(px(48.))
             .px(px(12.))
             .bg(t.surface_3)
-            .rounded_t(px(20.))
+            .rounded_t(px(19.))
             .child(
                 grow(div().flex().items_center().gap(px(16.)), 2.5, 0.)
                     .child(Checkbox::new("files-select-all", all).indeterminate(some && !all).on_click(cx.listener(
@@ -958,7 +958,7 @@ impl FilesTab {
                     .border_t_1()
                     .border_color(t.surface_4)
                     .bg(bg)
-                    .when(index + 1 == count, |el| el.rounded_b(px(20.)))
+                    .when(index + 1 == count, |el| el.rounded_b(px(19.)))
                     .when(clickable, |el| el.cursor_pointer().hover(|s| s.bg(t.surface_2_5)))
                     .on_click(cx.listener(move |this, _, window, cx| this.open_item(&open, window, cx)))
                     .on_mouse_down(
@@ -1048,7 +1048,7 @@ impl FilesTab {
                 .border_t_1()
                 .border_color(t.surface_4)
                 .bg(t.surface_2)
-                .rounded_b(px(20.))
+                .rounded_b(px(19.))
                 .child(icon_sized("folder-open", px(48.), t.secondary))
                 .child(div().text_size(px(20.)).font_weight(FontWeight::SEMIBOLD).text_color(t.contrast).child("Unable to load files"))
                 .child(div().text_color(t.secondary).child("The folder may not exist."))
@@ -1075,7 +1075,7 @@ impl FilesTab {
                 .border_t_1()
                 .border_color(t.surface_4)
                 .bg(t.surface_2)
-                .rounded_b(px(20.))
+                .rounded_b(px(19.))
                 .child(icon_sized("folder-open", px(72.), t.base))
                 .child(div().mt(px(16.)).child(crate::ui::heading("This folder is empty", cx)))
                 .child(div().text_color(t.base).child("There are no files or folders."))
@@ -1112,6 +1112,7 @@ impl FilesTab {
                 .flex()
                 .items_center()
                 .justify_center()
+                .rounded(px(19.))
                 .bg(t.surface_2)
                 .child(img(path.clone()).max_w_full().max_h_full().object_fit(gpui::ObjectFit::Contain).with_fallback({
                     let color = t.secondary;
@@ -1119,9 +1120,9 @@ impl FilesTab {
                 }))
                 .into_any_element()
         } else if editor.loading {
-            div().h(height).flex().items_center().justify_center().bg(t.surface_2).child(spinner("file-loading", px(32.), t.secondary)).into_any_element()
+            div().h(height).flex().items_center().justify_center().rounded(px(19.)).bg(t.surface_2).child(spinner("file-loading", px(32.), t.secondary)).into_any_element()
         } else {
-            div().h(height).bg(t.surface_2).py(px(8.)).child(editor.area.clone()).into_any_element()
+            div().h(height).rounded(px(19.)).bg(t.surface_2).py(px(8.)).child(editor.area.clone()).into_any_element()
         };
         let find = editor.find.as_ref().map(|find| {
             let status = if !find.matches.is_empty() {

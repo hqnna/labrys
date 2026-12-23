@@ -218,6 +218,7 @@ impl ExportModal {
             .items_center()
             .justify_between()
             .p(px(12.))
+            .rounded_t(px(19.))
             .bg(t.surface_3)
             .font_weight(FontWeight::MEDIUM)
             .child(
@@ -258,6 +259,9 @@ impl ExportModal {
                     .child(div().size(px(20.))),
             );
 
+        let loading = self.entries.get(&self.dir).is_some_and(|e| e.is_none());
+        // The last row rounds its bottom corners to the tree's inner radius (GPUI clips to a rectangle).
+        let total = usize::from(!self.dir.is_empty()) + if loading || entries.is_empty() { 1 } else { entries.len() };
         let mut rows: Vec<AnyElement> = Vec::new();
         let mut index = 0;
         if !self.dir.is_empty() {
@@ -273,6 +277,7 @@ impl ExportModal {
                     .border_t_1()
                     .border_color(t.surface_4)
                     .bg(row_bg(0))
+                    .when(total == 1, |el| el.rounded_b(px(19.)))
                     .cursor_pointer()
                     .hover(|s| s.bg(t.surface_2_5))
                     .on_click(cx.listener(move |this, _, _, cx| {
@@ -286,7 +291,6 @@ impl ExportModal {
             );
             index = 1;
         }
-        let loading = self.entries.get(&self.dir).is_some_and(|e| e.is_none());
         if loading {
             rows.push(
                 div()
@@ -296,6 +300,7 @@ impl ExportModal {
                     .border_t_1()
                     .border_color(t.surface_4)
                     .bg(t.surface_2)
+                    .rounded_b(px(19.))
                     .child(spinner("export-loading", px(20.), t.secondary))
                     .into_any_element(),
             );
@@ -309,6 +314,7 @@ impl ExportModal {
                     .border_t_1()
                     .border_color(t.surface_4)
                     .bg(t.surface_2)
+                    .rounded_b(px(19.))
                     .text_color(t.base)
                     .child(icon_sized("file", px(20.), t.base))
                     .child("This folder is empty")
@@ -333,6 +339,7 @@ impl ExportModal {
                     .border_t_1()
                     .border_color(t.surface_4)
                     .bg(row_bg(index))
+                    .when(index + 1 == total, |el| el.rounded_b(px(19.)))
                     .when(entry.disabled && !entry.is_dir, |el| el.opacity(0.5))
                     .when(!entry.disabled || entry.is_dir, |el| el.cursor_pointer().hover(|s| s.bg(t.surface_2_5)))
                     .on_click(cx.listener(move |this, _, _, cx| {
