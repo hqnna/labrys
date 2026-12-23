@@ -260,7 +260,9 @@ impl Combobox {
                     Some(label) => div()
                         .min_w_0()
                         .truncate()
-                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_size(px(16.))
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(t.base)
                         .child(label)
                         .into_any_element(),
                     None => div()
@@ -306,7 +308,7 @@ impl Combobox {
                     .font_weight(FontWeight::SEMIBOLD)
                     .cursor_pointer()
                     .when(chosen, |el| el.bg(t.green_highlight).text_color(t.green))
-                    .when(!chosen, |el| el.text_color(t.contrast).hover(|s| s.bg(brightness(t.surface_4, 1.15))))
+                    .when(!chosen, |el| el.text_color(t.base).hover(|s| s.bg(brightness(t.surface_4, 1.15))))
                     .on_click(cx.listener(move |this, _, _, cx| this.choose(value.clone(), cx)))
                     .when_some(option.image.clone(), |el, src| {
                         el.child(img(src).size(px(20.)).rounded(px(4.)).flex_none())
@@ -367,7 +369,7 @@ impl Combobox {
                             .child(
                                 div()
                                     .id("combobox-options")
-                                    .max_h(px(if footer.is_some() { 256. } else { 300. }))
+                                    .max_h(px(300.))
                                     .overflow_y_scroll()
                                     .when(empty, |el| {
                                         el.child(
