@@ -165,14 +165,8 @@ fn install(project_id: String, version_id: Option<String>, window: &mut gpui::Wi
     window
         .spawn(cx, async move |cx| match task.await {
             Ok(project) => {
-                let target = crate::pages::project::install::InstallTarget {
-                    project_id: project.id,
-                    project_type: project.project_type,
-                    title: project.title,
-                    icon_url: project.icon_url,
-                };
                 let _ = cx.update(|window, cx| {
-                    crate::pages::project::install::install(target, None, version_id, true, window, cx)
+                    crate::pages::project::install::install_from_link(project, version_id, window, cx)
                 });
             }
             Err(error) => { let _ = cx.update(|_, cx| crate::ui::notify_error(cx, &error)); }

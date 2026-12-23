@@ -396,6 +396,67 @@ pub struct ContentInstallModal {
     error: Option<String>,
     /// Release game versions, newest first, from the tags.
     release_order: Vec<String>,
+    /// The project card shown above the instance type when a link opened the modal (`showProjectInfo`).
+    project_info: Option<ProjectInfo>,
+}
+
+/// `ContentInstallProjectInfo`: the project, and its organization or owning member once loaded.
+struct ProjectInfo {
+    slug: String,
+    owner: Option<ProjectOwner>,
+}
+
+struct ProjectOwner {
+    name: String,
+    icon_url: Option<String>,
+    /// Organizations open on modrinth.com; users open the in-app User page.
+    organization_slug: Option<String>,
+}
+
+/// Opens the "Install project" modal with the project card on top, as the original does for
+/// `modrinth://` links. Modpacks install directly, like `install`.
+pub fn install_from_link(project: theseus::data::Project, version_id: Option<String>, window: &mut Window, cx: &mut App) {
+    let target = InstallTarget {
+        project_id: project.id.clone(),
+        project_type: project.project_type.clone(),
+        title: project.title.clone(),
+        icon_url: project.icon_url.clone(),
+    };
+    if target.project_type == "modpack" {
+        install(target, None, version_id, true, window, cx);
+        return;
+    }
+    let modal = cx.new(|cx| {
+        let mut modal = ContentInstallModal::new(target, window, cx);
+        modal.project_info =
+            Some(ProjectInfo { slug: project.slug.clone().unwrap_or_else(|| project.id.clone()), owner: None });
+        let owner = crate::backend::run(async move {
+            let behaviour = Some(CacheBehaviour::MustRevalidate);
+            if let Some(org) = &project.organization {
+                let org = theseus::cache::get_organization(org, behaviour).await?;
+                return Ok(org.map(|o| ProjectOwner { name: o.name, icon_url: o.icon_url, organization_slug: Some(o.slug) }));
+            }
+            let members = theseus::cache::get_team(&project.team, behaviour).await?.unwrap_or_default();
+            Ok(members.into_iter().find(|m| m.is_owner).map(|m| ProjectOwner {
+                name: m.user.username,
+                icon_url: m.user.avatar_url,
+                organization_slug: None,
+            }))
+        });
+        cx.spawn(async move |this, cx| {
+            if let Ok(Some(owner)) = owner.await {
+                let _ = this.update(cx, |this, cx| {
+                    if let Some(info) = &mut this.project_info {
+                        info.owner = Some(owner);
+                    }
+                    cx.notify();
+                });
+            }
+        })
+        .detach();
+        modal
+    });
+    open_modal(modal, cx);
 }
 
 impl ContentInstallModal {
@@ -459,7 +520,75 @@ impl ContentInstallModal {
             release_order: crate::pages::browse::data::tags(cx)
                 .map(|t| t.game_versions.iter().filter(|v| v.version_type == "release").map(|v| v.version.clone()).collect())
                 .unwrap_or_default(),
+            project_info: None,
         }
+    }
+
+    fn project_card(&self, info: &ProjectInfo, t: &Theme) -> AnyElement {
+        let slug = info.slug.clone();
+        let open_project = move |_: &gpui::ClickEvent, _: &mut Window, cx: &mut App| {
+            close_modal(cx);
+            crate::shell::navigate(Route::Project { id: slug.clone().into(), tab: Default::default(), instance: None }, cx);
+        };
+        let owner = info.owner.as_ref().map(|owner| {
+            let org = owner.organization_slug.clone();
+            let name = owner.name.clone();
+            let avatar = Avatar::new(AvatarSource::from_icon(owner.icon_url.as_deref()), px(20.));
+            div()
+                .id("install-project-owner")
+                .flex()
+                .items_center()
+                .gap(px(6.))
+                .text_sm_tw()
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(t.secondary)
+                .cursor_pointer()
+                .hover(|s| s.underline())
+                .child(if org.is_some() { avatar.radius(px(6.)) } else { avatar.circle() })
+                .child(owner.name.clone())
+                .on_click(move |_, _, cx| match &org {
+                    Some(org) => crate::ui::open_link(&format!("https://modrinth.com/organization/{org}"), cx),
+                    None => {
+                        close_modal(cx);
+                        crate::shell::navigate(Route::user(&name), cx);
+                    }
+                })
+        });
+        div()
+            .flex()
+            .items_center()
+            .gap(px(10.))
+            .mx(px(24.))
+            .mt(px(24.))
+            .p(px(12.))
+            .rounded(px(20.))
+            .bg(t.surface_2)
+            .child(
+                div()
+                    .id("install-project-icon")
+                    .flex_shrink_0()
+                    .cursor_pointer()
+                    .child(Avatar::new(AvatarSource::from_icon(self.target.icon_url.as_deref()), px(56.)).radius(px(16.)))
+                    .on_click(open_project.clone()),
+            )
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(4.))
+                    .child(
+                        div()
+                            .id("install-project-title")
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(t.contrast)
+                            .cursor_pointer()
+                            .hover(|s| s.underline())
+                            .child(self.target.title.clone())
+                            .on_click(open_project),
+                    )
+                    .children(owner),
+            )
+            .into_any_element()
     }
 
     fn version_loaders(&self, loader: &str) -> Vec<&'static str> {
@@ -860,6 +989,7 @@ impl Render for ContentInstallModal {
                         div()
                             .flex()
                             .flex_col()
+                            .when_some(self.project_info.as_ref().map(|info| self.project_card(info, &t)), |el, card| el.child(card))
                             .child(
                                 div()
                                     .flex()
