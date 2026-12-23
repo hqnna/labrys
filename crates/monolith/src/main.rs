@@ -45,7 +45,7 @@ fn main() -> anyhow::Result<()> {
             let store = store::Store::init(init, events, cx);
 
             let bounds = Bounds::centered(None, size(px(1280.), px(800.)), cx);
-            cx.open_window(
+            let window = cx.open_window(
                 WindowOptions {
                     window_bounds: Some(WindowBounds::Windowed(bounds)),
                     window_min_size: Some(size(px(1100.), px(700.))),
@@ -60,8 +60,14 @@ fn main() -> anyhow::Result<()> {
                     ..Default::default()
                 },
                 move |window, cx| cx.new(|cx| shell::Shell::new(store, window, cx)),
-            )
-            .detach_and_log_err(cx);
+            );
+            cx.spawn(async move |cx| {
+                if let Err(error) = window.await {
+                    tracing::error!("Failed to open the window: {error:#}. Check that a Vulkan driver is installed.");
+                    let _ = cx.update(|cx| cx.quit());
+                }
+            })
+            .detach();
             cx.activate(true);
         });
     Ok(())

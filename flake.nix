@@ -121,6 +121,21 @@
           );
 
           monolith = mkMonolith { };
+          # Builds a binary that runs on any Linux with glibc 2.35 or newer,
+          # without Nix: it uses the system loader and the host's Wayland,
+          # X11 and GPU libraries. Nix's libraries are only linked against.
+          buildPortable = pkgs.writeShellScriptBin "build-portable" ''
+            set -euo pipefail
+            target="$(uname -m)-unknown-linux-gnu"
+            flags="-C link-arg=-Wl,--allow-shlib-undefined"
+            for dir in ${lib.concatMapStringsSep " " (p: "${lib.getLib p}/lib") runtimeLibs}; do
+              flags="$flags -L native=$dir"
+            done
+            RUSTFLAGS="$flags" cargo zigbuild -p monolith --release --target "$target.2.35" "$@"
+            mkdir -p dist
+            cp "target/$target/release/monolith" "dist/monolith-$(uname -m)"
+            echo "dist/monolith-$(uname -m)"
+          '';
         in
         {
           packages = {
@@ -138,6 +153,9 @@
               toolchain
               pkgs.sqlx-cli
               pkgs.cargo-nextest
+              pkgs.cargo-zigbuild
+              pkgs.zig
+              buildPortable
             ]
             ++ nativeBuildInputs;
             buildInputs = runtimeLibs;
