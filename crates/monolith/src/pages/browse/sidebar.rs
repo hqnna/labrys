@@ -133,6 +133,7 @@ fn filter_chip(
                     .px(px(8.))
                     .min_w_0()
                     .cursor_pointer()
+                    .rounded_l(px(7.))
                     .when(state == ChipState::Off, |el| el.hover(|s| s.bg(t.surface_4).text_color(t.contrast)))
                     .when(show_icon, |el| {
                         el.when_some(option.icon.clone(), |el, icon| {
@@ -160,6 +161,7 @@ fn filter_chip(
                     .border_color(border)
                     .cursor_pointer()
                     .text_color(if state == ChipState::Off { t.secondary } else { fg })
+                    .rounded_r(px(7.))
                     .hover(|s| s.bg(t.surface_4).text_color(t.red))
                     .tooltip(Tooltip::text(format!("Exclude {}", option.label)))
                     .child(icon_sized("ban", px(16.), if state == ChipState::Off { t.secondary } else { fg }))
@@ -589,6 +591,7 @@ fn nested(page: &BrowsePage, kind: &FilterType, t: &Theme, cx: &mut Context<Brow
                         .pl(px(8.))
                         .pr(px(6.))
                         .cursor_pointer()
+                        .rounded_l(px(7.))
                         .when(!any, |el| el.hover(|s| s.bg(t.surface_4).text_color(t.contrast)))
                         .when_some(leading, |el, (icon, color)| el.child(icon_sized(&icon, px(16.), color)))
                         .child(label_el(&option.label, if negative && active { ChipState::Excluded } else { ChipState::Off }))
@@ -607,6 +610,7 @@ fn nested(page: &BrowsePage, kind: &FilterType, t: &Theme, cx: &mut Context<Brow
                         .border_l_1()
                         .border_color(border)
                         .cursor_pointer()
+                        .rounded_r(px(7.))
                         .hover(|s| s.bg(t.surface_4))
                         .child(
                             icon_sized("chevron-down", px(16.), if any { fg } else { t.secondary }).with_transformation(

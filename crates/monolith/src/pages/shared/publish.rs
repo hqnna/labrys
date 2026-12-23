@@ -524,9 +524,9 @@ impl PublishModal {
                     .rounded_full()
                     .overflow_hidden()
                     .bg(t.surface_4)
-                    .child(div().absolute().top_0().bottom_0().left_0().w(relative(within)).bg(t.brand))
+                    .child(div().absolute().top_0().bottom_0().left_0().w(relative(within)).rounded_l(px(7.)).bg(t.brand))
                     .when(over, |el| {
-                        el.child(div().absolute().top_0().bottom_0().right_0().left(relative(marker)).ml(px(2.)).bg(t.red))
+                        el.child(div().absolute().top_0().bottom_0().right_0().left(relative(marker)).ml(px(2.)).rounded_r(px(7.)).bg(t.red))
                             .child(div().absolute().top_0().bottom_0().left(relative(marker)).w(px(2.)).bg(t.contrast))
                     }),
             )

@@ -377,7 +377,18 @@ fn toast_card(entry: &Entry, copied: bool, state: &Entity<Notifications>, t: &Th
         .on_hover(move |hovered, _, cx| {
             hover_state.update(cx, |s, cx| if *hovered { s.stop_timer(id) } else { s.start_timer(id, cx) })
         })
-        .child(div().w(px(8.)).flex_none().bg(color))
+        // The stripe follows the toast's left corners (inner radius 7px). GPUI clips to a rectangle
+        // and clamps a radius to half the element's width, so a 16px-wide layer with a hard-stop
+        // gradient paints the 8px stripe.
+        .child(
+            div().relative().w(px(8.)).flex_none().child(
+                div().absolute().top_0().bottom_0().left_0().w(px(16.)).rounded_l(px(7.)).bg(gpui::linear_gradient(
+                    90.,
+                    gpui::linear_color_stop(color, 0.5),
+                    gpui::linear_color_stop(color.opacity(0.), 0.5),
+                )),
+            ),
+        )
         .child(body)
         .with_animation(
             ("toast-enter", id as usize),
@@ -427,6 +438,11 @@ fn progress_card(item: ProgressItem, state: &Entity<Notifications>, t: &Theme) -
     let label = if item.waiting { None } else { Some(format!("{}%", (item.progress * 100.).round() as i32)) };
     let element_id = SharedString::from(format!("download-popup-{}", item.key));
 
+    // The bar follows the card's bottom corners (inner radius 19px): GPUI clips to a rectangle and
+    // clamps a radius to half the element's height, so the track and fill are corner-tall rounded
+    // layers clipped to the 4px strip, and the fill ends with a hard-stop gradient.
+    let layer = || div().absolute().left_0().right_0().bottom_0().h(px(38.)).rounded_b(px(19.));
+    let progress = item.progress.clamp(0., 1.);
     let bar = div()
         .absolute()
         .left_0()
@@ -434,7 +450,7 @@ fn progress_card(item: ProgressItem, state: &Entity<Notifications>, t: &Theme) -
         .bottom_0()
         .h(px(4.))
         .overflow_hidden()
-        .bg(with_alpha(t.surface_2, 0.5))
+        .child(layer().bg(with_alpha(t.surface_2, 0.5)))
         .child(if item.waiting {
             div()
                 .absolute()
@@ -449,7 +465,13 @@ fn progress_card(item: ProgressItem, state: &Entity<Notifications>, t: &Theme) -
                 )
                 .into_any_element()
         } else {
-            div().h_full().w(relative(item.progress.clamp(0., 1.))).bg(t.brand).into_any_element()
+            layer()
+                .bg(gpui::linear_gradient(
+                    90.,
+                    gpui::linear_color_stop(t.brand, progress),
+                    gpui::linear_color_stop(t.brand.opacity(0.), progress),
+                ))
+                .into_any_element()
         });
 
     div()

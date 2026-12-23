@@ -1015,6 +1015,7 @@ impl CreateInstanceModal {
                     let name2 = launcher.name.clone();
                     let all_instances = launcher.instances.clone();
                     let last = instances.len().saturating_sub(1);
+                    let no_rows = instances.is_empty();
                     let rows = instances.into_iter().enumerate().map(|(i, instance)| {
                         let checked = self.selected.get(&launcher.name).is_some_and(|s| s.contains(instance));
                         let key = launcher.name.clone();
@@ -1059,6 +1060,8 @@ impl CreateInstanceModal {
                                     .items_center()
                                     .gap(px(12.))
                                     .p(px(12.))
+                                    .rounded_t(px(19.))
+                                    .when(!expanded || no_rows, |el| el.rounded_b(px(19.)))
                                     .bg(t.surface_3)
                                     .cursor_pointer()
                                     .on_click(cx.listener(move |this, _, _, cx| {

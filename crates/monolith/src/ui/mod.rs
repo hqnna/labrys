@@ -55,6 +55,8 @@ use gpui::{
     Pixels, Styled, Svg, Transformation, div, percentage, px, svg,
 };
 
+use gpui::prelude::FluentBuilder as _;
+
 use crate::theme::ActiveTheme as _;
 
 thread_local! {
@@ -83,6 +85,51 @@ pub fn init(cx: &mut App) {
     toast::init(cx);
     loading_bar::init(cx);
     combobox::init(cx);
+}
+
+/// GPUI clips `overflow_hidden` children to a rectangle, never to rounded corners. Add this as the
+/// last child of a rounded `overflow_hidden` container whose content scrolls under its corners: it
+/// repaints what lies outside the curve (the solid `backdrop` behind the container, then the
+/// container's own `border`), so the content looks clipped like in CSS. `radius` is the container's
+/// outer radius per corner.
+pub fn corner_mask(radius: gpui::Corners<Pixels>, border: Option<(Pixels, Hsla)>, backdrop: Hsla) -> impl IntoElement {
+    let b = border.map_or(px(0.), |(width, _)| width);
+    // A ring this wide around the container covers everything outside each corner's curve.
+    let ring = radius.top_left.max(radius.top_right).max(radius.bottom_right).max(radius.bottom_left);
+    let outer = |r: Pixels| if r > px(0.) { r + ring } else { px(0.) };
+    div()
+        .absolute()
+        .inset_0()
+        .child(
+            div()
+                .absolute()
+                .top(-(b + ring))
+                .left(-(b + ring))
+                .right(-(b + ring))
+                .bottom(-(b + ring))
+                .rounded_tl(outer(radius.top_left))
+                .rounded_tr(outer(radius.top_right))
+                .rounded_br(outer(radius.bottom_right))
+                .rounded_bl(outer(radius.bottom_left))
+                .border(ring)
+                .border_color(backdrop),
+        )
+        .when_some(border, |el, (width, color)| {
+            el.child(
+                div()
+                    .absolute()
+                    .top(-width)
+                    .left(-width)
+                    .right(-width)
+                    .bottom(-width)
+                    .rounded_tl(radius.top_left)
+                    .rounded_tr(radius.top_right)
+                    .rounded_br(radius.bottom_right)
+                    .rounded_bl(radius.bottom_left)
+                    .border(width)
+                    .border_color(color),
+            )
+        })
 }
 
 /// An icon from `assets/icons`, named like Modrinth's (`play`, `chevron-left`, …).

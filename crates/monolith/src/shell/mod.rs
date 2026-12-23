@@ -210,6 +210,12 @@ impl Render for Shell {
                                     .h(px(32.))
                                     .child(ui::loading_bar(cx)),
                             )
+                            // Scrolled content and the loading bar stay inside the rounded corner.
+                            .child(ui::corner_mask(
+                                gpui::Corners { top_left: px(20.), ..Default::default() },
+                                None,
+                                t.surface_3,
+                            ))
                             .child(
                                 // The 1px frame on the top and left edges, drawn above the page.
                                 div()

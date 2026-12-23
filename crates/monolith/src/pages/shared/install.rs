@@ -393,6 +393,7 @@ impl InstallModal {
         let t = cx.theme().clone();
         let mut names: Vec<String> = self.preview.external_files.iter().map(|f| f.file_name.clone()).collect();
         names.sort();
+        let last = names.len().saturating_sub(1);
         div()
             .flex()
             .flex_col()
@@ -416,6 +417,7 @@ impl InstallModal {
                             .flex()
                             .items_center()
                             .px(px(16.))
+                            .rounded_t(px(15.))
                             .bg(t.surface_3)
                             .font_weight(FontWeight::SEMIBOLD)
                             .text_color(t.secondary)
@@ -423,6 +425,7 @@ impl InstallModal {
                     )
                     .children(names.into_iter().enumerate().map(|(i, name)| {
                         div()
+                            .when(i == last, |el| el.rounded_b(px(15.)))
                             .h(px(48.))
                             .flex()
                             .items_center()

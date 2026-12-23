@@ -262,6 +262,7 @@ fn table(header: Vec<(String, Option<f32>)>, header_actions: Option<AnyElement>,
         .flex()
         .items_center()
         .min_h(px(48.))
+        .rounded_t(px(15.))
         .bg(t.surface_3)
         .font_weight(FontWeight::SEMIBOLD)
         .text_color(t.secondary);
@@ -277,8 +278,12 @@ fn table(header: Vec<(String, Option<f32>)>, header_actions: Option<AnyElement>,
         .border_color(t.surface_4)
         .overflow_hidden()
         .child(head);
-    for row in rows {
+    let last = rows.len().saturating_sub(1);
+    for (ri, row) in rows.into_iter().enumerate() {
         let mut r = div().flex().items_center().min_h(px(56.)).bg(t.surface_2).border_t_1().border_color(t.surface_4).text_color(t.base);
+        if ri == last {
+            r = r.rounded_b(px(15.));
+        }
         for (i, c) in row.into_iter().enumerate() {
             r = r.child(cell(widths.get(i).copied().flatten()).child(c));
         }

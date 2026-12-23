@@ -293,7 +293,7 @@ impl Render for SkinEditModal {
                     .on_click(cx.listener(move |this, _, _, cx| this.select_cape(Some(id), cx)))
                     .child(
                         div().w(px(60.)).h(px(96.)).rounded(px(5.)).overflow_hidden().bg(t.surface_4).when_some(image, |el, image| {
-                            el.child(img(ImageSource::Render(image)).size_full())
+                            el.child(img(ImageSource::Render(image)).size_full().rounded(px(5.)))
                         }),
                     )
                     .into_any_element(),

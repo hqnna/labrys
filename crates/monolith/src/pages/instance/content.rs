@@ -1484,7 +1484,7 @@ impl ContentTab {
             .bg(bg)
             .border_t_1()
             .border_color(t.surface_4)
-            .when(last, |el| el.rounded_b(px(20.)))
+            .when(last, |el| el.rounded_b(px(19.)))
             .when(dragged, |el| el.opacity(0.5))
             .when(drag == Some(true), |el| {
                 el.on_drag(DraggedRows { paths: drag_paths, item: item.clone() }, move |drag, _, _, cx| {
@@ -1544,7 +1544,7 @@ impl ContentTab {
                         .border_color(t.surface_4)
                         .bg(if active { t.surface_3 } else { t.surface_2 })
                         .text_color(t.secondary)
-                        .when(last_section, |el| el.rounded_b(px(20.)))
+                        .when(last_section, |el| el.rounded_b(px(19.)))
                         .child("Drag content here to add it to this group")
                         .into_any_element(),
                 );
@@ -1680,7 +1680,7 @@ impl ContentTab {
             .border_t_1()
             .border_color(t.surface_4)
             .when(drop_active, |el| el.bg(t.surface_3))
-            .when(last, |el| el.rounded_b(px(20.)))
+            .when(last, |el| el.rounded_b(px(19.)))
             .child(
                 div()
                     .id(SharedString::from(format!("toggle-{id}")))
@@ -2151,7 +2151,7 @@ impl Render for ContentTab {
                 .h(px(48.))
                 .px(px(12.))
                 .bg(t.surface_3)
-                .rounded_t(px(20.))
+                .rounded_t(px(19.))
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(t.secondary)
                 .child(

@@ -145,6 +145,7 @@ impl RenderOnce for TabbedModal {
             .w(px(250.))
             .h_full()
             .min_h_0()
+            .rounded_bl(px(19.))
             .bg(t.surface_3)
             .border_r_1()
             .border_color(t.surface_5)
@@ -174,7 +175,7 @@ impl RenderOnce for TabbedModal {
             )
             .children(self.footer);
 
-        let content = div().relative().flex_1().min_w_0().h_full().bg(t.surface_2).child(
+        let content = div().relative().flex_1().min_w_0().h_full().rounded_br(px(19.)).bg(t.surface_2).child(
             div()
                 .id(("tabbed-modal-content", self.selected))
                 .absolute()
