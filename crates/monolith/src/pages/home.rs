@@ -563,6 +563,15 @@ pub fn instance_menu(id: &str, cx: &App) -> Vec<MenuItem> {
     }
     items.push(MenuItem::Divider);
     items.push(MenuItem::new("Open folder", move |_, _| open_instance_folder(&b)).icon("folder-open"));
+    if let Some(meta) = store.instance(id).filter(|m| !m.launch_blocked) {
+        let (name, id) = (meta.instance.name.clone(), id.to_string());
+        items.push(
+            MenuItem::new("Create shortcut", move |_, cx| {
+                super::instance::create_shortcut(name.clone(), id.clone(), None, None, cx)
+            })
+            .icon("external"),
+        );
+    }
     items.push(
         MenuItem::new("Settings", move |window, cx| super::instance::instance_settings(&c, window, cx))
             .icon("settings"),
