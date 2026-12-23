@@ -3,7 +3,7 @@
 use gpui::{
     AnyElement, App, BoxShadow, ClickEvent, ElementId, FontWeight, Hsla, InteractiveElement,
     IntoElement, ParentElement, Pixels, RenderOnce, SharedString, StatefulInteractiveElement,
-    Styled, Window, div, px,
+    Styled, Window, div, prelude::FluentBuilder as _, px,
 };
 
 use super::{Tooltip, icon_sized};
@@ -86,6 +86,8 @@ pub struct Button {
     kind: ButtonKind,
     size: ButtonSize,
     circular: bool,
+    square_left: bool,
+    square_right: bool,
     disabled: bool,
     full_width: bool,
     tooltip: Option<SharedString>,
@@ -104,6 +106,8 @@ impl Button {
             kind: ButtonKind::Base,
             size: ButtonSize::Md,
             circular: false,
+            square_left: false,
+            square_right: false,
             disabled: false,
             full_width: false,
             tooltip: None,
@@ -145,6 +149,18 @@ impl Button {
 
     pub fn size(mut self, size: ButtonSize) -> Self {
         self.size = size;
+        self
+    }
+
+    /// Squares the left corners, for a button that follows another in a `ButtonGroup`.
+    pub fn square_left(mut self) -> Self {
+        self.square_left = true;
+        self
+    }
+
+    /// Squares the right corners, for a button that precedes another in a `ButtonGroup`.
+    pub fn square_right(mut self) -> Self {
+        self.square_right = true;
         self
     }
 
@@ -243,6 +259,8 @@ impl RenderOnce for Button {
             .h(px(height))
             .gap(px(gap))
             .rounded(if self.circular { px(9999.) } else { px(radius) })
+            .when(self.square_left, |el| el.rounded_l(px(0.)))
+            .when(self.square_right, |el| el.rounded_r(px(0.)))
             .text_size(px(text_size))
             .line_height(px(20.))
             .font_weight(if self.size == ButtonSize::Xl { FontWeight::EXTRA_BOLD } else { FontWeight::SEMIBOLD })
