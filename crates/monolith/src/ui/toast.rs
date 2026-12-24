@@ -8,7 +8,7 @@ use std::collections::HashSet;
 use std::time::Duration;
 
 use gpui::{
-    Animation, AnimationExt as _, AnyView, App, Window, AppContext as _, ClipboardItem, Entity, FontWeight, Global,
+    Animation, AnimationExt as _, AnyView, App, ElementId, Window, AppContext as _, ClipboardItem, Entity, FontWeight, Global,
     Hsla, InteractiveElement, IntoElement, ParentElement, Pixels, SharedString,
     StatefulInteractiveElement, Styled, div, prelude::FluentBuilder as _, px, relative,
 };
@@ -430,7 +430,7 @@ pub struct ProgressItem {
 
 /// The top-right popup stack (`PopupNotificationPanel`): 440px wide, 24px under the title
 /// bar and 24px from the sidebar. It fades out while a modal is open.
-pub fn popup_layer(items: Vec<ProgressItem>, sidebar_width: Option<Pixels>, cx: &mut App) -> impl IntoElement {
+pub fn popup_layer(items: Vec<ProgressItem>, sidebar_width: Option<Pixels>, window: &mut Window, cx: &mut App) -> impl IntoElement {
     let t = cx.theme().clone();
     let state = notifications(cx);
     let modal_open = !super::overlay(cx).read(cx).modals.is_empty();
@@ -438,18 +438,36 @@ pub fn popup_layer(items: Vec<ProgressItem>, sidebar_width: Option<Pixels>, cx: 
     let visible: Vec<_> = items.into_iter().filter(|item| !hidden.is_download_hidden(&item.key)).collect();
     let popups: Vec<AnyView> = hidden.popups.iter().map(|(_, view)| view.clone()).collect();
     let right = sidebar_width.unwrap_or(px(0.)) + px(24.);
+    // `.has-modal`: opacity 0 and `translateY(-0.5rem)` over 0.2s ease-in-out, no pointer events.
+    let fade = Duration::from_millis(200);
+    let shown = super::anim::track("popup-notifications", !modal_open, fade, window, cx);
+    shown.tick(fade, Duration::ZERO, window);
+    let v = shown.eased(fade, Duration::ZERO, super::anim::ease_in_out);
+    // `.popup-notifs-enter-from`: `opacity 0` and `translateX(100%)` (its 440px width), 0.3s
+    // ease-in-out; `scale(.8)` is left out (GPUI can't scale elements).
+    let enter = |key: SharedString, card: gpui::AnyElement| {
+        div().child(card).with_animation(
+            ElementId::Name(format!("popup-enter-{key}").into()),
+            Animation::new(Duration::from_millis(300)).with_easing(super::anim::ease_in_out),
+            |el, d| el.opacity(d).relative().left(px(440. * (1. - d))),
+        )
+    };
 
     div()
         .absolute()
-        .top(crate::shell::TITLE_BAR_HEIGHT + px(24.))
+        .top(crate::shell::TITLE_BAR_HEIGHT + px(24.) - px(8. * (1. - v)))
         .right(right)
         .w(px(440.))
         .flex()
         .flex_col()
         .gap(px(12.))
-        .when(modal_open, |el| el.invisible())
-        .children(visible.into_iter().map(|item| progress_card(item, &state, &t)))
-        .children(popups)
+        .opacity(v)
+        .when(modal_open && v <= 0., |el| el.invisible())
+        .children(visible.into_iter().map(|item| {
+            let key = item.key.clone();
+            enter(key, progress_card(item, &state, &t).into_any_element())
+        }))
+        .children(popups.into_iter().map(|view| enter(view.entity_id().to_string().into(), view.into_any_element())))
 }
 
 fn progress_card(item: ProgressItem, state: &Entity<Notifications>, t: &Theme) -> impl IntoElement {

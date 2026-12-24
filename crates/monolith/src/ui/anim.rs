@@ -82,16 +82,6 @@ pub fn tw_ease(t: f32) -> f32 {
     cubic_bezier(0.4, 0., 0.2, 1.)(t)
 }
 
-/// Tailwind's `ease-out` (`cubic-bezier(0,0,.2,1)`).
-pub fn tw_ease_out(t: f32) -> f32 {
-    cubic_bezier(0., 0., 0.2, 1.)(t)
-}
-
-/// Tailwind's `ease-in` (`cubic-bezier(.4,0,1,1)`).
-pub fn tw_ease_in(t: f32) -> f32 {
-    cubic_bezier(0.4, 0., 1., 1.)(t)
-}
-
 /// `--ease-out-expo` (`cubic-bezier(0.16, 1, 0.3, 1)`).
 pub fn ease_out_expo(t: f32) -> f32 {
     cubic_bezier(0.16, 1., 0.3, 1.)(t)

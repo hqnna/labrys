@@ -239,7 +239,7 @@ impl Render for Shell {
             .when(ready, |el| {
                 let sidebar = sidebar_visible.then_some(SIDEBAR_WIDTH);
                 let items = title_bar::download_items(self.store.read(cx));
-                el.child(ui::popup_layer(items, sidebar, cx))
+                el.child(ui::popup_layer(items, sidebar, window, cx))
             })
             .child(ui::overlay(cx))
             .child(ui::toast_layer(sidebar_visible.then_some(SIDEBAR_WIDTH), window, cx))
