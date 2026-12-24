@@ -966,11 +966,25 @@ impl SocialSettings {
                                 )
                                 .child(
                                     div()
+                                        .flex()
+                                        .flex_col()
                                         .min_w_0()
-                                        .truncate()
-                                        .font_weight(FontWeight::SEMIBOLD)
-                                        .text_color(t.contrast)
-                                        .child(user.username.clone()),
+                                        .child(
+                                            div()
+                                                .truncate()
+                                                .font_weight(FontWeight::SEMIBOLD)
+                                                .text_color(t.contrast)
+                                                .child(user.name.clone().unwrap_or_else(|| user.username.clone())),
+                                        )
+                                        .when(user.name.is_some(), |el| {
+                                            el.child(
+                                                div()
+                                                    .truncate()
+                                                    .text_size(px(14.))
+                                                    .text_color(t.secondary)
+                                                    .child(user.username.clone()),
+                                            )
+                                        }),
                                 ),
                         )
                         .child(div().w(px(112.)).flex().justify_end().child(unblock))

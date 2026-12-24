@@ -256,6 +256,7 @@ where
                                 let user = User {
                                     id: x.user.id,
                                     username: x.user.username,
+                                    name: None,
                                     avatar_url: x.user.avatar_url,
                                     bio: x.user.bio,
                                     created: x.user.created,

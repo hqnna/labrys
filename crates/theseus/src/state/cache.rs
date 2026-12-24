@@ -685,6 +685,8 @@ pub struct TeamMember {
 pub struct User {
     pub id: String,
     pub username: String,
+    #[serde(default)]
+    pub name: Option<String>,
     pub avatar_url: Option<String>,
     pub bio: Option<String>,
     pub created: DateTime<Utc>,
