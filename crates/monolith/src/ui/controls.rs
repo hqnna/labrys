@@ -151,16 +151,25 @@ impl RenderOnce for Checkbox {
     }
 }
 
+const BAR_TRANSITION: std::time::Duration = std::time::Duration::from_millis(200);
+
 /// The 8px rounded progress bar from `ProgressBar.vue`.
 #[derive(IntoElement)]
 pub struct ProgressBar {
     fraction: f32,
     full_width: bool,
+    id: Option<gpui::ElementId>,
 }
 
 impl ProgressBar {
     pub fn new(fraction: f32) -> Self {
-        Self { fraction: fraction.clamp(0., 1.), full_width: false }
+        Self { fraction: fraction.clamp(0., 1.), full_width: false, id: None }
+    }
+
+    /// Transitions the fill's width (`progress-bar--animated`: `width 0.2s ease-in-out`).
+    pub fn id(mut self, id: impl Into<gpui::ElementId>) -> Self {
+        self.id = Some(id.into());
+        self
     }
 
     pub fn full_width(mut self) -> Self {
@@ -170,7 +179,11 @@ impl ProgressBar {
 }
 
 impl RenderOnce for ProgressBar {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let fraction = match self.id {
+            Some(id) => super::anim::follow(id, self.fraction, BAR_TRANSITION, super::anim::ease_in_out, window, cx),
+            None => self.fraction,
+        };
         let t = cx.theme();
         div()
             .h(px(8.))
@@ -179,7 +192,7 @@ impl RenderOnce for ProgressBar {
             .rounded_full()
             .bg(t.brand_highlight)
             .overflow_hidden()
-            .child(div().h_full().w(relative(self.fraction)).rounded_full().bg(t.brand))
+            .child(div().h_full().w(relative(fraction)).rounded_full().bg(t.brand))
     }
 }
 

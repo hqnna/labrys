@@ -236,6 +236,33 @@ pub fn collapsible(
         .into_any_element()
 }
 
+#[derive(Clone, Copy)]
+struct Tween {
+    from: f32,
+    to: f32,
+    since: Instant,
+}
+
+/// A CSS transition on a number: when `target` changes, the returned value moves to it from
+/// wherever it was over `duration`. Requests frames only while it moves.
+pub fn follow(id: impl Into<ElementId>, target: f32, duration: Duration, ease: fn(f32) -> f32, window: &mut Window, cx: &mut App) -> f32 {
+    let state = window.use_keyed_state(id.into(), cx, move |_, _| Tween { from: target, to: target, since: Instant::now() });
+    let progress = |tw: &Tween| {
+        if reduce_motion() || duration.is_zero() { 1. } else { (tw.since.elapsed().as_secs_f32() / duration.as_secs_f32()).min(1.) }
+    };
+    let value = |tw: &Tween| lerp(tw.from, tw.to, ease(progress(tw)));
+    state.update(cx, |tw, _| {
+        if tw.to != target {
+            *tw = Tween { from: value(tw), to: target, since: Instant::now() };
+        }
+    });
+    let tw = *state.read(cx);
+    if progress(&tw) < 1. {
+        window.request_animation_frame();
+    }
+    value(&tw)
+}
+
 /// Tailwind's `ease-out` (`cubic-bezier(0, 0, 0.2, 1)`).
 pub fn tw_ease_out(t: f32) -> f32 {
     cubic_bezier(0., 0., 0.2, 1.)(t)

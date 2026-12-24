@@ -1521,7 +1521,7 @@ fn job_row(row: RowData, tracker: &Entity<DownloadTracker>, t: &Theme) -> impl I
                     .flex()
                     .flex_col()
                     .gap(px(8.))
-                    .child(ProgressBar::new(fraction).full_width())
+                    .child(ProgressBar::new(fraction).full_width().id(gpui::ElementId::Name(format!("job-progress-{}", row.id).into())))
                     .when(!progress_text.is_empty() || !eta.is_empty(), |el| {
                         el.child(
                             div()
