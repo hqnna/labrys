@@ -4,10 +4,13 @@
 use std::rc::Rc;
 
 use anyhow::{Context as _, Result};
+use std::time::Duration;
+
 use gpui::{
-    App, Background, Context, FontWeight, Hsla, InteractiveElement, IntoElement, ParentElement,
-    Render, SharedString, StatefulInteractiveElement, Styled, Window, div, img, linear_color_stop,
-    linear_gradient, prelude::FluentBuilder as _, px, rgb,
+    App, Background, Context, CursorStyle, DispatchPhase, FontWeight, Hsla, InteractiveElement, IntoElement,
+    MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement, Pixels, Render, SharedString,
+    StatefulInteractiveElement, Styled, Window, canvas, div, img, linear_color_stop, linear_gradient, point,
+    prelude::FluentBuilder as _, px, rgb,
 };
 use theseus::prelude::{IconBackground, IconConfig};
 
@@ -204,7 +207,16 @@ pub struct IconEditorModal {
     recents: Vec<IconConfig>,
     saving: bool,
     on_saved: OnSaved,
+    bg_scroll: gpui::ScrollHandle,
+    /// `onBackgroundPointerDown`: pointer x and scroll offset x when the press started, and
+    /// whether it has moved the 4px that turns it into a drag.
+    bg_drag: Option<(Pixels, Pixels, bool)>,
+    /// `suppressBackgroundClick`: the release that ends a drag doesn't pick a background.
+    bg_suppress_click: bool,
 }
+
+/// `.background-scroll-shadow-*`: `transition-opacity duration-200`.
+const BG_FADE: std::time::Duration = std::time::Duration::from_millis(200);
 
 impl IconEditorModal {
     pub fn new(
@@ -226,7 +238,7 @@ impl IconEditorModal {
             }
         })
         .detach();
-        Self { background, symbol, recents: Vec::new(), saving: false, on_saved: Rc::new(on_saved) }
+        Self { background, symbol, recents: Vec::new(), saving: false, on_saved: Rc::new(on_saved), bg_scroll: gpui::ScrollHandle::new(), bg_drag: None, bg_suppress_click: false }
     }
 
     fn config(&self) -> IconConfig {
@@ -388,11 +400,14 @@ impl Render for IconEditorModal {
                 .bg(background_fill(top, bottom))
                 .cursor_pointer()
                 .on_click(cx.listener(move |this, _, _, cx| {
+                    if this.bg_suppress_click {
+                        return;
+                    }
                     this.background = id;
                     cx.notify();
                 }))
                 .when(selected, |el| el.child(check_badge()))
-        });
+        }).collect::<Vec<_>>();
 
         let mut symbol_cells = Vec::new();
         let mut last_category = Category::Loader;
@@ -424,6 +439,90 @@ impl Render for IconEditorModal {
             );
         }
 
+        let bg_scroll = self.bg_scroll.clone();
+        let wheel_scroll = bg_scroll.clone();
+        let wheel_last = Rc::new(std::cell::Cell::new(bg_scroll.offset().x));
+        // `updateBackgroundScrollShadows`.
+        let (offset, max) = (bg_scroll.offset().x, bg_scroll.max_offset().x);
+        let shadows = (offset < px(0.), offset > -max + px(1.));
+        let left_fade = crate::ui::anim::track("icon-bg-fade-left", shadows.0, BG_FADE, window, cx);
+        let right_fade = crate::ui::anim::track("icon-bg-fade-right", shadows.1, BG_FADE, window, cx);
+        for fade in [left_fade, right_fade] {
+            fade.tick(BG_FADE, Duration::ZERO, window);
+        }
+        let fade = |presence: crate::ui::anim::Presence, angle: f32, side: fn(gpui::Div) -> gpui::Div| {
+            side(div().absolute().top_0().bottom_0().w(px(32.)))
+                .opacity(presence.eased(BG_FADE, Duration::ZERO, crate::ui::anim::tw_ease))
+                .bg(linear_gradient(
+                    angle,
+                    linear_color_stop(t.surface_2, 0.),
+                    linear_color_stop(crate::theme::with_alpha(t.surface_2, 0.), 1.),
+                ))
+        };
+        let left_shadow = fade(left_fade, 90., |el| el.left(px(-2.)));
+        let right_shadow = fade(right_fade, 270., |el| el.right_0());
+        let dragging = self.bg_drag.is_some_and(|(.., dragging)| dragging);
+        let this = cx.entity();
+        let watch_scroll = bg_scroll.clone();
+        let drag_watch = canvas(
+            move |_, window, _| {
+                // The row is measured after this render, so redraw when that changes the shadows.
+                let (offset, max) = (watch_scroll.offset().x, watch_scroll.max_offset().x);
+                if (offset < px(0.), offset > -max + px(1.)) != shadows {
+                    window.on_next_frame(|window, _| window.refresh());
+                }
+            },
+            move |_, _, window, cx| {
+                if this.read(cx).bg_drag.is_none() {
+                    return;
+                }
+                if dragging {
+                    window.set_window_cursor_style(CursorStyle::ClosedHand);
+                }
+                let move_this = this.clone();
+                // Pointer capture: the drag follows the pointer anywhere until release.
+                window.on_mouse_event(move |event: &MouseMoveEvent, phase, _, cx| {
+                    if phase != DispatchPhase::Bubble {
+                        return;
+                    }
+                    move_this.update(cx, |this, cx| {
+                        let Some((start_x, start_offset, dragging)) = this.bg_drag else { return };
+                        if event.pressed_button != Some(MouseButton::Left) {
+                            this.bg_drag = None;
+                            cx.notify();
+                            return;
+                        }
+                        let distance = event.position.x - start_x;
+                        if !dragging && distance.abs() < px(4.) {
+                            return;
+                        }
+                        this.bg_drag = Some((start_x, start_offset, true));
+                        this.bg_suppress_click = true;
+                        let max = this.bg_scroll.max_offset().x;
+                        let y = this.bg_scroll.offset().y;
+                        this.bg_scroll.set_offset(point((start_offset + distance).clamp(-max, px(0.)), y));
+                        cx.notify();
+                    });
+                });
+                let up_this = this.clone();
+                window.on_mouse_event(move |event: &MouseUpEvent, phase, window, cx| {
+                    if phase != DispatchPhase::Capture || event.button != MouseButton::Left {
+                        return;
+                    }
+                    up_this.update(cx, |this, cx| {
+                        this.bg_drag = None;
+                        cx.notify();
+                    });
+                    // The click this release fires is suppressed, then clicks work again.
+                    let this = up_this.downgrade();
+                    window.on_next_frame(move |_, cx| {
+                        let _ = this.update(cx, |this, _| this.bg_suppress_click = false);
+                    });
+                });
+            },
+        )
+        .absolute()
+        .size_0();
         let content = div()
             .id("icon-editor-content")
             .flex_1()
@@ -444,13 +543,38 @@ impl Render for IconEditorModal {
                             .child(fl!("instance-icon-editor-background")),
                     )
                     .child(
+                        // `onBackgroundWheel`: the row turns the wheel into horizontal scrolling
+                        // and keeps it from also scrolling the editor while it can still move.
                         div()
-                            .id("icon-bg-scroll")
-                            .flex()
-                            .gap(px(10.))
-                            .pb(px(8.))
-                            .overflow_x_scroll()
-                            .children(backgrounds),
+                            .id("icon-bg-wheel")
+                            .on_scroll(move |_, _, cx| {
+                                let now = wheel_scroll.offset().x;
+                                if wheel_last.replace(now) != now {
+                                    cx.stop_propagation();
+                                }
+                            })
+                            .relative()
+                            .on_mouse_down(
+                                MouseButton::Left,
+                                cx.listener(|this, event: &MouseDownEvent, _, _| {
+                                    this.bg_suppress_click = false;
+                                    this.bg_drag = Some((event.position.x, this.bg_scroll.offset().x, false));
+                                }),
+                            )
+                            .child(
+                                div()
+                                    .id("icon-bg-scroll")
+                                    .flex()
+                                    .gap(px(10.))
+                                    .pb(px(8.))
+                                    .pr(px(24.))
+                                    .overflow_x_scroll()
+                                    .track_scroll(&bg_scroll)
+                                    .children(backgrounds),
+                            )
+                            .child(left_shadow)
+                            .child(right_shadow)
+                            .child(drag_watch),
                     ),
             )
             .child(
