@@ -77,6 +77,7 @@ app-browse-project-type-plugins = Trình cắm
 app-browse-project-type-resource-packs = Gói tài nguyên
 app-browse-project-type-servers = Máy chủ
 app-browse-project-type-shaders = Shader
+app-content-install-no-compatible-versions = Không có phiên bản khả dụng nào phù hợp với { $compatibilityLabel }. Hãy chọn một phiên bản nếu vẫn muốn cài đặt. Các phần phụ thuộc sẽ không được cài tự động.
 app-download-manager-active = Hoạt động
 app-download-manager-attention = Cần chú ý
 app-download-manager-bulk-update-content =
@@ -108,6 +109,7 @@ app-error-state-init-open-backups-folder = Mở thư mục sao lưu
 app-export-modal-description-placeholder = Nhập mô tả modpack...
 app-export-modal-export-button = Xuất
 app-export-modal-export-complete = Xuất hoàn tất
+app-export-modal-export-complete-description = Đã xuất { $name } thành công.
 app-export-modal-header = Xuất modpack
 app-export-modal-modpack-name-label = Tên modpack
 app-features-settings-instance-pages-title = Bản cài đặt
@@ -160,6 +162,7 @@ app-instance-duplicate-modal-icon-customize = Tuỳ chỉnh
 app-instance-duplicate-modal-icon-randomize = Ngẫu nhiên
 app-instance-duplicate-modal-icon-upload = Tải lên
 app-instance-duplicate-modal-name-label = Tên
+app-instance-modpack-already-installed-body = Modpack này đã được cài trong bản cài đặt <bold>{ $instanceName }</bold>. Bạn có chắc muốn tạo thêm một bản sao không?
 app-instance-modpack-already-installed-create = Tạo
 app-instance-modpack-already-installed-header = Modpack đã được cài
 app-instance-modpack-already-installed-instance = Bản cài đặt
@@ -168,6 +171,8 @@ app-instance-mods-unfreeze-content = Bỏ cố định phiên bản
 app-instance-share-empty-description = Bạn có thể chia sẻ bản cài đặt này với bạn bè!
 app-instance-share-empty-heading = Chưa mời bạn bè
 app-instance-share-empty-invite-friends-button = Mời bạn bè
+app-instance-share-invite-modal-heading = Chia sẻ { $name }
+app-instance-share-invite-modal-user-limit-reached = Bản cài đặt này đã đạt giới hạn { $limit } người dùng.
 app-instance-share-limit-reached-heading = Số lượng phiên có thể chia sẻ đã đạt giới hạn
 app-instance-share-limit-reached-manage-button = Quản lý các phiên chia sẻ
 app-instance-share-locked-empty-description-prefix = Bạn cần đăng nhập bằng
@@ -181,6 +186,7 @@ app-instance-share-remove-user-modal-effect-invite-again = Bạn có thể mời
 app-instance-share-remove-user-modal-effect-last-user = Đây là người dùng cuối cùng; tính năng chia sẻ sẽ bị tắt cho bản cài đặt này
 app-instance-share-remove-user-modal-effects-label = Điều gì sẽ xảy ra?
 app-instance-share-remove-user-modal-header = Thu hồi quyền truy cập
+app-instance-share-remove-user-modal-warning-body = Nếu bạn thu hồi quyền truy cập của { $username } vào bản cài đặt được chia sẻ này, bạn sẽ phải mời lại họ trước khi họ có thể nhận cập nhật.
 app-instance-share-sign-in-button = Đăng nhập
 app-instance-share-unable-to-connect-description = Dịch vụ bản cài đặt được chia sẻ hiện không thể truy cập. Vui lòng thử lại sau
 app-instance-share-unable-to-connect-heading = Không thể kết nối
@@ -204,8 +210,10 @@ app-instance-tab-share = Chia sẻ
 app-instance-worlds-browse-servers = Duyệt máy chủ
 app-instance-worlds-delete-world-modal-delete-button = Xóa thế giới
 app-instance-worlds-delete-world-modal-warning-body = Thế giới này sẽ bị xóa vĩnh viễn khỏi bản cài đặt này. Không thể hoàn tác thao tác này.
+app-instance-worlds-delete-world-modal-warning-header = Đang xóa { $name }
 app-instance-worlds-filter-online = Trực tuyến
 app-instance-worlds-remove-server-modal-remove-button = Bỏ khỏi danh sách
+app-instance-worlds-remove-server-modal-warning-header = Đang xóa { $name }
 app-java-detection-cancel = Hủy
 app-java-detection-columns-actions = Thao tác
 app-java-detection-columns-path = Đường dẫn
@@ -251,6 +259,11 @@ app-modal-install-to-play-header = Cài đặt để chơi
 app-modal-install-to-play-install-anyway = Vẫn cài đặt
 app-modal-install-to-play-install-button = Cài đặt
 app-modal-install-to-play-invite-warning = Lời mời này được tạo bởi một người dùng Modrinth khác, không phải Modrinth. Chỉ chấp nhận lời mời từ những người bạn tin tưởng.
+app-modal-install-to-play-mod-count =
+    { $count ->
+         [one] { $count } mod
+        *[other] { $count } mod
+    }
 app-modal-install-to-play-report-reason = Bản cài đặt này vi phạm quy tắc nào?
 app-modal-install-to-play-report-shared-instance-header = Báo cáo bản cài đặt được chia sẻ
 app-modal-install-to-play-report-submitted = Đã gửi báo cáo
@@ -286,6 +299,7 @@ app-project-version-download-in-browser = Tải xuống trong trình duyệt
 app-project-version-installing = Đang cài đặt
 app-screenshots-copied = Đã sao chép
 app-screenshots-copy = Sao chép ảnh
+app-screenshots-delete-description = Xóa vĩnh viễn { $name }? Không thể hoàn tác thao tác này.
 app-screenshots-delete-title = Xóa ảnh chụp màn hình
 app-screenshots-edit = Chỉnh sửa ảnh chụp màn hình
 app-screenshots-empty-description = Ảnh chụp màn hình bạn chụp trong trò chơi sẽ xuất hiện tại đây.
@@ -307,6 +321,11 @@ app-screenshots-heading = Ảnh chụp màn hình
 app-screenshots-more-actions = Thao tác khác
 app-screenshots-no-results-description = Hãy thử tìm kiếm hoặc bộ lọc khác.
 app-screenshots-no-results-heading = Không có ảnh chụp màn hình phù hợp
+app-screenshots-selection-delete-description =
+    Xóa { $count ->
+         [one] { $count } ảnh chụp màn hình
+        *[other] { $count } ảnh chụp màn hình
+    }? Không thể hoàn tác thao tác này.
 app-screenshots-selection-delete-title = Xóa các ảnh chụp màn hình đã chọn
 app-screenshots-selection-export-zip = Xuất tệp ZIP
 app-screenshots-show-in-folder = Hiển thị trong thư mục
@@ -834,14 +853,23 @@ content-card-synced = Đã đồng bộ giữa các bản cài đặt
 content-confirm-unlink-header = Huỷ liên kết modpack
 content-confirm-unlink-unlink-button = Huỷ liên kết
 content-dependency-warning-deleting-label = Đang xoá
+content-diff-modal-added-count = Đã thêm { $count }
 content-diff-modal-diff-type-removed-disabled = Đã gỡ (đã tắt)
 content-diff-modal-diff-type-updated = Đã cập nhật
+content-diff-modal-file-count =
+    { $count ->
+         [one] { $count } tệp
+        *[other] { $count } tệp
+    }
 content-diff-modal-game-version-updated = Phiên bản trò chơi
 content-diff-modal-loader-updated = Bộ nạp
 content-diff-modal-modpack-linked = Modpack đã liên kết
 content-diff-modal-modpack-unlinked = Modpack đã gỡ liên kết
 content-diff-modal-no-content-changes = Không có thay đổi nội dung
+content-diff-modal-removed-count = Đã xoá { $count }
+content-diff-modal-removed-disabled-count = Đã gỡ { $count } (đã tắt)
 content-diff-modal-unknown-project = Không xác định
+content-diff-modal-updated-count = { $count } đã được cập nhật
 content-inline-backup-backing-up = Đang tạo bản sao lưu...
 content-inline-backup-backup-complete = Bản sao lưu đã được tạo thành công
 content-inline-backup-backup-failed = Tạo bản sao lưu thất bại. Bạn vẫn có thể tiếp tục.
@@ -851,6 +879,7 @@ content-managed-card-provided-by = Được cung cấp bởi
 content-managed-card-settings = Cài đặt bản cài đặt
 content-managed-card-summary-no-provided-content = Không có nội dung được cung cấp
 content-managed-card-switch-version = Chuyển phiên bản
+content-managed-card-updated = Đã cập nhật { $time }
 content-managed-card-updating = Đang cập nhật...
 content-managed-card-view-content = Xem nội dung
 content-metadata-filter-environment = Môi trường
@@ -871,6 +900,10 @@ content-selection-bar-all-already-disabled = Tất cả nội dung đã chọn �
 content-selection-bar-all-already-enabled = Tất cả nội dung đã chọn đều đã được bật
 content-selection-bar-selected-count-simple = { $count } đã được chọn
 creation-flow-button-import = Nhập
+creation-flow-button-import-instances =
+    Nhập { $count ->
+        *[other] { $count } cấu hình
+    }
 creation-flow-modal-custom-setup-game-version-placeholder = Chọn phiên bản game
 creation-flow-modal-custom-setup-icon-customize = Tùy chỉnh
 creation-flow-modal-custom-setup-icon-randomize = Ngẫu nhiên
@@ -884,6 +917,7 @@ creation-flow-modal-custom-setup-loader-version-type-stable = Ổn định
 creation-flow-modal-custom-setup-name-label = Tên
 creation-flow-modal-custom-setup-name-placeholder = Nhập tên cấu hình
 creation-flow-modal-import-instance-action-add = Tạo
+creation-flow-modal-import-instance-custom-launcher-name = Tự chọn ({ $pathName })
 creation-flow-modal-import-instance-detecting-launcher-instances = Đang nhận dạng cấu hình...
 creation-flow-modal-import-instance-launcher-instances-title = Cấu hình trình khởi chạy khác
 creation-flow-modal-import-instance-launcher-path-add = Thêm vị trí trình khởi chạy
@@ -911,11 +945,13 @@ files-conflict-modal-header = Tóm tắt trích xuất
 files-conflict-modal-warning-header = Những tệp sẽ bị ghi đè
 files-create-modal-placeholder-directory = v.d. thu-muc-cua-toi
 files-create-modal-placeholder-file = v.d. config.yml
+files-delete-modal-deleting-name = Đang xoá "{ $name }"
 files-delete-modal-header = Xoá tệp
 files-delete-modal-warning-file = Tệp này sẽ bị xóa vĩnh viễn. Hành động này sẽ không thể bị hoàn tác.
 files-delete-modal-warning-folder = Thư mục này và mọi thứ trong nó đều sẽ bị xóa vĩnh viễn. Hành động này sẽ không thể bị hoàn tác.
 files-editor-failed-to-open-title = Không mở tệp được
 files-editor-find-in-file = Tìm
+files-editor-find-match-count = { $current } trên { $total }
 files-editor-find-next-match = Trận tiếp theo
 files-editor-find-no-results = Không có kết quả
 files-editor-find-previous-match = Những kết quả trước
@@ -939,6 +975,7 @@ files-navbar-find-in-file = Tìm trong tệp
 files-navbar-new-file = Tệp mới
 files-navbar-new-folder = Thư mục mới
 files-navbar-search-files = Tìm kiếm tệp tin
+files-rename-modal-header = Đổi tên { $name }
 files-rename-modal-new-name-label = Tên mới
 files-row-parent-folder = Thư mục cha
 files-table-header-modified = Lần chỉnh sửa cuối cùng
@@ -963,6 +1000,7 @@ friends-friend-remove-friend = Xóa bạn
 friends-friend-request-sent = Đã gửi lời mời kết bạn
 friends-friend-view-profile = Xem thông tin
 friends-heading = Bạn bè
+friends-no-friends-match = Không có bạn bè nào khớp với '{ $query }'
 friends-search-friends-placeholder = Tìm bạn bè...
 header-category-category = Loại
 header-category-feature = Tính năng
@@ -1000,6 +1038,7 @@ image-viewer-editor-zoom-fit = Vừa khung
 image-viewer-editor-zoom-fit-workspace = Vừa vùng làm việc
 installation-settings-edit-installation-title = Chỉnh sửa cài đặt
 installation-settings-edit-warning-instance = Chúng tôi không khuyến khích bạn chỉnh sửa cài đặt sau khi đã cài đặt nội dung. Nếu bạn muốn thay đổi chúng, hãy cẩn thận vì điều này có thể gây ra lỗi.
+installation-settings-loader-version = Phiên bản { $loader }
 installation-settings-repair-instance-description = Cài đặt lại các thành phần phụ thuộc của Minecraft và kiểm tra tệp tin lỗi. Việc này có thể khắc phục các sự cố nếu game không khởi chạy được do lỗi liên quan đến launcher.
 installation-settings-repair-instance-title = Sửa chữa phiên chơi
 instance-action-create-shortcut = Tạo lối tắt
@@ -1021,6 +1060,7 @@ instance-edit-world-name = Tên
 instance-edit-world-placeholder-name = Thế giới Minecraft
 instance-edit-world-reset-icon = Đặt lại biểu tượng
 instance-edit-world-title = Chỉnh sửa thế giới
+instance-files-adding-files = Đang thêm tệp ({ $completed }/{ $total })
 instance-files-save-as = Lưu thành...
 instance-last-played = Lần chơi gần nhất
 instance-locked-play-tooltip = Bản cài đặt này đã bị khóa
@@ -1066,6 +1106,7 @@ instance-settings-tabs-synced-options-command-history-disabled-in-app = Đồng 
 instance-settings-tabs-synced-options-creative-hotbars-disabled-in-app = Đồng bộ thanh vật phẩm Sáng tạo đã lưu đang bị tắt trong cài đặt ứng dụng.
 instance-settings-tabs-synced-options-game-settings-disabled-in-app = Đồng bộ cài đặt trò chơi đang bị tắt trong cài đặt ứng dụng.
 instance-settings-tabs-synced-options-hotbars-conflict-backup-description = Phiên bản bị thay thế sẽ được sao lưu trước khi có thay đổi.
+instance-settings-tabs-synced-options-hotbars-conflict-description = { $instance } và phiên bản đã đồng bộ của bạn có các thanh vật phẩm Sáng tạo khác nhau. Hãy chọn phiên bản sẽ dùng trên các bản cài đặt.
 instance-settings-tabs-synced-options-hotbars-conflict-title = Chọn thanh vật phẩm Sáng tạo
 instance-settings-tabs-synced-options-hotbars-conflict-use-instance = Dùng bản này và ghi đè
 instance-settings-tabs-synced-options-hotbars-conflict-use-synced = Dùng bản đã đồng bộ
@@ -1091,6 +1132,10 @@ instance-worlds-hardcore = Chế độ Hardcore
 instance-worlds-more-options = Tùy chọn khác
 instance-worlds-shortcut-created = Đã tạo lối tắt
 instance-worlds-world_in_use = Thế giới đang được sử dụng
+instances-content-install-compatible-count =
+    Tương thích { $count } cái với { $count ->
+        *[other] instance
+    }
 instances-content-install-existing-tab = Phiên chơi có sẵn
 instances-content-install-game-version-placeholder = Chọn phiên bản game
 instances-content-install-header = Cài đặt dự án
@@ -1117,6 +1162,7 @@ instances-managed-content-modal-search-placeholder =
     }
 instances-updater-modal-badge-current = Hiện tại
 instances-updater-modal-badge-incompatible = Không tương thích
+instances-updater-modal-downgrade-to = Hạ cấp xuống { $version }
 instances-updater-modal-header = Cập nhật phiên bản
 instances-updater-modal-header-modpack = Đổi phiên bản modpack
 instances-updater-modal-header-switch = Đổi phiên bản
@@ -1131,6 +1177,8 @@ instances-updater-modal-no-versions = Không tìm thấy phiên bản nào
 instances-updater-modal-search-placeholder = Tìm phiên bản...
 instances-updater-modal-select-version = Chọn một phiên bản để xem nhật ký thay đổi
 instances-updater-modal-show-incompatible = Hiển thị không tương thích
+instances-updater-modal-switch-to = Chuyển sang { $version }
+instances-updater-modal-update-to = Cập nhật lên { $version }
 instances-updater-modal-warning-app = Việc cập nhật có thể gây lỗi cho phiên chơi của bạn. Hãy kiểm tra nhật ký thay đổi và sao lưu dữ liệu trước khi thực hiện.
 label-actions = Hành động
 label-create-failed = Tạo file không thành công
@@ -1226,6 +1274,7 @@ onboarding-checklist-title = Bắt đầu
 profile-bio-fallback-creator = Một nhà sáng tạo trên Modrinth.
 profile-bio-fallback-user = Một người dùng Modrinth.
 profile-block-user-admonition-title = Bạn có chắc muốn chặn người dùng này không?
+profile-block-user-title = Chặn { $username }
 profile-button-block = Chặn
 profile-button-create-collection = Tạo bộ sưu tập
 profile-button-create-project = Tạo dự án
@@ -1236,12 +1285,24 @@ profile-error-load-description = Không thể tải hồ sơ người dùng.
 profile-error-not-found = Không tìm thấy người dùng
 profile-label-badges = Huy hiệu
 profile-label-collection = Bộ sưu tập
+profile-label-download-count =
+    { $count ->
+         [one] lượt tải
+        *[other] lượt tải
+    }
+profile-label-joined = Tham gia
 profile-label-no-collections = Người dùng này chưa có bộ sưu tập nào!
 profile-label-no-collections-auth-description = Bạn chưa có bộ sưu tập nào.
 profile-label-no-projects = Người dùng này chưa có dự án nào!
 profile-label-no-projects-auth-description = Bạn chưa có dự án nào.
 profile-label-organizations = Tổ chức
+profile-label-project-count =
+    { $count ->
+         [one] dự án
+        *[other] dự án
+    }
 profile-official-account = Tài khoản Modrinth chính thức
+profile-official-account-bio = Tài khoản người dùng chính thức của Modrinth. Nhận hỗ trợ tại <support-link></support-link> hoặc qua email tại <email></email>
 project-about-compatibility-environments = Môi trường được hỗ trợ
 project-about-compatibility-environments-client-and-server = Máy khách và máy chủ
 project-about-compatibility-environments-client-side = Phía máy khách
@@ -1381,6 +1442,7 @@ project-type-shader-lowercase =
         *[other] shader
     }
 project-versions-filter-channel = Kênh
+project-versions-filter-toggle-tooltip = Bật/tắt bộ lọc { $filter }
 project-versions-platform-modloader-short = Bộ nạp mod
 search-filter-dependent_project-search_placeholder = Tìm dự án...
 search-filter-locked-instance = Do bản cài đặt cung cấp
@@ -1470,6 +1532,7 @@ sharing-invite-players-modal-already-invited = Người dùng này đã được
 sharing-invite-players-modal-apply-button = Áp dụng
 sharing-invite-players-modal-cancel = Hủy
 sharing-invite-players-modal-custom-expiry = Tùy chỉnh...
+sharing-invite-players-modal-custom-expiry-value = Tùy chỉnh: { $date }
 sharing-invite-players-modal-edit-invite-link = Chỉnh sửa liên kết mời.
 sharing-invite-players-modal-edit-invite-link-title = Chỉnh sửa liên kết mời
 sharing-invite-players-modal-expiry-in-one-day = Sau 1 ngày
@@ -1479,7 +1542,9 @@ sharing-invite-players-modal-expiry-in-six-hours = Sau 6 giờ
 sharing-invite-players-modal-expiry-in-three-days = Sau 3 ngày
 sharing-invite-players-modal-expiry-in-twelve-hours = Sau 12 giờ
 sharing-invite-players-modal-expiry-label = Ngày hết hạn
+sharing-invite-players-modal-friends-heading = Bạn bè của bạn - { $count }
 sharing-invite-players-modal-invite = Mời
+sharing-invite-players-modal-invite-expiry-description = Liên kết mời sẽ hết hạn sau { $duration }.
 sharing-invite-players-modal-invite-link-heading = Hoặc dùng liên kết mời
 sharing-invite-players-modal-link-copied-text = Liên kết mời đã được sao chép vào bảng tạm.
 sharing-invite-players-modal-link-copied-title = Đã sao chép liên kết
@@ -1525,6 +1590,7 @@ user-profile-badge-alpha-name = Người thử nghiệm Alpha
 user-profile-badge-beta-about-1 = Người dùng nãy đã có mặt từ thời Beta, kết thúc vào tháng hai năm 2022.
 user-profile-badge-beta-link = Nhấp để tìm hiểu thêm vào sự ra mắt phiên bản Beta của Modrinth.
 user-profile-badge-beta-name = Người thử nghiệm Beta
+user-profile-badge-downloads-about-1 = Dự án của người dùng này đã nhận được { $download_sum } lượt tải xuống.
 user-profile-badge-early-datapack-adopter-about-1 = Người dùng này đã giúp chúng tôi thử nghiệm với các dự án gói dữ liệu trên Modrinth trước khi chúng tôi phát hành chúng vào tháng giêng 2023.
 user-profile-badge-early-datapack-adopter-name = Người dùng gói dữ liệu sớm
 user-profile-badge-early-modpack-adopter-about-1 = Người dùng này đã giúp chúng tôi thử nghiệm với các dự án Modpack trên Modrinth trước khi chúng tôi phát hành chúng vào tháng năm, 2022.

@@ -198,13 +198,12 @@ fn meta_item(icon: &str, label: String, tooltip: Option<String>, cx: &App) -> An
 
 /// `formatPlaytime`: whole hours, else minutes, else seconds.
 fn format_playtime(seconds: u64) -> String {
-    let plural = |n: u64, unit: &str| format!("{n} {unit}{}", if n == 1 { "" } else { "s" });
     if seconds >= 3600 {
-        plural(seconds / 3600, "hour")
+        fl!("duration-hours", count = (seconds / 3600))
     } else if seconds >= 60 {
-        plural(seconds / 60, "minute")
+        fl!("duration-minutes", count = (seconds / 60))
     } else {
-        plural(seconds, "second")
+        fl!("duration-seconds", count = seconds)
     }
 }
 

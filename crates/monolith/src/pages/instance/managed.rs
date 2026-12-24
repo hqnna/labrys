@@ -257,7 +257,7 @@ pub fn card(
                                         crate::i18n::format_date(published, crate::i18n::DateStyle::LongWithTime),
                                     )
                                     .child(icon_sized("clock", px(20.), t.secondary))
-                                    .child(format!("Updated {}", time_ago(published))),
+                                    .child(fl!("content-managed-card-updated", time = time_ago(published))),
                             ),
                     )
                 }),
@@ -531,7 +531,8 @@ impl ManagedContentModal {
         }
         let total = paths.len();
         let verb = if enable { fl!("monolith-instance-managed-enabling") } else { fl!("monolith-instance-managed-disabling") };
-        self.bulk = Some((format!("{verb} {{}}/{total} {}...", if total == 1 { "project" } else { "projects" }), 0, total));
+        let noun = crate::i18n::project_type_sentence("project", total as f64);
+        self.bulk = Some((fl!("monolith-bulk-progress", verb = verb, progress = "{}", total = total, contentType = noun), 0, total));
         cx.notify();
         let id = self.instance_id.clone();
         cx.spawn(async move |this, cx| {
@@ -708,9 +709,12 @@ impl ManagedContentModal {
                     .child(clear)
             } else {
                 let summary = if selected.len() == 1 {
-                    options.iter().find(|(v, _)| *v == selected[0]).map_or(fl!("monolith-instance-managed-1-selected").to_string(), |(_, l)| l.clone())
+                    options
+                        .iter()
+                        .find(|(v, _)| *v == selected[0])
+                        .map_or_else(|| fl!("content-selection-bar-selected-count-simple", count = 1), |(_, l)| l.clone())
                 } else {
-                    format!("{} selected", selected.len())
+                    fl!("content-selection-bar-selected-count-simple", count = selected.len())
                 };
                 let options = options.clone();
                 frame
@@ -1074,7 +1078,7 @@ impl ManagedContentModal {
                             .py(px(10.))
                             .font_weight(FontWeight::SEMIBOLD)
                             .text_color(t.contrast)
-                            .child(format!("{} selected", self.selected.len())),
+                            .child(fl!("content-selection-bar-selected-count-simple", count = self.selected.len())),
                     )
                     .child(div().mx(px(4.)).w(px(1.)).h(px(24.)).bg(t.surface_5))
                     .child(
@@ -1150,7 +1154,7 @@ impl Render for ManagedContentModal {
         // "Search {n} projects": the active type after filters, before the search.
         let searchable = all.iter().filter(|i| self.matches_filters(i)).count();
         self.search.update(cx, |input, _| {
-            input.set_placeholder(format!("Search {searchable} {}", if searchable == 1 { "project" } else { "projects" }))
+            input.set_placeholder(fl!("instances-managed-content-modal-search-placeholder", count = searchable))
         });
         let searched: Vec<&ContentItem> = all.iter().filter(|i| Self::matches_search(i, &query)).collect();
         let mut rows: Vec<&ContentItem> = searched.iter().copied().filter(|i| self.matches_filters(i)).collect();

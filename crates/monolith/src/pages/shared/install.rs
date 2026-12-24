@@ -407,8 +407,7 @@ impl InstallModal {
         let preview = self.preview.clone();
         let mods = match preview.mod_count {
             0 => String::new(),
-            1 => fl!("monolith-shared-install-1-mod").to_string(),
-            n => format!(" · {n} mods"),
+            n => format!(" · {}", fl!("app-modal-install-to-play-mod-count", count = n)),
         };
         let loader = crate::ui::loader_label(preview.loader.as_str());
         div()

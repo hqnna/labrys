@@ -437,10 +437,10 @@ impl ContentTab {
         let groups = self.type_groups();
         let names: HashSet<String> = groups.iter().map(|g| g.name.trim().to_lowercase()).collect();
         let mut number = groups.len() + 1;
-        while names.contains(&format!("group {number}")) {
+        while names.contains(&fl!("grouping-default-name", number = number).to_lowercase()) {
             number += 1;
         }
-        format!("Group {number}")
+        fl!("grouping-default-name", number = number)
     }
 
     /// `createGroupFromSelection`: a new group holding the selected rows, opened for renaming.
@@ -875,7 +875,7 @@ impl ContentTab {
         }
         let total = paths.len();
         let noun = type_noun(self.active);
-        self.bulk = Some((format!("{verb} {{}}/{total} {noun}..."), 0, total));
+        self.bulk = Some((fl!("monolith-bulk-progress", verb = verb, progress = "{}", total = total, contentType = noun), 0, total));
         cx.notify();
         let id = self.id.clone();
         cx.spawn(async move |this, cx| {
@@ -1376,7 +1376,7 @@ impl ContentTab {
         } else if item.has_update {
             let p = path.clone();
             Some(
-                Button::icon_button(SharedString::from(format!("update-{path}")), "download", &format!("Update {name}"))
+                Button::icon_button(SharedString::from(format!("update-{path}")), "download", &fl!("monolith-instance-content-update-project", name = name.clone()))
                     .kind(ButtonKind::QuietFilled(ButtonColor::Green))
                     .disabled(busy)
                     .on_click(cx.listener(move |this, _, _, cx| this.update_item(p.clone(), cx)))
@@ -1429,7 +1429,7 @@ impl ContentTab {
                     .into_any_element()
             })
             .child(
-                Button::icon_button(SharedString::from(format!("remove-{path}")), "trash", &format!("Delete {name}"))
+                Button::icon_button(SharedString::from(format!("remove-{path}")), "trash", &fl!("monolith-instance-content-delete-named", name = name.clone()))
                     .kind(ButtonKind::Quiet(None))
                     .disabled(busy)
                     .on_click(cx.listener(move |this, _, window, cx| {
@@ -1807,10 +1807,10 @@ impl ContentTab {
     fn confirm_delete(&mut self, targets: Vec<(String, String)>, cx: &mut Context<Self>) {
         let weak = cx.weak_entity();
         let count = targets.len();
-        let noun = if count == 1 { targets[0].1.clone() } else { format!("{count} {}", type_noun(self.active)) };
+        let noun = if count == 1 { targets[0].1.clone() } else { format!("{} {}", crate::i18n::format_number(count as f64), type_noun(self.active)) };
         let view = cx.new(|_| crate::pages::placeholder::ConfirmModal {
-            title: if count == 1 { fl!("monolith-instance-content-delete-project").into() } else { format!("Delete {count} projects?").into() },
-            body: format!("{noun} will be permanently deleted from this instance. This action cannot be undone.").into(),
+            title: if count == 1 { fl!("monolith-instance-content-delete-project").into() } else { fl!("monolith-instance-content-delete-projects-title", count = count).into() },
+            body: fl!("monolith-instance-content-delete-body", items = noun.clone()).into(),
             confirm: fl!("app-library-instance-action-delete").into(),
             on_confirm: Box::new(move |_, cx| {
                 let paths: Vec<String> = targets.iter().map(|(p, _)| p.clone()).collect();

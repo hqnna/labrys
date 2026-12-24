@@ -73,6 +73,7 @@ app-browse-hide-installed-modpacks = ซ่อนรายการที่ต�
 app-browse-project-type-modpacks = แพ็กม็อด
 app-browse-project-type-plugins = ปลั๊กอิน
 app-browse-project-type-servers = เซิร์ฟเวอร์
+app-content-install-no-compatible-versions = ไม่มีเวอร์ชันที่เข้ากันได้ { $compatibilityLabel } โปรดเลือกเวอร์ชันที่จะติดตั้ง ไฟล์ที่จำเป็นจะไม่ถูกติดตั้งโดยอัตโนมัติ
 app-download-manager-active = เปิดใช้งานอยู่
 app-download-manager-attention = ต้องให้ความสนใจ
 app-download-manager-bulk-update-content =
@@ -104,6 +105,7 @@ app-error-state-init-open-backups-folder = เปิดโฟลเดอร์�
 app-export-modal-description-placeholder = กรอกคำอธิบายมอดแพ็ก..
 app-export-modal-export-button = ส่งออก
 app-export-modal-export-complete = ส่งออกเสร็จสมบูรณ์
+app-export-modal-export-complete-description = { $name } ถูกส่งออกเรียบร้อยแล้ว
 app-export-modal-header = ส่งออกแพ็กม็อด
 app-export-modal-modpack-name-label = ชื่อ Modpack
 app-features-settings-instance-pages-title = ชุดเซิร์ฟเวอร์
@@ -146,6 +148,7 @@ app-instance-admonitions-shared-instance-publish-button = ส่งการอ�
 app-instance-admonitions-shared-instance-publishing-button = กำลังส่งการอัปเดต...
 app-instance-admonitions-shared-instance-reviewing-button = กำลังตรวจสอบ...
 app-instance-confirm-delete-header = ลบโปรไฟล์เกม
+app-instance-modpack-already-installed-body = แพ็กม็อดดังกล่าวติดตั้งไว้ใน <bold>{ $instanceName }</bold> อยู่แล้ว คุณแน่ใจหรือไม่ว่าต้องการจะทำซ้ำ?
 app-instance-modpack-already-installed-create = สร้าง
 app-instance-modpack-already-installed-header = แพ็กม็อดดังกล่าวถูกติดตั้งไปแล้ว
 app-instance-modpack-already-installed-instance = โปรไฟล์เกม
@@ -158,6 +161,10 @@ app-instance-worlds-filter-vanilla = วานิลลา
 app-library-search-no-results-title = ไม่พบชุดเซิร์ฟเวอร์ที่ตรงกับคำค้นหาของคุณ
 app-modal-install-to-play-header = ติดตั้งเพื่อเล่น
 app-modal-install-to-play-install-button = ติดตั้ง
+app-modal-install-to-play-mod-count =
+    { $count ->
+        *[other] { $count } ม็อด
+    }
 app-modal-install-to-play-shared-instance = โปรไฟล์เกมที่มีร่วมกัน
 app-modal-install-to-play-view-contents = ดูเนื้อหา
 app-modal-update-to-play-header = อัปเดตเพื่อเล่น
@@ -241,6 +248,11 @@ button-upload-image = อัพโหลดภาพ
 content-card-synced = ซิงก์ข้ามทุกชุดเซิร์ฟเวอร์แล้ว
 content-page-layout-update-all = อัปเดตทั้งหมด
 content-selection-bar-selected-count-simple = { $count } เลือกแล้ว
+creation-flow-button-import-instances =
+    นำเข้า { $count ->
+         [one] { $count } ชุดเซิร์ฟเวอร์
+        *[other] { $count } ชุดเซิร์ฟเวอร์
+    }
 creation-flow-modal-import-instance-detecting-launcher-instances = กำลังตรวจจับชุดเซิร์ฟเวอร์จากตัวเปิดใช้งาน...
 creation-flow-modal-import-instance-launcher-instances-title = ชุดเซิร์ฟเวอร์ของตัวเปิดใช้งาน
 files-zip-url-modal-install-button = ติดตั้ง
@@ -250,6 +262,7 @@ friends-friend-remove-friend = ลบเพื่อน
 friends-friend-request-sent = ส่งคำขอเป็นเพื่อนแล้ว
 friends-friend-view-profile = ดูโปรไฟล์
 friends-heading = เพื่อน
+friends-no-friends-match = ไม่มีรายชื่อเพื่อนที่ตรงกับ "{ $query }"
 friends-search-friends-placeholder = ค้นหาเพื่อน
 instance-add-server-add-and-play = เพิ่มและเล่นทันที
 instance-add-server-add-server = เพิ่มเซิร์ฟเวอร์
@@ -263,6 +276,7 @@ instance-edit-world-name = ชื่อ
 instance-edit-world-placeholder-name = โลก Minecraft
 instance-edit-world-reset-icon = รีเซ็ตรูปสัญลักษณ์
 instance-edit-world-title = แก้ไขโลก
+instance-files-adding-files = กำลังเพิ่มไฟล์ ({ $completed }/{ $total })
 instance-files-save-as = บันทึกเป็น...
 instance-server-modal-address = ที่อยู่เซิร์ฟเวอร์
 instance-server-modal-placeholder-name = ชื่อเซิร์ฟเวอร์
@@ -282,6 +296,7 @@ instance-settings-tabs-hooks-post-exit-description = จะรันหลัง
 instance-settings-tabs-hooks-pre-launch-description = จะรันก่อนที่โปรไฟล์เกมจะทำงาน
 instance-settings-tabs-hooks-wrapper-description = คำสั่ง Wrapper สำหรับใช้ในการรันเปิด Minecraft
 instance-settings-tabs-installation = การติดตั้ง
+instance-settings-tabs-synced-options-hotbars-conflict-description = { $instance } และชุดเซิร์ฟเวอร์ที่ซิงก์ของคุณมีแถบเครื่องมือสร้างสรรค์ต่างกัน โปรดเลือกว่าจะใช้แบบใดข้ามทุกชุดเซิร์ฟเวอร์ของคุณ
 instance-settings-tabs-window-fullscreen-description = ทำให้เกมเปิดในโหมดเต็มหน้าจอเมื่อเริ่มเกม (โดยใช้ไฟล์ options.txt)
 instance-shared-instance-network-error-text = ไม่สามารถเชื่อมต่อกับ API ชุดเซิร์ฟเวอร์ที่แชร์ได้
 instance-worlds-a_minecraft_server = เซิร์ฟเวอร์ Minecraft
@@ -293,6 +308,11 @@ instance-worlds-game_mode-spectator = โหมดผู้ชม
 instance-worlds-game_mode-survival = โหมดเอาชีวิตรอด
 instance-worlds-hardcore = โหมดฮาร์ดคอร์
 instance-worlds-world_in_use = โลกนี้กำลังถูกใช้งานอยู่
+instances-content-install-compatible-count =
+    { $count } ชุดเซิร์ฟเวอร์ที่เข้ากันได้ { $count ->
+         [one] ชุดเซิร์ฟเวอร์
+        *[other] ชุดเซิร์ฟเวอร์
+    }
 instances-content-install-existing-tab = ชุดเซิร์ฟเวอร์ที่มีอยู่
 instances-content-install-game-version-placeholder = เลือกเวอร์ชั่น
 instances-content-install-header = ติดตั้งโปรเจกต์
@@ -319,6 +339,7 @@ instances-managed-content-modal-search-placeholder =
     }
 instances-updater-modal-badge-current = ปัจจุบัน
 instances-updater-modal-badge-incompatible = ไม่เข้ากัน
+instances-updater-modal-downgrade-to = ดาวน์เกรดเป็น { $version }
 instances-updater-modal-header = อัปเดตเวอร์ชัน
 instances-updater-modal-header-modpack = เปลี่ยนเวอร์ชันม็อดแพ็ก
 instances-updater-modal-header-switch = เปลี่ยนเวอร์ชัน
@@ -333,6 +354,8 @@ instances-updater-modal-no-versions = ไม่พบเวอร์ชันใ
 instances-updater-modal-search-placeholder = ค้นหาเวอร์ชัน...
 instances-updater-modal-select-version = เลือกเวอร์ชันเพื่อดูบันทึกการเปลี่ยนแปลง
 instances-updater-modal-show-incompatible = แสดงสิ่งที่เข้ากันไม่ได้
+instances-updater-modal-switch-to = เปลี่ยนเป็น { $version }
+instances-updater-modal-update-to = อัปเดตเป็น { $version }
 instances-updater-modal-warning-app = การอัปเดตอาจทำให้ชุดเซิร์ฟเวอร์ของคุณเสียหาย โปรดตรวจสอบบันทึกการเปลี่ยนแปลงของเวอร์ชันและสำรองข้อมูลก่อน
 label-delete = ลบ
 label-description = คำอธิบาย

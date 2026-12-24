@@ -76,6 +76,7 @@ app-browse-project-type-plugins = Pluginy
 app-browse-project-type-resource-packs = Resource Packy
 app-browse-project-type-servers = Servery
 app-browse-project-type-shaders = Shadery
+app-content-install-no-compatible-versions = Žádné dostupné verze se neshodují s { $compatibilityLabel }. Vyberte verzi, kterou chcete přesto nainstalovat. Závislosti nebudou nainstalovány automaticky.
 app-download-manager-active = Aktivní
 app-download-manager-attention = Potřebuje pozornost
 app-download-manager-bulk-update-content =
@@ -107,6 +108,7 @@ app-error-state-init-open-backups-folder = Otevřít složku zaloh
 app-export-modal-description-placeholder = Zadej popis modpacku...
 app-export-modal-export-button = Exportovat
 app-export-modal-export-complete = Export dokončen
+app-export-modal-export-complete-description = { $name } byl úspěšně vyextraktován.
 app-export-modal-header = Exportovat modpack
 app-export-modal-modpack-name-label = Název modpacku
 app-features-settings-instance-pages-title = Instance
@@ -159,6 +161,7 @@ app-instance-duplicate-modal-icon-customize = Přizpůsobit
 app-instance-duplicate-modal-icon-randomize = Náhodné
 app-instance-duplicate-modal-icon-upload = Nahrát
 app-instance-duplicate-modal-name-label = Název
+app-instance-modpack-already-installed-body = Tento modpack je již nainstalovaný v instanci <bold>{ $instanceName }</bold>. Opravdu ho chceš duplikovat?
 app-instance-modpack-already-installed-create = Vytvořit
 app-instance-modpack-already-installed-header = Modpack je již nainstalován
 app-instance-mods-freeze-content = Zmrazit verzi
@@ -166,6 +169,8 @@ app-instance-mods-unfreeze-content = Odmrazit verzi
 app-instance-share-empty-description = Tuto instanci můžete sdílet se svými přáteli!
 app-instance-share-empty-heading = Žádní pozvaní přátelé
 app-instance-share-empty-invite-friends-button = Pozvat přátele
+app-instance-share-invite-modal-heading = Sdílet { $name }
+app-instance-share-invite-modal-user-limit-reached = Tato instance dosáhla limitu { $limit } uživatelů.
 app-instance-share-limit-reached-heading = Dosažen limit sdílení instance
 app-instance-share-limit-reached-manage-button = Spravovat sdílené instance
 app-instance-share-locked-empty-description-prefix = Musíte se přihlásit jako
@@ -181,6 +186,7 @@ app-instance-share-remove-user-modal-effect-invite-again = Můžete je znovu poz
 app-instance-share-remove-user-modal-effect-last-user = Toto je poslední uživatel, sdílení této instance bude vypnuto
 app-instance-share-remove-user-modal-effects-label = Co se stane?
 app-instance-share-remove-user-modal-header = Odebrat přístup
+app-instance-share-remove-user-modal-warning-body = Pokud zrušíte přístup pro { $username } k této instanci, budete ho muset znovu přizvat aby mohly dostat aktualizaci instance.
 app-instance-share-sign-in-button = Přihlásit se
 app-instance-share-unable-to-connect-description = Služba sdílených instancí není momentálně dostupná, zkuste to prosím znovu později
 app-instance-share-unable-to-connect-heading = Nelze se připojit
@@ -203,7 +209,9 @@ app-instance-tab-share = Sdílet
 app-instance-worlds-browse-servers = Procházet servery
 app-instance-worlds-delete-world-modal-delete-button = Smazat svět
 app-instance-worlds-delete-world-modal-warning-body = Tento svět bude trvale smazán z této instance. Tuto akci nelze vrátit zpět.
+app-instance-worlds-delete-world-modal-warning-header = Mazání { $name }
 app-instance-worlds-remove-server-modal-remove-button = Odebrat server
+app-instance-worlds-remove-server-modal-warning-header = Odebírání { $name }
 app-java-detection-cancel = Zrušit
 app-java-detection-columns-actions = Akce
 app-java-detection-columns-path = Cesta
@@ -249,6 +257,12 @@ app-modal-install-to-play-header = Nainstaluj pro hraní
 app-modal-install-to-play-install-anyway = Přesto nainstalovat
 app-modal-install-to-play-install-button = Instalovat
 app-modal-install-to-play-invite-warning = Tuto pozvánku vytvořil jiný uživatel platformy Modrinth, nikoliv samotný Modrinth. Přijímejte pozvánky pouze od lidí, kterým důvěřujete.
+app-modal-install-to-play-mod-count =
+    { $count ->
+         [one] { $count } mód
+         [few] { $count } módy
+        *[other] { $count } módů
+    }
 app-modal-install-to-play-report-reason = Které pravidlo tato instance porušuje?
 app-modal-install-to-play-report-shared-instance-header = Nahlásit sdílenou instanci
 app-modal-install-to-play-report-submitted = Nahlášení odesláno
@@ -288,6 +302,7 @@ app-project-version-download-in-browser = Stáhnout v prohlížeči
 app-project-version-installing = Instalování
 app-screenshots-copied = Zkopírováno
 app-screenshots-copy = Kopírovat obrázek
+app-screenshots-delete-description = Permanentně odstranit { $name }? Tato akce nemůže být navrácena zpět.
 app-screenshots-delete-title = Odstranit snímek obrazovky
 app-screenshots-edit = Upravit snímek obrazovky
 app-screenshots-empty-description = Snímky obrazovky, které pořídíte ve hře, se zobrazí zde.
@@ -308,6 +323,13 @@ app-screenshots-heading = Snímky obrazovky
 app-screenshots-more-actions = Více akcí
 app-screenshots-no-results-description = Zkuste jiné vyhledávání nebo filtr.
 app-screenshots-no-results-heading = Žádné odpovídající snímky obrazovky
+app-screenshots-selection-delete-description =
+    Smazat { $count ->
+         [one] { $count } screenshot
+         [few] { $count } screenshotů
+         [many] { $count } screenshotů
+        *[other] { $count } screenshotů
+    }? Tuto akci nelze vrátit zpět.
 app-screenshots-selection-delete-title = Odstranit vybrané snímky obrazovky
 app-screenshots-selection-export-zip = Exportovat ZIP
 app-screenshots-show-in-folder = Zobrazit ve složce
@@ -800,16 +822,33 @@ content-card-uploaded-file = Nahraný soubor
 content-confirm-unlink-header = Odpojit modpack
 content-confirm-unlink-unlink-button = Odpojit
 content-dependency-warning-deleting-label = Probíhá mazání
+content-diff-modal-added-count = Přidáno { $count }
+content-diff-modal-config-file-count =
+    { $count ->
+         [one] { $count } konfigurační soubor
+         [few] { $count } konfigurační soubory
+         [many] { $count } konfiguračního souboru
+        *[other] { $count } konfiguračních souborů
+    }
 content-diff-modal-config-files-updated = Konfigurační soubory
 content-diff-modal-diff-type-removed-disabled = Odstraněno (vypnuto)
 content-diff-modal-diff-type-updated = Aktualizováno
+content-diff-modal-file-count =
+    { $count ->
+         [one] { $count } soubor
+         [few] { $count } soubory
+        *[other] { $count } souborů
+    }
 content-diff-modal-game-version-updated = Verze
 content-diff-modal-instance-folder = Instalační složka
 content-diff-modal-loader-updated = Načítač
 content-diff-modal-modpack-linked = Propojený modpack
 content-diff-modal-modpack-unlinked = Odpojený modpack
 content-diff-modal-no-content-changes = Žádné změny obsahu
+content-diff-modal-removed-count = Odstraněno { $count }
+content-diff-modal-removed-disabled-count = { $count } odebráno (vypnuto)
 content-diff-modal-unknown-project = Neznámý
+content-diff-modal-updated-count = Aktualizováno { $count }
 content-inline-backup-backing-up = Vytvářim zálohu...
 content-inline-backup-backup-complete = Záloha úspěšně vytvořena
 content-inline-backup-backup-failed = Vytvoření zálohy se nezdařilo. Můžeš přesto pokračovat.
@@ -819,6 +858,7 @@ content-managed-card-provided-by = Poskytnuto
 content-managed-card-settings = Nastavení instalace
 content-managed-card-summary-no-provided-content = Není zadán žádný obsah
 content-managed-card-switch-version = Změnit verzi
+content-managed-card-updated = Aktualizováno { $time }
 content-managed-card-updating = Aktualizace...
 content-managed-card-view-content = Zobrazit obsah
 content-metadata-filter-environment = Prostředí
@@ -839,6 +879,12 @@ content-selection-bar-all-already-disabled = Všechen vybraný obsah je již vyp
 content-selection-bar-all-already-enabled = Všechen vybraný obsah je již zapnutý
 content-selection-bar-selected-count-simple = { $count } vybráno
 creation-flow-button-import = Importovat
+creation-flow-button-import-instances =
+    Importovat { $count ->
+         [one] { $count } instanci
+         [few] { $count } instance
+        *[other] { $count } instancí
+    }
 creation-flow-modal-custom-setup-game-version-placeholder = Vybrat verzi hry
 creation-flow-modal-custom-setup-icon-customize = Přizpůsobit
 creation-flow-modal-custom-setup-icon-randomize = Náhodné
@@ -852,6 +898,7 @@ creation-flow-modal-custom-setup-loader-version-type-stable = Stabilní
 creation-flow-modal-custom-setup-name-label = Název
 creation-flow-modal-custom-setup-name-placeholder = Zadej název instance
 creation-flow-modal-import-instance-action-add = Přidat
+creation-flow-modal-import-instance-custom-launcher-name = Vlastní ({ $pathName })
 creation-flow-modal-import-instance-detecting-launcher-instances = Vyhledávání instancí launcheru...
 creation-flow-modal-import-instance-launcher-instances-title = Instance launcheru
 creation-flow-modal-import-instance-launcher-path-add = Přidat cestu launcheru
@@ -878,11 +925,13 @@ files-conflict-modal-header = Shrnutí extrakce
 files-conflict-modal-warning-header = Soubory budou přepsány
 files-create-modal-placeholder-directory = např. moje-složka
 files-create-modal-placeholder-file = např. config.yml
+files-delete-modal-deleting-name = Smazání „{ $name }“
 files-delete-modal-header = Smazání souboru
 files-delete-modal-warning-file = Soubor bude trvale smazán. Tuto akci nelze vrátit zpět.
 files-delete-modal-warning-folder = Složka a veškerý její obsah budou trvale smazány. Tuto akci nelze vrátit zpět.
 files-editor-failed-to-open-title = Nepodařilo se otevřít soubor
 files-editor-find-in-file = Najít
+files-editor-find-match-count = { $current } z { $total }
 files-editor-find-next-match = Další shoda
 files-editor-find-no-results = Žádné výsledky
 files-editor-find-previous-match = Předchozí shoda
@@ -905,6 +954,7 @@ files-navbar-find-in-file = Hledat v souboru
 files-navbar-new-file = Nový soubor
 files-navbar-new-folder = Nová složka
 files-navbar-search-files = Hledat soubory
+files-rename-modal-header = Přejmenovat { $name }
 files-rename-modal-new-name-label = Nový název
 files-table-header-modified = Změněno
 files-table-header-name = Název
@@ -930,6 +980,7 @@ friends-friend-remove-friend = Odebrat přítele
 friends-friend-request-sent = Žádost o přátelství odeslána
 friends-friend-view-profile = Zobrazit profil
 friends-heading = Přátelé
+friends-no-friends-match = Žádní přátelé neodpovídají '{ $query }'
 friends-search-friends-placeholder = Hledat přátele...
 header-category-category = Kategorie
 header-category-feature = Funkce
@@ -961,6 +1012,7 @@ image-viewer-editor-undo = Vrátit zpět
 image-viewer-editor-zoom-fit = Přizpůsobit
 image-viewer-editor-zoom-fit-workspace = Přizpůsobit na pracovní plochu
 installation-settings-edit-installation-title = Úprava instalace
+installation-settings-loader-version = { $loader } verze
 installation-settings-repair-instance-title = Oprava instance
 instance-action-create-shortcut = Vytvořit zkratku
 instance-action-export-modpack = Exportovat modpack
@@ -981,6 +1033,7 @@ instance-edit-world-name = Název
 instance-edit-world-placeholder-name = Minecraft svět
 instance-edit-world-reset-icon = Obnovit ikonu
 instance-edit-world-title = Upravit svět
+instance-files-adding-files = Přidávání souborů ({ $completed }/{ $total })
 instance-files-save-as = Uložit jako...
 instance-icon-editor-title = Editor ikon
 instance-last-played = Naposledy hráno
@@ -1025,6 +1078,7 @@ instance-shared-instance-publish-review-added-label = Přidáno
 instance-shared-instance-publish-review-changes-tab = Změny
 instance-shared-instance-publish-review-files-tab = Soubory
 instance-shared-instance-publish-review-removed-label = Odstraněno
+instance-shared-instance-publish-review-storage-usage = { $used } z { $limit }
 instance-worlds-a_minecraft_server = Minecraft server
 instance-worlds-cant_connect = Nelze se připojit k serveru
 instance-worlds-copy_address = Kopírovat adresu
@@ -1036,6 +1090,12 @@ instance-worlds-game_mode-survival = Hra o přežití
 instance-worlds-hardcore = Hardcore režim
 instance-worlds-shortcut-created = Zkratka vytvořena
 instance-worlds-world_in_use = Svět je používán
+instances-content-install-compatible-count =
+    { $count } { $count ->
+         [one] kompatibilní instance
+         [few] kompatibilní instance
+        *[other] kompatibilních instancí
+    }
 instances-content-install-existing-tab = Existující instance
 instances-content-install-game-version-placeholder = Vybrat verzi hry
 instances-content-install-header = Instalace projektu
@@ -1054,6 +1114,7 @@ instances-managed-content-modal-enabled = Zapnuto
 instances-managed-content-modal-loading = Načítání obsahu...
 instances-updater-modal-badge-current = Mometálně
 instances-updater-modal-badge-incompatible = Nekompatibilní
+instances-updater-modal-downgrade-to = Downgradovat na { $version }
 instances-updater-modal-header = Aktualizovat na verzi
 instances-updater-modal-header-modpack = Změna verzi modpacku
 instances-updater-modal-header-switch = Změnit verzi
@@ -1067,6 +1128,8 @@ instances-updater-modal-no-versions = Žádný verze nebyly nalezeny
 instances-updater-modal-search-placeholder = Hledat verze...
 instances-updater-modal-select-version = Označte verzi abyste zobrazily její seznam změň
 instances-updater-modal-show-incompatible = Zobrazit nekompatibilní
+instances-updater-modal-switch-to = Přepnout na { $version }
+instances-updater-modal-update-to = Aktualizovat na { $version }
 label-actions = Akce
 label-create-failed = Vytvoření selhalo
 label-delete = Smazat
@@ -1150,6 +1213,7 @@ omorphia-component-badge-label-unlisted = Nezařazeno
 profile-bio-fallback-creator = Modrinth tvůrce.
 profile-bio-fallback-user = Modrinth uživatel.
 profile-block-user-admonition-title = Opravdu si přeješ zablokovat tohoto uživatele?
+profile-block-user-title = Zablokovat { $username }
 profile-button-block = Zablokovat
 profile-button-create-project = Vytvořit projekt
 profile-button-manage-projects = Spravovat projekty
@@ -1158,8 +1222,20 @@ profile-details-label-loading-github-profile = Načítání...
 profile-error-load-description = Uživatelský profil nelze načíst.
 profile-error-not-found = Uživatel nenalezen
 profile-label-badges = Odznaky
+profile-label-download-count =
+    { $count ->
+         [one] stažení
+        *[other] stažení
+    }
+profile-label-joined = Připojen/a
 profile-label-no-projects = Tento uživatel nemá žádné projekty!
 profile-label-organizations = Organizace
+profile-label-project-count =
+    { $count ->
+         [one] projekt
+         [few] projekty
+        *[other] projektů
+    }
 profile-official-account = Oficiální Modrinth účet
 project-about-compatibility-environments = Podporovaná prostředí
 project-about-compatibility-environments-client-and-server = Klient i server

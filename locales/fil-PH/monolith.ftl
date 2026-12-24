@@ -71,12 +71,18 @@ app-export-modal-description-placeholder = Ilagay ang paglalarawan ng modpack...
 app-export-modal-export-button = Iluwas
 app-export-modal-header = Iluwas ang modpack
 app-instance-confirm-delete-header = Tanggalin ang instansiya
+app-instance-modpack-already-installed-body = Naka-install na ang modpack sa instansiyang <bold>{ $instanceName }</bold>. Sigurado ka ba sa pag-ulit nito?
 app-instance-modpack-already-installed-create = Ilikha
 app-instance-modpack-already-installed-header = Naka-install na ang modpack
 app-instance-modpack-already-installed-instance = Instansiya
 app-instance-worlds-browse-servers = Mag-browse ng servers
 app-modal-install-to-play-header = Mag-install upang malaro
 app-modal-install-to-play-install-button = I-install
+app-modal-install-to-play-mod-count =
+    { $count ->
+         [one] { $count } mod
+        *[other] { $count } na mod
+    }
 app-modal-install-to-play-shared-instance = Binahaging instansiya
 app-modal-install-to-play-view-contents = Tingnan ang mga kontento
 app-modal-update-to-play-header = Mag-update upang malaro
@@ -135,6 +141,7 @@ creation-flow-modal-custom-setup-name-label = Pangalan
 creation-flow-modal-import-instance-action-add = Magdagdag
 creation-flow-modal-import-instance-launcher-path-add = Magdagdag ng launcher path
 files-editor-find-in-file = Hahanapin
+files-editor-find-match-count = { $current } sa { $total }
 files-editor-find-next-match = Sunod na tumugma
 files-editor-find-no-results = Walang resulta
 files-editor-find-previous-match = Nagdaang tumugma
@@ -159,6 +166,7 @@ friends-friend-remove-friend = Tanggalin ang kaibing
 friends-friend-request-sent = Ipinadala na ang hiling na makipagkaibigan
 friends-friend-view-profile = Tingnan ang profile
 friends-heading = Mga kaibigan
+friends-no-friends-match = Walang kaibigang tumugma sa "{ $query }"
 friends-search-friends-placeholder = Hanapin ang mga kaibigan...
 header-category-category = Kategorya
 header-category-feature = Tampok
@@ -180,6 +188,7 @@ instance-edit-world-name = Pangalan
 instance-edit-world-placeholder-name = Minecraft na Mundo
 instance-edit-world-reset-icon = I-reset ang ikono
 instance-edit-world-title = Baguhin ang mundo
+instance-files-adding-files = Idinadagdag ang mga file ({ $completed }/{ $total })
 instance-files-save-as = I-save bilang...
 instance-server-modal-address = Adres
 instance-settings-tabs-general-delete = Tanggalin ang instansiya
@@ -207,6 +216,11 @@ instance-worlds-game_mode-spectator = Modong taganood
 instance-worlds-game_mode-survival = Modong kaligtasan
 instance-worlds-hardcore = Modong eksperto
 instance-worlds-world_in_use = Ginagamit ang mundo
+instances-content-install-compatible-count =
+    { $count } magkatugmang { $count ->
+         [one] instansiya
+        *[other] instansiya
+    }
 instances-content-install-install-button = I-install
 instances-content-install-name-label = Pangalan
 instances-content-install-no-instances = Walang mahanap na magkatugmang instansiya
@@ -220,6 +234,7 @@ instances-updater-modal-no-versions = Walang mahanap na bersiyon
 instances-updater-modal-search-placeholder = Maghanap ng bersiyon...
 instances-updater-modal-select-version = Pumili ng bersiyon upang matingnan ang changelog
 instances-updater-modal-show-incompatible = Ipakita ang di-magkakatugma
+instances-updater-modal-switch-to = Papalitan ng { $version }
 label-actions = Mga Aksiyon
 label-delete = Tanggalin
 label-description = Paglalarawan

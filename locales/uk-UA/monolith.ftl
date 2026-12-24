@@ -77,6 +77,7 @@ app-browse-project-type-plugins = Плагіни
 app-browse-project-type-resource-packs = Пакети ресурсів
 app-browse-project-type-servers = Сервери
 app-browse-project-type-shaders = Шейдери
+app-content-install-no-compatible-versions = Жодна доступна версія не сумісна з { $compatibilityLabel }. Виберіть версію, щоб усе одно встановити. Залежності не встановлюватимуться автоматично.
 app-download-manager-active = Активні
 app-download-manager-attention = Потребує уваги
 app-download-manager-bulk-update-content =
@@ -111,6 +112,7 @@ app-error-state-init-open-backups-folder = Відкрити теку резер�
 app-export-modal-description-placeholder = Уведіть опис збірки…
 app-export-modal-export-button = Експортувати
 app-export-modal-export-complete = Експорт завершено
+app-export-modal-export-complete-description = { $name } успішно експортовано.
 app-export-modal-header = Експортувати збірку
 app-export-modal-modpack-name-label = Назва збірки
 app-features-settings-instance-pages-title = Примірники
@@ -163,6 +165,7 @@ app-instance-duplicate-modal-icon-customize = Змінити
 app-instance-duplicate-modal-icon-randomize = Випадковий
 app-instance-duplicate-modal-icon-upload = Вивантажити
 app-instance-duplicate-modal-name-label = Назва
+app-instance-modpack-already-installed-body = Ця збірка вже встановлена в примірнику <bold>«{ $instanceName }»</bold>. Справді бажаєте її дублювати?
 app-instance-modpack-already-installed-create = Створити
 app-instance-modpack-already-installed-header = Збірку вже встановлено
 app-instance-modpack-already-installed-instance = Примірник
@@ -171,6 +174,8 @@ app-instance-mods-unfreeze-content = Розморозити версію
 app-instance-share-empty-description = Ви можете поділитися цим примірником із друзями!
 app-instance-share-empty-heading = Немає запрошених друзів
 app-instance-share-empty-invite-friends-button = Запросити друзів
+app-instance-share-invite-modal-heading = Поділитися { $name }
+app-instance-share-invite-modal-user-limit-reached = Цей примірник досяг межі в { $limit } користувачів.
 app-instance-share-limit-reached-heading = Досягнено межі спільних примірників
 app-instance-share-limit-reached-manage-button = Керувати спільними примірниками
 app-instance-share-locked-empty-description-prefix = Ви повинні ввійти як
@@ -186,6 +191,7 @@ app-instance-share-remove-user-modal-effect-invite-again = Ви зможете �
 app-instance-share-remove-user-modal-effect-last-user = Це останній користувач, тому спільний доступ буде вимкнено для цього примірника
 app-instance-share-remove-user-modal-effects-label = Що тоді?
 app-instance-share-remove-user-modal-header = Відкликання доступу
+app-instance-share-remove-user-modal-warning-body = Якщо ви відкличете доступ { $username } до цього спільного примірника, він зможе отримувати оновлення, лише якщо ви знову його запросите.
 app-instance-share-sign-in-button = Увійти
 app-instance-share-unable-to-connect-description = Сервіс спільних примірників у цю мить недоступний. Спробуйте пізніше
 app-instance-share-unable-to-connect-heading = Не вдалося підʼєднатися
@@ -209,9 +215,11 @@ app-instance-tab-share = Поділитися
 app-instance-worlds-browse-servers = Переглянути сервери
 app-instance-worlds-delete-world-modal-delete-button = Видалити світ
 app-instance-worlds-delete-world-modal-warning-body = Цей світ буде видалено назавжди з цього примірника. Це не можна скасувати.
+app-instance-worlds-delete-world-modal-warning-header = Видалення «{ $name }»
 app-instance-worlds-filter-online = У мережі
 app-instance-worlds-filter-vanilla = Стандартний
 app-instance-worlds-remove-server-modal-remove-button = Видалити сервер
+app-instance-worlds-remove-server-modal-warning-header = Видалення «{ $name }»
 app-java-detection-cancel = Скасувати
 app-java-detection-columns-actions = Дії
 app-java-detection-columns-path = Шлях
@@ -258,6 +266,12 @@ app-modal-install-to-play-header = Установлення для гри
 app-modal-install-to-play-install-anyway = Усе одно встановити
 app-modal-install-to-play-install-button = Установити
 app-modal-install-to-play-invite-warning = Це запрошення створив інший користувач Modrinth, не сам Modrinth. Приймайте запрошення лише від тих людей, яким довіряєте.
+app-modal-install-to-play-mod-count =
+    { $count ->
+         [one] { $count } мод
+         [few] { $count } мода
+        *[other] { $count } модів
+    }
 app-modal-install-to-play-report-reason = Яке правило порушує цей примірник?
 app-modal-install-to-play-report-shared-instance-header = Скарга на спільний примірник
 app-modal-install-to-play-report-submitted = Скаргу відправлено
@@ -297,6 +311,7 @@ app-project-version-download-in-browser = Завантажити в перегл
 app-project-version-installing = Установлення
 app-screenshots-copied = Скопійовано
 app-screenshots-copy = Копіювати зображення
+app-screenshots-delete-description = Остаточно видалити «{ $name }»? Цю дію не скасувати.
 app-screenshots-delete-title = Видалення знімку
 app-screenshots-edit = Редагувати знімок
 app-screenshots-empty-description = Тут буде показано зроблені в грі знімки.
@@ -318,8 +333,17 @@ app-screenshots-heading = Знімки екрана
 app-screenshots-more-actions = Інші дії
 app-screenshots-no-results-description = Змініть запит або фільтр.
 app-screenshots-no-results-heading = Немає відповідних знімків
+app-screenshots-selection-delete-description =
+    Видалити { $count ->
+         [one] { $count } знімок
+         [few] { $count } знімки
+         [many] { $count } знімків
+        *[other] { $count } знімків
+    }? Цю дію неможливо скасувати.
 app-screenshots-selection-delete-title = Видалити вибрані знімки
 app-screenshots-selection-export-zip = Експортувати ZIP
+app-screenshots-selection-global-export-filename = Знімки Monolith.zip
+app-screenshots-selection-instance-export-filename = Знімки { $instance }.zip
 app-screenshots-show-in-folder = Показати в теці
 app-screenshots-sort-name = Назва
 app-settings-default-instance-options-environment-variables-description = Змінні середовища встановлюються, коли примірник запускається.
@@ -930,16 +954,34 @@ content-card-uploaded-file = Завантажений файл
 content-confirm-unlink-header = Відв’язання збірки
 content-confirm-unlink-unlink-button = Відв’язати
 content-dependency-warning-deleting-label = Буде видалено
+content-diff-modal-added-count = Додано { $count }
+content-diff-modal-config-file-count =
+    { $count ->
+         [one] { $count } файл конфігурації
+         [few] { $count } файли конфігурації
+         [many] { $count } файлів конфігурації
+        *[other] { $count } файлу конфігурації
+    }
 content-diff-modal-config-files-updated = Файл конфігурації
 content-diff-modal-diff-type-removed-disabled = Видалено (вимкнено)
 content-diff-modal-diff-type-updated = Оновлено
+content-diff-modal-file-count =
+    { $count ->
+         [one] { $count } файл
+         [few] { $count } файли
+         [many] { $count } файлів
+        *[other] { $count } файлу
+    }
 content-diff-modal-game-version-updated = Версія гри
 content-diff-modal-instance-folder = Тека примірника
 content-diff-modal-loader-updated = Завантажувач
 content-diff-modal-modpack-linked = Прив'язана збірка
 content-diff-modal-modpack-unlinked = Відвʼязана збірка
 content-diff-modal-no-content-changes = Без змін у вмісті
+content-diff-modal-removed-count = Видалено { $count }
+content-diff-modal-removed-disabled-count = Видалено (вимкнено): { $count }
 content-diff-modal-unknown-project = Невідомо
+content-diff-modal-updated-count = { $count } оновлено
 content-inline-backup-backing-up = Створення резервної копії…
 content-inline-backup-backup-complete = Резервну копію успішно створено
 content-inline-backup-backup-failed = Не вдалося створити резервну копію. Ви все одно можете продовжити.
@@ -949,6 +991,7 @@ content-managed-card-provided-by = Надається
 content-managed-card-settings = Налаштування встановлення
 content-managed-card-summary-no-provided-content = Уміст відсутній
 content-managed-card-switch-version = Змінити версію
+content-managed-card-updated = Оновлено { $time }
 content-managed-card-updating = Оновлення...
 content-managed-card-view-content = Переглянути вміст
 content-metadata-filter-environment = Середовище
@@ -969,6 +1012,11 @@ content-selection-bar-all-already-disabled = Увесь вибраний умі�
 content-selection-bar-all-already-enabled = Увесь вибраний уміст уже ввімкнено
 content-selection-bar-selected-count-simple = Вибрано { $count }
 creation-flow-button-import = Імпорт
+creation-flow-button-import-instances =
+    Імпорт { $count ->
+         [one] { $count } примірника
+        *[other] { $count } примірників
+    }
 creation-flow-modal-custom-setup-game-version-placeholder = Вибрати версію гри
 creation-flow-modal-custom-setup-icon-customize = Змінити
 creation-flow-modal-custom-setup-icon-randomize = Випадковий
@@ -983,6 +1031,7 @@ creation-flow-modal-custom-setup-loader-version-type-stable = Стабільна
 creation-flow-modal-custom-setup-name-label = Назва
 creation-flow-modal-custom-setup-name-placeholder = Уведіть назву для примірника
 creation-flow-modal-import-instance-action-add = Додати
+creation-flow-modal-import-instance-custom-launcher-name = Власний ({ $pathName })
 creation-flow-modal-import-instance-detecting-launcher-instances = Виявлення примірників запускача…
 creation-flow-modal-import-instance-launcher-instances-title = Примірники запускача
 creation-flow-modal-import-instance-launcher-path-add = Додати шлях запускача
@@ -1010,11 +1059,13 @@ files-conflict-modal-header = Підсумок видобування
 files-conflict-modal-warning-header = Файли будуть перезаписані
 files-create-modal-placeholder-directory = як-от my-folder
 files-create-modal-placeholder-file = як-от config.yml
+files-delete-modal-deleting-name = Видалення «{ $name }»
 files-delete-modal-header = Видалити файл
 files-delete-modal-warning-file = Цей файл буде видалено назавжди. Цю дію не можна скасувати.
 files-delete-modal-warning-folder = Цю теку й весь її вміст буде видалено назавжди. Цю дію не можна скасувати.
 files-editor-failed-to-open-title = Не вдалося відкрити файл
 files-editor-find-in-file = Знайти
+files-editor-find-match-count = { $current } з { $total }
 files-editor-find-next-match = Наступний збіг
 files-editor-find-no-results = Збігів немає
 files-editor-find-previous-match = Попередній збіг
@@ -1038,6 +1089,7 @@ files-navbar-find-in-file = Знайти в файлі
 files-navbar-new-file = Новий файл
 files-navbar-new-folder = Нова тека
 files-navbar-search-files = Пошук файлів
+files-rename-modal-header = Перейменувати «{ $name }»
 files-rename-modal-new-name-label = Нова назва
 files-row-parent-folder = Батьківська тека
 files-table-header-modified = Змінено
@@ -1069,6 +1121,7 @@ friends-friend-remove-friend = Видалити друга
 friends-friend-request-sent = Запит у друзі надіслано
 friends-friend-view-profile = Переглянути примірник
 friends-heading = Друзі
+friends-no-friends-match = Немає друзів, які збігаються з «{ $query }»
 friends-search-friends-placeholder = Пошук друзів…
 header-category-category = Категорія
 header-category-feature = Особливість
@@ -1109,6 +1162,7 @@ image-viewer-editor-zoom-fit = Вписати
 image-viewer-editor-zoom-fit-workspace = Вписати в робочу область
 installation-settings-edit-installation-title = Редагувати інсталяцію
 installation-settings-edit-warning-instance = Не радимо змінювати налаштування інсталяції після встановлення вмісту. Коли все ж бажаєте їх змінити, то будьте обережні, адже це може завдати вам клопоту.
+installation-settings-loader-version = Версія { $loader }
 installation-settings-repair-instance-description = Перевстановлює залежності Minecraft та перевіряє їх на наявність пошкоджень. Це може розв’язати проблеми, якщо ваша гра не запускається через помилки запускача.
 installation-settings-repair-instance-title = Відновити примірник
 instance-action-create-shortcut = Створити ярлик
@@ -1130,6 +1184,7 @@ instance-edit-world-name = Назва
 instance-edit-world-placeholder-name = Світ Minecraft
 instance-edit-world-reset-icon = Скинути значок
 instance-edit-world-title = Редагувати світ
+instance-files-adding-files = Додавання файлів ({ $completed }/{ $total })
 instance-files-save-as = Зберегти як...
 instance-icon-editor-background = Тло
 instance-icon-editor-description = Поєднуйте елементи, щоб створити власний значок.
@@ -1192,6 +1247,7 @@ instance-settings-tabs-installation = Інсталяція
 instance-settings-tabs-java-enter-environment-variables = Уведіть змінні середовища...
 instance-settings-tabs-java-java-installation = Інсталяція Java
 instance-settings-tabs-java-label = Java й памʼять
+instance-settings-tabs-java-recommended-java-version = Для версії Minecraft цього примірника радимо Java { $version }.
 instance-settings-tabs-java-settings-heading = Налаштування Java й памʼяті
 instance-settings-tabs-sandbox = Пісочниця
 instance-settings-tabs-sandbox-settings-heading = Налаштування пісочниці
@@ -1199,6 +1255,7 @@ instance-settings-tabs-synced-options-command-history-disabled-in-app = Синх
 instance-settings-tabs-synced-options-creative-hotbars-disabled-in-app = Синхронізацію ПШД режиму творчости вимкнено в налаштуваннях застосунку.
 instance-settings-tabs-synced-options-game-settings-disabled-in-app = Синхронізацію налаштувань гри вимкнено в налаштуваннях застосунку.
 instance-settings-tabs-synced-options-hotbars-conflict-backup-description = Замінена версія буде поміщена до резервної копії перед застосуванням змін.
+instance-settings-tabs-synced-options-hotbars-conflict-description = Панелі швидкого доступу режиму творчости вашої синхронізованої версії та «{ $instance }» відрізняються. Виберіть, яку використовувати у ваших примірниках.
 instance-settings-tabs-synced-options-hotbars-conflict-title = Виберіть ПШД режиму творчости
 instance-settings-tabs-synced-options-hotbars-conflict-use-instance = Перезаписати інші
 instance-settings-tabs-synced-options-hotbars-conflict-use-synced = Використати синхронізоване
@@ -1222,7 +1279,9 @@ instance-shared-instance-publish-review-files-description = Ви можете д
 instance-shared-instance-publish-review-files-tab = Файли
 instance-shared-instance-publish-review-header = Публікація оновлення
 instance-shared-instance-publish-review-removed-label = Видалено
+instance-shared-instance-publish-review-storage-over-limit = Перевищено обмеження розміру на { $size }. Приберіть деякі файли, щоб опублікувати це оновлення.
 instance-shared-instance-publish-review-storage-title = Розмір сховища
+instance-shared-instance-publish-review-storage-usage = { $used } з { $limit }
 instance-shared-instance-unavailable-access-revoked-text = Ваш доступ до цього спільного примірника відкликано. Примірник досі доступний, але вже не привʼязаний та не отримуватиме оновлення.
 instance-shared-instance-unavailable-locked-owner-text = Модерація вмісту заблокувала цей спільний примірник. Ви більше не можете ділитися ним та публікувати оновлення.
 instance-shared-instance-unavailable-locked-owner-title = Примірником не можна ділитися
@@ -1244,6 +1303,12 @@ instance-worlds-hardcore = Режим гардкору
 instance-worlds-more-options = Інші опції
 instance-worlds-shortcut-created = Ярлик створено
 instance-worlds-world_in_use = У цьому світі грають
+instances-content-install-compatible-count =
+    { $count } { $count ->
+         [one] сумісний примірник
+         [few] сумісні примірники
+        *[other] сумісних примірників
+    }
 instances-content-install-existing-tab = Наявний примірник
 instances-content-install-game-version-placeholder = Вибрати версію гри
 instances-content-install-header = Установити проєкт
@@ -1270,6 +1335,7 @@ instances-managed-content-modal-search-placeholder =
     }
 instances-updater-modal-badge-current = Поточна
 instances-updater-modal-badge-incompatible = Несумісна
+instances-updater-modal-downgrade-to = Відкотити до { $version }
 instances-updater-modal-header = Оновити версію
 instances-updater-modal-header-modpack = Змінити версію збірки
 instances-updater-modal-header-switch = Змінити версію
@@ -1284,6 +1350,8 @@ instances-updater-modal-no-versions = Версій не знайдено
 instances-updater-modal-search-placeholder = Пошук версії…
 instances-updater-modal-select-version = Виберіть версію, щоб переглянути її журнал змін
 instances-updater-modal-show-incompatible = Показати несумісні
+instances-updater-modal-switch-to = Змінити на { $version }
+instances-updater-modal-update-to = Оновити до { $version }
 instances-updater-modal-warning-app = Оновлення може зламати ваш примірник. Спочатку ознайомтеся зі списком змін версії та створіть резервну копію.
 label-actions = Дії
 label-create-failed = Не вдалося створити
@@ -1368,6 +1436,8 @@ notification-error-title = Виникла помилка
 notifications-actor-unknown = Хтось
 notifications-close = Закрити
 notifications-dismiss = Приховати сповіщення
+notifications-instance-quarantined-body = Ваш спільний примірник «<entity>{ $entity }</entity>» заблоковано модерацією Modrinth.
+notifications-instance-quarantined-member-body = Спільний примірник «<entity>{ $entity }</entity>» заблоковано модерацією Modrinth.
 notifications-invite-review = Огляд
 omorphia-component-badge-label-listed = Публічний
 omorphia-component-badge-label-private = Приватно
@@ -1380,6 +1450,7 @@ onboarding-checklist-title = Для початку
 profile-bio-fallback-creator = Творець Modrinth.
 profile-bio-fallback-user = Користувач Modrinth.
 profile-block-user-admonition-title = Справді бажаєте заблокувати цього користувача?
+profile-block-user-title = Заблокувати { $username }
 profile-button-block = Заблокувати
 profile-button-create-collection = Створити добірку
 profile-button-create-project = Створити проєкт
@@ -1390,12 +1461,28 @@ profile-error-load-description = Не вдалося завантажити пр
 profile-error-not-found = Користувача не знайдено
 profile-label-badges = Значки
 profile-label-collection = Добірка
+profile-label-download-count =
+    { $count ->
+         [one] завантаження
+         [few] завантаження
+         [many] завантажень
+        *[other] завантаження
+    }
+profile-label-joined = Приєднався
 profile-label-no-collections = Цей користувач не має добірок!
 profile-label-no-collections-auth-description = Ви поки не маєте добірок.
 profile-label-no-projects = Цей користувач не має проєктів!
 profile-label-no-projects-auth-description = Ви поки не маєте проєктів.
 profile-label-organizations = Організації
+profile-label-project-count =
+    { $count ->
+         [one] проєкт
+         [few] проєкти
+         [many] проєктів
+        *[other] проєктів
+    }
 profile-official-account = Офіційний обліковий запис Modrinth
+profile-official-account-bio = Офіційний обліковий запис Modrinth. Звернутися до підтримки можна за <support-link></support-link> або через електронну пошту за <email></email>
 profile-restrict-user-reset-button = Скинути
 project-about-compatibility-environments = Підтримувані середовища
 project-about-compatibility-environments-client-and-server = Клієнт і сервер
@@ -1580,6 +1667,7 @@ project-type-shader-lowercase =
         *[other] шейдерів
     }
 project-versions-filter-channel = Канал
+project-versions-filter-toggle-tooltip = Перемкнути фільтр на { $filter }
 project-versions-platform-modloader-short = Завантажувач модів
 search-filter-dependent_project-search_placeholder = Пошук проєкту...
 search-filter-locked-instance = Надано примірником
@@ -1680,6 +1768,7 @@ sharing-invite-players-modal-already-invited = Цього користувача
 sharing-invite-players-modal-apply-button = Застосувати
 sharing-invite-players-modal-cancel = Скасувати
 sharing-invite-players-modal-custom-expiry = Власна…
+sharing-invite-players-modal-custom-expiry-value = Власна: { $date }
 sharing-invite-players-modal-edit-invite-link = Редагувати посилання-запрошення.
 sharing-invite-players-modal-edit-invite-link-title = Редагувати посилання-запрошення
 sharing-invite-players-modal-expiry-in-one-day = Через 1 день
@@ -1689,7 +1778,9 @@ sharing-invite-players-modal-expiry-in-six-hours = Через 6 годин
 sharing-invite-players-modal-expiry-in-three-days = Через 3 дні
 sharing-invite-players-modal-expiry-in-twelve-hours = Через 12 годин
 sharing-invite-players-modal-expiry-label = Термін дії
+sharing-invite-players-modal-friends-heading = Ваші друзі — { $count }
 sharing-invite-players-modal-invite = Запросити
+sharing-invite-players-modal-invite-expiry-description = Термін дії вашого посилання-запрошення закінчується через { $duration }.
 sharing-invite-players-modal-invite-link-heading = Або використайте посилання-запрошення
 sharing-invite-players-modal-link-copied-text = Посилання-запрошення скопійовано до буфера обміну.
 sharing-invite-players-modal-link-copied-title = Посилання скопійовано
@@ -1744,6 +1835,7 @@ user-profile-badge-alpha-name = Альфа-тестувальник
 user-profile-badge-beta-about-1 = Цей користувач з нами ще з бета-версії Modrinth, яка завершилася в лютому 2022.
 user-profile-badge-beta-link = Натисніть, щоб прочитати про запуск бета-версії Modrinth.
 user-profile-badge-beta-name = Бета-тестувальник
+user-profile-badge-downloads-about-1 = Проєкти цього користувача зібрали загалом { $download_sum } завантажень.
 user-profile-badge-early-datapack-adopter-about-1 = Цей користувач допомагав нам тестувати пакети даних на Modrinth перед їхнім запуском у січні 2023.
 user-profile-badge-early-datapack-adopter-name = Ранній тестувальник пакетів даних
 user-profile-badge-early-modpack-adopter-about-1 = Цей користувач допомагав нам тестувати збірки на Modrinth перед їхнім запуском у травні 2022.

@@ -77,6 +77,7 @@ app-browse-project-type-plugins = Плагины
 app-browse-project-type-resource-packs = Наборы ресурсов
 app-browse-project-type-servers = Серверы
 app-browse-project-type-shaders = Шейдеры
+app-content-install-no-compatible-versions = Не найдено доступных версий, совместимых с { $compatibilityLabel }. Выберите версию для установки вручную. Зависимости не будут установлены автоматически.
 app-download-manager-active = Активные
 app-download-manager-attention = Есть проблемы
 app-download-manager-bulk-update-content =
@@ -109,6 +110,7 @@ app-error-state-init-open-backups-folder = Открыть папку резер�
 app-export-modal-description-placeholder = Введите описание сборки...
 app-export-modal-export-button = Экспортировать
 app-export-modal-export-complete = Экспорт завершён
+app-export-modal-export-complete-description = { $name } успешно экспортирован.
 app-export-modal-header = Экспорт сборки
 app-export-modal-modpack-name-label = Название сборки
 app-features-settings-instance-pages-title = Сборки
@@ -162,6 +164,7 @@ app-instance-duplicate-modal-icon-customize = Изменить
 app-instance-duplicate-modal-icon-randomize = Случайная
 app-instance-duplicate-modal-icon-upload = Файл
 app-instance-duplicate-modal-name-label = Название
+app-instance-modpack-already-installed-body = Выбранное содержимое уже установлено в сборке <bold>{ $instanceName }</bold>. Создать копию?
 app-instance-modpack-already-installed-create = Создать
 app-instance-modpack-already-installed-header = Содержимое уже установлено
 app-instance-modpack-already-installed-instance = Сборка
@@ -170,6 +173,8 @@ app-instance-mods-unfreeze-content = Разморозить версию
 app-instance-share-empty-description = Поделитесь сборкой со своими друзьями!
 app-instance-share-empty-heading = Нет приглашённых друзей
 app-instance-share-empty-invite-friends-button = Пригласить друзей
+app-instance-share-invite-modal-heading = Предоставить доступ  { $name }
+app-instance-share-invite-modal-user-limit-reached = Достигнут лимит в { $limit } пользователей.
 app-instance-share-limit-reached-heading = Достигнут лимит совместных сборок
 app-instance-share-limit-reached-manage-button = Управление совместными сборками
 app-instance-share-locked-empty-description-prefix = Необходимо войти как
@@ -185,6 +190,7 @@ app-instance-share-remove-user-modal-effect-invite-again = Вы можете п�
 app-instance-share-remove-user-modal-effect-last-user = Это последний пользователь, в этом случае функция общего доступа будет отключена
 app-instance-share-remove-user-modal-effects-label = Что произойдёт?
 app-instance-share-remove-user-modal-header = Отзыв доступа
+app-instance-share-remove-user-modal-warning-body = Если вы отзовете доступ пользователя { $username } к этому общему экземпляру, вам потребуется снова пригласить его, прежде чем он сможет получать обновления.
 app-instance-share-sign-in-button = Войти
 app-instance-share-unable-to-connect-description = Сервис сборок недоступен, попробуйте позже
 app-instance-share-unable-to-connect-heading = Не удалось подключиться
@@ -209,6 +215,7 @@ app-instance-tab-share = Доступ
 app-instance-worlds-browse-servers = Найти серверы
 app-instance-worlds-delete-world-modal-delete-button = Удалить мир
 app-instance-worlds-delete-world-modal-warning-body = Мир будет удалён из сборки навсегда. Это действие необратимо.
+app-instance-worlds-delete-world-modal-warning-header = Удаление { $name }
 app-instance-worlds-filter-online = В сети
 app-instance-worlds-filter-vanilla = Ванильные
 app-instance-worlds-no-servers-description = Добавьте сервер по адресу или найдите сервер, чтобы начать.
@@ -216,6 +223,17 @@ app-instance-worlds-no-servers-heading = Серверы не добавлены
 app-instance-worlds-no-worlds-description = Созданные одиночные миры появятся здесь.
 app-instance-worlds-no-worlds-heading = Миров пока нет
 app-instance-worlds-remove-server-modal-remove-button = Удалить сервер
+app-instance-worlds-remove-server-modal-warning-header = Удаление { $name }
+app-instance-worlds-search-servers-placeholder =
+    Поиск по { $count ->
+         [one] { $count } серверу
+        *[other] { $count } серверам
+    }...
+app-instance-worlds-search-worlds-placeholder =
+    Поиск по { $count ->
+         [one] { $count } миру
+        *[other] { $count } мирам
+    }...
 app-instance-worlds-tab-worlds = Миры
 app-java-detection-cancel = Отмена
 app-java-detection-columns-actions = Действия
@@ -268,6 +286,12 @@ app-modal-install-to-play-header = Установка перед запуско�
 app-modal-install-to-play-install-anyway = Всё равно установить
 app-modal-install-to-play-install-button = Установить
 app-modal-install-to-play-invite-warning = Приглашение создано другим пользователем, а не Modrinth. Принимайте приглашения только от тех, кому доверяете.
+app-modal-install-to-play-mod-count =
+    { $count ->
+         [one] { $count } мод
+         [few] { $count } мода
+        *[other] { $count } модов
+    }
 app-modal-install-to-play-report-reason = Какое правило нарушено этой сборкой?
 app-modal-install-to-play-report-shared-instance-header = Жалоба на совместную сборку
 app-modal-install-to-play-report-submitted = Жалоба отправлена
@@ -307,6 +331,7 @@ app-project-version-download-in-browser = Скачать в браузере
 app-project-version-installing = Установка
 app-screenshots-copied = Скопировано
 app-screenshots-copy = Копировать изображение
+app-screenshots-delete-description = Удалить { $name } навсегда? Это действие необратимо.
 app-screenshots-delete-title = Удаление скриншота
 app-screenshots-edit = Изменить скриншот
 app-screenshots-empty-description = Скриншоты появятся здесь.
@@ -329,8 +354,21 @@ app-screenshots-more-actions = Дополнительно
 app-screenshots-no-results-description = Попробуйте изменить запрос или фильтр.
 app-screenshots-no-results-heading = Скриншоты не найдены
 app-screenshots-search-label = Поиск по скриншотам
+app-screenshots-search-placeholder =
+    Поиск по { $count ->
+         [one] { $count } скриншоту
+        *[other] { $count } скриншотам
+    }...
+app-screenshots-selection-delete-description =
+    Удалить { $count ->
+         [one] { $count } скриншот
+         [few] { $count } скриншота
+        *[other] { $count } скриншотов
+    }? Это действие необратимо.
 app-screenshots-selection-delete-title = Удаление выбранных скриншотов
 app-screenshots-selection-export-zip = Сохранить архив
+app-screenshots-selection-global-export-filename = Скриншоты Monolith.zip
+app-screenshots-selection-instance-export-filename = Скриншоты { $instance }.zip
 app-screenshots-show-in-folder = Показать в папке
 app-screenshots-sort-date = Дата создания
 app-screenshots-sort-name = Название
@@ -898,6 +936,7 @@ browse-advanced-filters-persistence-note = Сохранено между сеа�
 browse-filters-advanced = Расширенные
 browse-filters-exclude = Исключать { $option }
 browse-filters-more = Ещё
+browse-filters-remove = Удалить { $option }
 browse-filters-unlock = Разблокировать
 browse-no-results = Ничего не найдено по вашему запросу.
 browse-offline = Вы не в сети. Подключитесь к интернету, чтобы искать на Modrinth.
@@ -957,9 +996,21 @@ content-card-uploaded-file = Загруженный файл
 content-confirm-unlink-header = Отвязка сборки
 content-confirm-unlink-unlink-button = Отвязать
 content-dependency-warning-deleting-label = Удаление
+content-diff-modal-config-file-count =
+    { $count ->
+         [one] { $count } файл настройки
+         [few] { $count } файла настроек
+        *[other] { $count } файлов настроек
+    }
 content-diff-modal-config-files-updated = Файлы настройки
 content-diff-modal-diff-type-removed-disabled = Удалён (отключён)
 content-diff-modal-diff-type-updated = Обновлён
+content-diff-modal-file-count =
+    { $count ->
+         [one] { $count } файл
+         [few] { $count } файла
+        *[other] { $count } файлов
+    }
 content-diff-modal-game-version-updated = Версия игры
 content-diff-modal-instance-folder = Папка сборки
 content-diff-modal-loader-updated = Загрузчик
@@ -967,6 +1018,7 @@ content-diff-modal-modpack-linked = Привязана сборка
 content-diff-modal-modpack-unlinked = Отвязана сборка
 content-diff-modal-no-content-changes = Нет изменений контента
 content-diff-modal-unknown-project = Неизвестно
+content-groups-delete-description = Контент в «{ $name }» будет разгруппирован. Ничего не будет удалено из сборки.
 content-groups-rename = Переименовать группу
 content-inline-backup-backing-up = Создание резервной копии...
 content-inline-backup-backup-complete = Резервная копия успешно создана
@@ -977,6 +1029,7 @@ content-managed-card-provided-by = Управляется
 content-managed-card-settings = Настройки установки
 content-managed-card-summary-no-provided-content = Нет контента
 content-managed-card-switch-version = Сменить версию
+content-managed-card-updated = Обновлено { $time }
 content-managed-card-updating = Обновление...
 content-managed-card-view-content = Посмотреть контент
 content-metadata-filter-category = Категория
@@ -1037,6 +1090,12 @@ content-selection-bar-all-already-disabled = Все выбранные прое�
 content-selection-bar-all-already-enabled = Все выбранные проекты уже включены
 content-selection-bar-selected-count-simple = Выбрано: { $count }
 creation-flow-button-import = Импортировать
+creation-flow-button-import-instances =
+    Импортировать { $count ->
+         [one] { $count } сборку
+         [few] { $count } сборки
+        *[other] { $count } сборок
+    }
 creation-flow-modal-custom-setup-game-version-placeholder = Выберите версию игры
 creation-flow-modal-custom-setup-icon-customize = Изменить
 creation-flow-modal-custom-setup-icon-randomize = Случайная
@@ -1051,6 +1110,7 @@ creation-flow-modal-custom-setup-loader-version-type-stable = Стабильна
 creation-flow-modal-custom-setup-name-label = Название
 creation-flow-modal-custom-setup-name-placeholder = Введите название сборки
 creation-flow-modal-import-instance-action-add = Добавить
+creation-flow-modal-import-instance-custom-launcher-name = Пользовательский ({ $pathName })
 creation-flow-modal-import-instance-detecting-launcher-instances = Поиск сборок лаунчера...
 creation-flow-modal-import-instance-launcher-instances-title = Сборки лаунчера
 creation-flow-modal-import-instance-launcher-path-add = Добавить путь к лаунчеру
@@ -1069,6 +1129,30 @@ creation-flow-modal-setup-type-option-modpack-base-title = Начать с мо�
 creation-flow-modal-setup-type-option-upload-modpack-description = Установить сборку из файла .mrpack на вашем устройстве.
 creation-flow-modal-setup-type-option-upload-modpack-title = Загрузить сборку
 creation-flow-modal-setup-type-title-instance = Выберите тип сборки
+duration-days =
+    { $count ->
+         [one] { $count } день
+         [few] { $count } дня
+        *[other] { $count } дней
+    }
+duration-hours =
+    { $count ->
+         [one] { $count } час
+         [few] { $count } часа
+        *[other] { $count } часов
+    }
+duration-minutes =
+    { $count ->
+         [one] { $count } минута
+         [few] { $count } минуты
+        *[other] { $count } минут
+    }
+duration-seconds =
+    { $count ->
+         [one] { $count } секунда
+         [few] { $count } секунды
+        *[other] { $count } секунд
+    }
 external-files-permissions-card-editor-proof-image-remove = Удалить изображение
 external-files-permissions-card-remove-group = Удалить группу
 external-files-permissions-card-updated-by-moderator = Модератор
@@ -1078,6 +1162,7 @@ files-conflict-modal-header = Итоги распаковки
 files-conflict-modal-warning-header = Файлы будут перезаписаны
 files-create-modal-placeholder-directory = Например: my-folder
 files-create-modal-placeholder-file = Например: config.yml
+files-delete-modal-deleting-name = Удаление «{ $name }»
 files-delete-modal-header = Удаление файла
 files-delete-modal-warning-file = Файл будет удалён навсегда. Это действие необратимо.
 files-delete-modal-warning-folder = Папка и всё её содержимое будут удалены навсегда. Это действие необратимо.
@@ -1107,6 +1192,7 @@ files-navbar-more-create-options = Дополнительные способы �
 files-navbar-new-file = Новый файл
 files-navbar-new-folder = Новая папка
 files-navbar-search-files = Поиск файлов
+files-rename-modal-header = Переименование { $name }
 files-rename-modal-new-name-label = Новое имя
 files-row-parent-folder = Родительская папка
 files-table-header-modified = Изменён
@@ -1138,6 +1224,7 @@ friends-add-friend-heading = Не отставайте от друзей
 friends-add-friend-helper = Ищите по имени пользователя в Modrinth, которое может отличаться от Minecraft.
 friends-add-friend-inline-no-results = Пользователи не найдены
 friends-add-friend-inline-placeholder = Имя с Modrinth
+friends-add-friend-inline-remove-user = Удалить { $username }
 friends-add-friend-inline-send-short = Отправить
 friends-add-friend-title = Добавление в друзья
 friends-friend-cancel-request = Отменить запрос
@@ -1145,15 +1232,21 @@ friends-friend-ignore-request = Игнорировать
 friends-friend-remove-friend = Удалить из друзей
 friends-friend-request-received = Хочет дружить
 friends-friend-request-sent = Отправлен запрос дружбы
+friends-friend-status-last-online = Был онлайн { $time }
 friends-friend-status-offline = Офлайн
 friends-friend-status-online = Онлайн
+friends-friend-status-playing = Играет в { $instance }
 friends-friend-view-profile = Посмотреть профиль
 friends-heading = Друзья
 friends-heading-active = Играет в
 friends-heading-pending = Отправлено
 friends-heading-requests = Запросы
+friends-no-friends-match = Нет друзей по запросу «{ $query }»
+friends-profile-card-friends-since = Друзья с { $date }
+friends-profile-card-joined = На Modrinth с { $date }
 friends-search-friends-placeholder = Поиск по друзьям...
 grouping-collapse = Свернуть группу
+grouping-default-name = Группа { $number }
 grouping-expand = Развернуть группу
 grouping-group = Группа
 grouping-move-down = Опустить группу
@@ -1202,6 +1295,7 @@ image-viewer-editor-zoom-fit-workspace = Сбросить масштаб
 input-search-game-version-placeholder = Поиск версии игры...
 installation-settings-edit-installation-title = Настройка установки
 installation-settings-edit-warning-instance = Не рекомендуется изменять установку после добавления контента. Это может привести к ошибкам.
+installation-settings-loader-version = Версия { $loader }
 installation-settings-repair-instance-description = Переустанавливает зависимости Minecraft и восстанавливает повреждённые файлы. Может устранить проблемы с запуском из‑за ошибок лаунчера.
 installation-settings-repair-instance-title = Исправление сборки
 instance-action-create-shortcut = Создать ярлык
@@ -1287,6 +1381,7 @@ instance-settings-tabs-installation = Установка
 instance-settings-tabs-java-enter-environment-variables = Введите переменные среды...
 instance-settings-tabs-java-java-installation = Расположение Java
 instance-settings-tabs-java-label = Java и память
+instance-settings-tabs-java-recommended-java-version = Для версии Minecraft этой сборки рекомендуется Java { $version }.
 instance-settings-tabs-java-settings-heading = Настройки Java и памяти
 instance-settings-tabs-sandbox = Изоляция
 instance-settings-tabs-sandbox-settings-heading = Настройки изоляции
@@ -1295,6 +1390,7 @@ instance-settings-tabs-synced-options-creative-hotbars-disabled-in-app = Син�
 instance-settings-tabs-synced-options-game-settings-disabled-in-app = Синхронизация настроек игры отключена в настройках приложения.
 instance-settings-tabs-synced-options-heading = Синхронизация настроек
 instance-settings-tabs-synced-options-hotbars-conflict-backup-description = Заменённые инструменты будут сохранены в резервной копии.
+instance-settings-tabs-synced-options-hotbars-conflict-description = Сохранённые инструменты в { $instance } отличаются от синхронизированных. Выберите одни для всех сборок.
 instance-settings-tabs-synced-options-hotbars-conflict-title = Выбор сохранённых инструментов
 instance-settings-tabs-synced-options-hotbars-conflict-use-instance = Заменить везде
 instance-settings-tabs-synced-options-hotbars-conflict-use-synced = Синхронизировать
@@ -1348,7 +1444,9 @@ instance-shared-instance-publish-review-files-description = Также можн�
 instance-shared-instance-publish-review-files-tab = Файлы
 instance-shared-instance-publish-review-header = Отправка изменений
 instance-shared-instance-publish-review-removed-label = Удалено
+instance-shared-instance-publish-review-storage-over-limit = Превышен лимит на { $size }. Исключите некоторые файлы для отправки изменений.
 instance-shared-instance-publish-review-storage-title = Размер хранилища
+instance-shared-instance-publish-review-storage-usage = { $used } из { $limit }
 instance-shared-instance-unavailable-access-revoked-text = Доступ к сборке отозван. Сборка всё ещё доступна, но она не будет связана и не будет обновляться.
 instance-shared-instance-unavailable-locked-owner-text = Совместная сборка заблокирована модерацией Modrinth. Вы больше не можете отправлять изменения и повторно делиться сборкой.
 instance-shared-instance-unavailable-locked-owner-title = Сборка больше не может быть совместной
@@ -1370,6 +1468,12 @@ instance-worlds-hardcore = Хардкор
 instance-worlds-more-options = Дополнительно
 instance-worlds-shortcut-created = Ярлык создан
 instance-worlds-world_in_use = Мир используется
+instances-content-install-compatible-count =
+    { $count ->
+         [one] { $count } совместимая сборка
+         [few] { $count } совместимые сборки
+        *[other] { $count } совместимых сборок
+    }
 instances-content-install-existing-tab = Существующая сборка
 instances-content-install-game-version-placeholder = Выберите версию игры
 instances-content-install-header = Установка проекта
@@ -1397,6 +1501,7 @@ instances-managed-content-modal-search-placeholder =
     }
 instances-updater-modal-badge-current = Текущая
 instances-updater-modal-badge-incompatible = Несовместима
+instances-updater-modal-downgrade-to = Откатить до { $version }
 instances-updater-modal-header = Обновление версии
 instances-updater-modal-header-modpack = Смена версии сборки
 instances-updater-modal-header-switch = Смена версии
@@ -1411,6 +1516,8 @@ instances-updater-modal-no-versions = Версии не найдены
 instances-updater-modal-search-placeholder = Поиск версии...
 instances-updater-modal-select-version = Выберите версию для просмотра изменений
 instances-updater-modal-show-incompatible = Показать несовместимые
+instances-updater-modal-switch-to = Сменить на { $version }
+instances-updater-modal-update-to = Обновить до { $version }
 instances-updater-modal-warning-app = Обновление может повредить вашу сборку. Сперва ознакомьтесь со списком изменений версии и создайте резервную копию.
 label-actions = Действия
 label-create-failed = Создание не удалось
@@ -1425,6 +1532,12 @@ label-extract-failed = Распаковка не удалась
 label-game-version = Версия игры
 label-installation-info = Сведения об установке
 label-installing = Установка...
+label-item-count =
+    { $count ->
+         [one] { $count } элемент
+         [few] { $count } элемента
+        *[other] { $count } элементов
+    }
 label-loading = Загрузка...
 label-move-failed = Перемещение не удалось
 label-no-results-found = Ничего не найдено
@@ -1500,6 +1613,8 @@ notification-error-title = Произошла ошибка
 notifications-actor-unknown = Кто-то
 notifications-close = Закрыть
 notifications-dismiss = Закрыть уведомление
+notifications-instance-quarantined-body = Совместная сборка «<entity>{ $entity }</entity>» заблокирована командой Modrinth.
+notifications-instance-quarantined-member-body = Совместная сборка «<entity>{ $entity }</entity>» заблокирована командой Modrinth.
 notifications-invite-review = Проверить
 omorphia-component-badge-label-listed = Публичный
 omorphia-component-badge-label-private = Приватный
@@ -1512,6 +1627,7 @@ onboarding-checklist-title = Начало работы
 profile-bio-fallback-creator = Автор на Modrinth.
 profile-bio-fallback-user = Пользователь Modrinth.
 profile-block-user-admonition-title = Точно заблокировать пользователя?
+profile-block-user-title = Заблокировать { $username }
 profile-button-block = Заблокировать
 profile-button-create-collection = Создать коллекцию
 profile-button-create-project = Создать проект
@@ -1522,12 +1638,26 @@ profile-error-load-description = Не удалось загрузить проф
 profile-error-not-found = Пользователь не найден
 profile-label-badges = Значки
 profile-label-collection = Коллекция
+profile-label-download-count =
+    { $count ->
+         [one] скачивание
+         [few] скачивания
+        *[other] скачиваний
+    }
+profile-label-joined = Регистрация:
 profile-label-no-collections = У этого пользователя нет коллекций!
 profile-label-no-collections-auth-description = Коллекций пока нет.
 profile-label-no-projects = У этого пользователя нет проектов!
 profile-label-no-projects-auth-description = Проектов пока нет.
 profile-label-organizations = Организации
+profile-label-project-count =
+    { $count ->
+         [one] проект
+         [few] проекта
+        *[other] проектов
+    }
 profile-official-account = Официальный аккаунт Modrinth
+profile-official-account-bio = Официальный аккаунт Modrinth. Связь с поддержкой: <support-link></support-link> или по почте <email></email>
 profile-restrict-user-reset-button = Сбросить
 project-about-compatibility-environments = Поддерживаемые среды
 project-about-compatibility-environments-client-and-server = Клиент и сервер
@@ -1707,6 +1837,7 @@ project-type-shader-lowercase =
         *[other] шейдеров
     }
 project-versions-filter-channel = Канал
+project-versions-filter-toggle-tooltip = Переключить фильтр: { $filter }
 project-versions-search-placeholder =
     Поиск по { $count ->
          [one] { $count } версии
@@ -1819,6 +1950,7 @@ sharing-invite-players-modal-already-invited = Этот пользователь
 sharing-invite-players-modal-apply-button = Применить
 sharing-invite-players-modal-cancel = Отмена
 sharing-invite-players-modal-custom-expiry = Другое...
+sharing-invite-players-modal-custom-expiry-value = Другое: { $date }
 sharing-invite-players-modal-edit-invite-link = Настроить ссылку.
 sharing-invite-players-modal-edit-invite-link-title = Настройка ссылки
 sharing-invite-players-modal-expiry-in-one-day = 1 день
@@ -1829,6 +1961,7 @@ sharing-invite-players-modal-expiry-in-three-days = 3 дня
 sharing-invite-players-modal-expiry-in-twelve-hours = 12 часов
 sharing-invite-players-modal-expiry-label = Срок действия
 sharing-invite-players-modal-invite = Пригласить
+sharing-invite-players-modal-invite-expiry-description = Ссылка действует { $duration }.
 sharing-invite-players-modal-invite-link-heading = Или отправьте ссылку-приглашение
 sharing-invite-players-modal-link-copied-text = Ссылка-приглашение скопирована в буфер обмена.
 sharing-invite-players-modal-link-copied-title = Ссылка скопирована
@@ -1839,6 +1972,7 @@ sharing-invite-players-modal-save-button = Сохранить
 sharing-invite-players-modal-search-placeholder = Введите имя пользователя Modrinth
 sharing-invite-players-modal-update-invite-link-failed-title = Не удалось обновить ссылку
 sharing-invite-players-toast-accept = Принять
+sort-menu-current-mode = Сортировка: { $field }, { $direction }
 sort-menu-direction-numeric-ascending = По возрастанию
 sort-menu-direction-numeric-descending = По убыванию
 tag-category-512x- = 512x и выше
@@ -1886,6 +2020,7 @@ user-profile-badge-alpha-name = Участник альфы
 user-profile-badge-beta-about-1 = Этот пользователь присоединился к Modrinth до завершения бета‑тестирования в феврале 2022 года.
 user-profile-badge-beta-link = Нажмите, чтобы узнать о запуске бета‑версии Modrinth.
 user-profile-badge-beta-name = Участник беты
+user-profile-badge-downloads-about-1 = Проекты этого пользователя скачали { $download_sum } раз.
 user-profile-badge-early-datapack-adopter-about-1 = Этот пользователь помогал тестировать наборы данных до их запуска в январе 2023 года.
 user-profile-badge-early-datapack-adopter-name = В числе первых: наборы данных
 user-profile-badge-early-modpack-adopter-about-1 = Этот пользователь помогал тестировать сборки до их запуска в мае 2022 года.

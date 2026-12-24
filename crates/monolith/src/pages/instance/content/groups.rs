@@ -219,10 +219,7 @@ impl Render for ConfirmDeleteGroup {
         let t = cx.theme();
         ModalFrame::new(fl!("external-files-permissions-card-remove-group"))
             .width(px(500.))
-            .child(div().max_w(px(560.)).text_color(t.base).child(format!(
-                "Content in \"{}\" will become ungrouped. Nothing will be removed from your instance.",
-                self.name
-            )))
+            .child(div().max_w(px(560.)).text_color(t.base).child(fl!("content-groups-delete-description", name = self.name.to_string())))
             .actions(
                 div()
                     .flex()

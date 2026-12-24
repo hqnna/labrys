@@ -72,6 +72,7 @@ app-browse-project-type-modpacks = Modpaket
 app-browse-project-type-mods = Moddar
 app-browse-project-type-resource-packs = Resurspaket
 app-browse-project-type-servers = Servrar
+app-content-install-no-compatible-versions = Ingen tillgänglig version matchar { $compatibilityLabel }. Välj en version att installera ändå. Beroenden kommer inte installeras automatiskt.
 app-download-manager-active = Aktiv
 app-download-manager-attention = Behöver uppmärksamhet
 app-download-manager-bulk-update-content =
@@ -102,6 +103,7 @@ app-error-state-init-open-backups-folder = Öppna mappen för säkerhetskopior
 app-export-modal-description-placeholder = Ange modpaketets beskrivning...
 app-export-modal-export-button = Exportera
 app-export-modal-export-complete = Export slutförd
+app-export-modal-export-complete-description = { $name } exporterades.
 app-export-modal-header = Exportera modpaket
 app-export-modal-modpack-name-label = Modpaketets namn
 app-features-settings-instance-pages-title = Instanser
@@ -148,6 +150,7 @@ app-instance-admonitions-shared-instance-publishing-button = Ger ut...
 app-instance-admonitions-shared-instance-reviewing-button = Granskar...
 app-instance-card-installing = Installerar...
 app-instance-confirm-delete-header = Radera instans
+app-instance-modpack-already-installed-body = Detta modpaket är redan installerat i instansen <bold>{ $instanceName }</bold>. Är du säker på att du vill duplicera det?
 app-instance-modpack-already-installed-create = Skapa
 app-instance-modpack-already-installed-header = Modpaket redan installerat
 app-instance-modpack-already-installed-instance = Instans
@@ -156,6 +159,8 @@ app-instance-mods-unfreeze-content = Frigör version
 app-instance-share-empty-description = Du kan dela denna instansen med dina vänner!
 app-instance-share-empty-heading = Inga inbjudna vänner
 app-instance-share-empty-invite-friends-button = Bjud in vänner
+app-instance-share-invite-modal-heading = Dela { $name }
+app-instance-share-invite-modal-user-limit-reached = Instansen har nått gränsen på { $limit } användare.
 app-instance-share-limit-reached-manage-button = Hantera delade instanser
 app-instance-share-locked-empty-description-prefix = Du behöver logga in som
 app-instance-share-locked-empty-description-suffix = för att komma åt den här sidan.
@@ -170,6 +175,7 @@ app-instance-share-remove-user-modal-effect-invite-again = Du kan bjuda in dem i
 app-instance-share-remove-user-modal-effect-last-user = Detta är den sista användaren, delning kommer avaktiveras för den här instansen
 app-instance-share-remove-user-modal-effects-label = Vad händer?
 app-instance-share-remove-user-modal-header = Återkalla åtkomst
+app-instance-share-remove-user-modal-warning-body = Återkallar du { $username }s åtkomst till den här delade instansen kommer du behöva bjuda in hen igen innan hen kan få uppdateringar.
 app-instance-share-sign-in-button = Logga in
 app-instance-share-unable-to-connect-description = Delade instanser-tjänsten är inte tillgänglig för tillfället, vänligen försök igen senare
 app-instance-share-unable-to-connect-heading = Kunde inte ansluta
@@ -193,7 +199,9 @@ app-instance-tab-share = Dela
 app-instance-worlds-browse-servers = Bläddra servrar
 app-instance-worlds-delete-world-modal-delete-button = Radera värld
 app-instance-worlds-delete-world-modal-warning-body = Denna värld kommer permanent raderas från instansen. Detta kan inte ångras.
+app-instance-worlds-delete-world-modal-warning-header = Raderar { $name }
 app-instance-worlds-remove-server-modal-remove-button = Ta bort server
+app-instance-worlds-remove-server-modal-warning-header = Tar bort { $name }
 app-java-detection-cancel = Avbryt
 app-java-detection-columns-actions = Åtgärder
 app-java-detection-columns-path = Sökväg
@@ -237,6 +245,11 @@ app-modal-install-to-play-header = Installera för att spela
 app-modal-install-to-play-install-anyway = Installera andå
 app-modal-install-to-play-install-button = Installera
 app-modal-install-to-play-invite-warning = Denna inbjudan skapades av en annan Modrinth-användare, inte Modrinth. Acceptera endast inbjudningar från personer du litar på.
+app-modal-install-to-play-mod-count =
+    { $count ->
+         [one] { $count } mod
+        *[other] { $count } moddar
+    }
 app-modal-install-to-play-report-reason = Vilken regel bryter instansen mot?
 app-modal-install-to-play-report-shared-instance-header = Rapportera delad instans
 app-modal-install-to-play-report-submitted = Rapport skickad
@@ -273,6 +286,7 @@ app-project-version-download-in-browser = Ladda ner i webbläsare
 app-project-version-installing = Installerar
 app-screenshots-copied = Kopierad
 app-screenshots-copy = Kopiera bild
+app-screenshots-delete-description = Permanent radera { $name }? Den här åtgärden kan inte ångras.
 app-screenshots-delete-title = Radera skärmdump
 app-screenshots-edit = Redigera skärmdump
 app-screenshots-empty-description = Skärmdumpar du tar i spelet kommer visas här.
@@ -294,8 +308,15 @@ app-screenshots-heading = Skärmdumpar
 app-screenshots-more-actions = Fler åtgärder
 app-screenshots-no-results-description = Prova en annan sökning eller filter.
 app-screenshots-no-results-heading = Inga matchande skärmdumpar
+app-screenshots-selection-delete-description =
+    Radera { $count ->
+         [one] { $count } skärmdump
+        *[other] { $count } skärmdumpar
+    }? Den här åtgärden kan inte ångras.
 app-screenshots-selection-delete-title = Radera markerade skärmdumpar
 app-screenshots-selection-export-zip = Exportera ZIP
+app-screenshots-selection-global-export-filename = Monolith-skärmdumpar.zip
+app-screenshots-selection-instance-export-filename = { $instance }-skärmdumpar.zip
 app-screenshots-show-in-folder = Visa i mapp
 app-screenshots-sort-name = Namn
 app-settings-default-instance-options-environment-variables-description = Miljövariabler som anges när en instans startas.
@@ -776,15 +797,28 @@ content-card-uploaded-file = Uppladdad fil
 content-confirm-unlink-header = Avlänka modpaket
 content-confirm-unlink-unlink-button = Avlänka
 content-dependency-warning-deleting-label = Raderar
+content-diff-modal-added-count = { $count } tillagd
+content-diff-modal-config-file-count =
+    { $count ->
+         [one] { $count } konfigurations fil
+        *[other] { $count } konfigurations filer
+    }
 content-diff-modal-config-files-updated = Konfigurera filer
 content-diff-modal-diff-type-removed-disabled = Tog bort (inaktiverad)
 content-diff-modal-diff-type-updated = Uppdaterade
+content-diff-modal-file-count =
+    { $count ->
+         [one] { $count } fil
+        *[other] { $count } filer
+    }
 content-diff-modal-game-version-updated = Spelversion
 content-diff-modal-instance-folder = Instans-mapp
 content-diff-modal-modpack-linked = Länkat modpaket
 content-diff-modal-modpack-unlinked = Avlänkat modpaket
 content-diff-modal-no-content-changes = Inga innehållsändringar
+content-diff-modal-removed-count = { $count } borttagna
 content-diff-modal-unknown-project = Okänd
+content-diff-modal-updated-count = { $count } uppdaterade
 content-inline-backup-backing-up = Skapar säkerhetskopia...
 content-inline-backup-backup-complete = Lyckades skapa säkerhetskopia
 content-inline-backup-backup-failed = Säkerhetskopiering misslyckades. Du kan fortfarande fortsätta.
@@ -794,6 +828,7 @@ content-managed-card-provided-by = Försedd av
 content-managed-card-settings = Installationsinställningar
 content-managed-card-summary-no-provided-content = Inget försett innehåll
 content-managed-card-switch-version = Byt version
+content-managed-card-updated = Uppdaterad { $time }
 content-managed-card-updating = Uppdaterar...
 content-managed-card-view-content = Visa innehåll
 content-metadata-filter-environment = Miljö
@@ -814,6 +849,11 @@ content-selection-bar-all-already-disabled = Allt markerat innehåll är redan i
 content-selection-bar-all-already-enabled = Allt markerat innehåll är redan aktiverat
 content-selection-bar-selected-count-simple = { $count } valda
 creation-flow-button-import = Importera
+creation-flow-button-import-instances =
+    Importera { $count ->
+         [one] { $count } instans
+        *[other] { $count } instanser
+    }
 creation-flow-modal-custom-setup-game-version-placeholder = Välj spelversion
 creation-flow-modal-custom-setup-icon-customize = Anpassa
 creation-flow-modal-custom-setup-icon-randomize = Slumpmässig
@@ -827,6 +867,7 @@ creation-flow-modal-custom-setup-loader-version-type-stable = Stabil
 creation-flow-modal-custom-setup-name-label = Namn
 creation-flow-modal-custom-setup-name-placeholder = Ange instansnamn
 creation-flow-modal-import-instance-action-add = Lägg till
+creation-flow-modal-import-instance-custom-launcher-name = Anpassad ({ $pathName })
 creation-flow-modal-import-instance-detecting-launcher-instances = Upptäcker startprogram-instanser...
 creation-flow-modal-import-instance-launcher-instances-title = Startprogram-instanser
 creation-flow-modal-import-instance-launcher-path-add = Lägg till startprogram-sökväg
@@ -853,11 +894,13 @@ files-conflict-modal-header = Extraherings-lista
 files-conflict-modal-warning-header = Filer kommer att skrivas över
 files-create-modal-placeholder-directory = t.ex. min-mapp
 files-create-modal-placeholder-file = t.ex. config.yml
+files-delete-modal-deleting-name = Raderar "{ $name }"
 files-delete-modal-header = Radera fil
 files-delete-modal-warning-file = Den här filen kommer att permanent raderas. Den här åtgärden kan inte ångras.
 files-delete-modal-warning-folder = Den här mappen och allt sitt innehåll kommer att permanent raderas. Den här åtgärden kan inte ångras.
 files-editor-failed-to-open-title = Kunde inte öppna filen
 files-editor-find-in-file = Hitta
+files-editor-find-match-count = { $current } av { $total }
 files-editor-find-next-match = Nästa match
 files-editor-find-no-results = Inga resultat
 files-editor-find-previous-match = Föregående match
@@ -880,6 +923,7 @@ files-navbar-find-in-file = Hitta i fil
 files-navbar-new-file = Ny fil
 files-navbar-new-folder = Ny mapp
 files-navbar-search-files = Sök filer
+files-rename-modal-header = Byt namn på { $name }
 files-rename-modal-new-name-label = Nytt namn
 files-table-header-modified = Modifierad
 files-table-header-name = Namn
@@ -900,6 +944,7 @@ friends-friend-remove-friend = Ta bort vän
 friends-friend-request-sent = Vänförfrågan skickad
 friends-friend-view-profile = Visa profil
 friends-heading = Vänner
+friends-no-friends-match = Inga vänner matchar '{ $query }'
 friends-search-friends-placeholder = Sök efter vänner...
 header-category-category = Kategori
 header-category-feature = Funktion
@@ -925,6 +970,7 @@ image-viewer-editor-tool-select = Markera
 image-viewer-editor-undo = Ångra
 installation-settings-edit-installation-title = Redigera installation
 installation-settings-edit-warning-instance = Vi rekommenderar inte att du ändrar installationsinställningarna efter att du har installerat innehållet. Om du vill ändra dem bör du vara försiktig, eftersom det kan orsaka problem.
+installation-settings-loader-version = { $loader }-version
 installation-settings-repair-instance-description = Ominstallerar Minecraft-beroenden och kollationerar efter korruption. Det här kan lösa problem ifall ditt spel inte startar på grund av startprograms-relaterade fel.
 installation-settings-repair-instance-title = Reparera instans
 instance-action-create-shortcut = Skapa genväg
@@ -946,6 +992,7 @@ instance-edit-world-name = Namn
 instance-edit-world-placeholder-name = Minecraft värld
 instance-edit-world-reset-icon = Återställ ikon
 instance-edit-world-title = Redigera värld
+instance-files-adding-files = Lägger till filer ({ $completed }/{ $total })
 instance-files-save-as = Spara som...
 instance-icon-editor-background = Bakgrund
 instance-icon-editor-recents = Senaste
@@ -994,6 +1041,7 @@ instance-settings-tabs-java-label = Java och minne
 instance-settings-tabs-synced-options-creative-hotbars-disabled-in-app = Sparad kreativföremålsmenysynkronisering är avstängd i appinställningarna.
 instance-settings-tabs-synced-options-game-settings-disabled-in-app = Synkronisering av spelinställningar är avstängt i appinställningarna.
 instance-settings-tabs-synced-options-hotbars-conflict-backup-description = Versionen som byts ut kommer att säkerhetskopieras innan något ändras.
+instance-settings-tabs-synced-options-hotbars-conflict-description = { $instance } och din synkroniserad version har olika kreativföremålsmenyer. Välj vilken som ska användas mellan dina instanser.
 instance-settings-tabs-synced-options-hotbars-conflict-title = Välj kreativföremålsmenyer
 instance-settings-tabs-synced-options-hotbars-conflict-use-instance = Skriv över andra
 instance-settings-tabs-synced-options-hotbars-conflict-use-synced = Använd synkroniserad
@@ -1009,6 +1057,7 @@ instance-shared-instance-publish-review-added-label = Tillagd
 instance-shared-instance-publish-review-changes-tab = Ändringar
 instance-shared-instance-publish-review-files-tab = Filer
 instance-shared-instance-publish-review-removed-label = Borttagen
+instance-shared-instance-publish-review-storage-usage = { $used } av { $limit }
 instance-shared-instance-unavailable-access-revoked-text = Din åtkomst till den delade instansen återkallades. Den här instansen är fortfarande tillgänglig, men är inte längre länkad och kommer inte längre få uppdateringar.
 instance-shared-instance-unavailable-locked-text = Den här instansen låstes av innehållsmodereringsteamet. Den kommer inte längre få uppdateringar från primärinstansen och kan inte spelas.
 instance-shared-instance-unavailable-locked-title = Instans låst
@@ -1026,6 +1075,14 @@ instance-worlds-hardcore = Hardcore-läge
 instance-worlds-more-options = Mer alternativ
 instance-worlds-shortcut-created = Genväg skapad
 instance-worlds-world_in_use = Värld används
+instances-content-install-compatible-count =
+    { $count } { $count ->
+         [one] kompatibel
+        *[other] kompatibla
+    } { $count ->
+         [one] instans
+        *[other] instanser
+    }
 instances-content-install-existing-tab = Befintliga instanser
 instances-content-install-game-version-placeholder = Välj spelversion
 instances-content-install-header = Installera projekt
@@ -1046,6 +1103,7 @@ instances-managed-content-modal-no-results = Inga projekt matchar din sökning.
 instances-managed-content-modal-search-placeholder = Sök { $count } projekt
 instances-updater-modal-badge-current = Nuvarande
 instances-updater-modal-badge-incompatible = Inkompatibel
+instances-updater-modal-downgrade-to = Degradera till { $version }
 instances-updater-modal-header = Uppdatera version
 instances-updater-modal-header-modpack = Ändra modpackens version
 instances-updater-modal-header-switch = Ändra version
@@ -1059,6 +1117,8 @@ instances-updater-modal-no-versions = Inga versioner hittades
 instances-updater-modal-search-placeholder = Sök efter en version...
 instances-updater-modal-select-version = Välj en version för att läsa dess ändringslogg
 instances-updater-modal-show-incompatible = Visa inkompatibla
+instances-updater-modal-switch-to = Ändra till { $version }
+instances-updater-modal-update-to = Uppdatera till { $version }
 instances-updater-modal-warning-app = Att uppdatera kan förstöra din instans. Kontrollera versionernas ändringsloggar och säkerhetskopiera först.
 label-actions = Åtgärder
 label-create-failed = Skapning misslyckades
@@ -1154,6 +1214,7 @@ onboarding-checklist-title = Kom igång
 profile-bio-fallback-creator = En Modrinth-skapare
 profile-bio-fallback-user = En Modrinth-användare.
 profile-block-user-admonition-title = Är du säker på att du vill blocka den här användaren?
+profile-block-user-title = Blocka { $username }
 profile-button-block = Blockera
 profile-button-create-collection = Skapa en samling
 profile-button-create-project = Skapa ett projekt
@@ -1164,12 +1225,20 @@ profile-error-load-description = Användarprofilen kunde inte laddas in.
 profile-error-not-found = Användare hittades inte
 profile-label-badges = Märken
 profile-label-collection = Samling
+profile-label-download-count =
+    { $count ->
+         [one] nedladdning
+        *[other] nedladdningar
+    }
+profile-label-joined = Gick med
 profile-label-no-collections = Den här användaren har inga samlingar!
 profile-label-no-collections-auth-description = Du har inga samlingar än.
 profile-label-no-projects = Den här användaren har inga projekt!
 profile-label-no-projects-auth-description = Du har inga projekt än.
 profile-label-organizations = Organisationer
+profile-label-project-count = { $count } projekt
 profile-official-account = Officiellt Modrinth-konto
+profile-official-account-bio = Modrinths officiella användarkonto. Få hjälp på <support-link></support-link> eller via e-post hos <email></email>
 profile-restrict-user-reset-button = Återställ
 project-about-compatibility-environments = Stödda miljöer
 project-about-compatibility-environments-client-and-server = Klient och server
@@ -1296,6 +1365,7 @@ project-type-server-lowercase =
         *[other] servrar
     }
 project-versions-filter-channel = Kanal
+project-versions-filter-toggle-tooltip = Växla filter för { $filter }
 search-filter-dependent_project-search_placeholder = Sök efter ett projekt...
 search-filter-locked-instance = Tillhandahållet av instansen
 search-filter-locked-instance-game-version-title = Spel version är tillhandahållet av instansen
@@ -1385,6 +1455,7 @@ sharing-invite-players-modal-already-invited = Den här användaren har redan bj
 sharing-invite-players-modal-apply-button = Tillämpa
 sharing-invite-players-modal-cancel = Avbryt
 sharing-invite-players-modal-custom-expiry = Anpassat...
+sharing-invite-players-modal-custom-expiry-value = Anpassat: { $date }
 sharing-invite-players-modal-edit-invite-link = Redigera inbjudningslänk.
 sharing-invite-players-modal-edit-invite-link-title = Redigera inbjudningslänk
 sharing-invite-players-modal-expiry-in-one-day = Om 1 dag
@@ -1394,7 +1465,9 @@ sharing-invite-players-modal-expiry-in-six-hours = Om 6 timmar
 sharing-invite-players-modal-expiry-in-three-days = Om 3 dagar
 sharing-invite-players-modal-expiry-in-twelve-hours = Om 12 timmar
 sharing-invite-players-modal-expiry-label = Utgångsdatum
+sharing-invite-players-modal-friends-heading = Dina vänner – { $count }
 sharing-invite-players-modal-invite = Bjud in
+sharing-invite-players-modal-invite-expiry-description = Din inbjudningslänk går ut om { $duration }.
 sharing-invite-players-modal-invite-link-heading = Eller använd en inbjudningslänk
 sharing-invite-players-modal-link-copied-text = Inbjudningslänken har kopierats till urklippet.
 sharing-invite-players-modal-link-copied-title = Länk kopierad
@@ -1441,6 +1514,7 @@ user-profile-badge-alpha-name = Alfa-testare
 user-profile-badge-beta-about-1 = Den här användaren har varit med sedan Modrinth beta, som avslutades i februari 2022.
 user-profile-badge-beta-link = Klicka för att läsa om lanseringen av Modrinth Beta.
 user-profile-badge-beta-name = Beta-testare
+user-profile-badge-downloads-about-1 = Den här användarens projekt har sammanlagt uppnått { $download_sum } nedladdningar.
 user-profile-badge-moderator-about-1 = Den här användaren arbetar för Modrinth som en innehållsmoderator.
 user-profile-badge-moderator-name = Innehållsmoderator
 user-profile-badge-pride-about-1 = Denna användare deltog i minst en av Modrinths Pride-insamlingar för HBTQ+-communityn.

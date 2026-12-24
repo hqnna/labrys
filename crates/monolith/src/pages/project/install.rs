@@ -167,9 +167,7 @@ fn show_incompatibility_warning(target: InstallTarget, instance_id: String, reso
         current_version: None,
         initial_version: resolution.version.map(|v| v.id),
         mode: super::updater::UpdaterMode::IncompatibilityWarning,
-        warning: Some(format!(
-            "No available versions match {label}. Select a version to install anyway. Dependencies will not be installed automatically."
-        )),
+        warning: Some(fl!("app-content-install-no-compatible-versions", compatibilityLabel = label.to_string())),
     };
     let project = target.project_id.clone();
     super::updater::open(
@@ -364,17 +362,17 @@ impl Render for ModpackAlreadyInstalledModal {
         let t = cx.theme();
         let instance_id = self.instance_id.clone();
         let (target, version_id, navigate) = (self.target.clone(), self.version_id.clone(), self.navigate);
-        let start = fl!("monolith-project-install-this-modpack-is-already-installed-in").len();
         let highlight = gpui::HighlightStyle { font_weight: Some(FontWeight::MEDIUM), color: Some(t.contrast), ..Default::default() };
         ModalFrame::new(fl!("app-instance-modpack-already-installed-header"))
             .width(px(500.))
             .child(
                 div().text_color(t.secondary).child(
-                    gpui::StyledText::new(format!(
-                        "This modpack is already installed in the {} instance. Are you sure you want to duplicate it?",
-                        self.instance_name
-                    ))
-                    .with_highlights([(start..start + self.instance_name.len(), highlight)]),
+                    crate::i18n::rich_text(
+                        "modpack-already-installed",
+                        crate::i18n::rich(&fl!("app-instance-modpack-already-installed-body", instanceName = self.instance_name.to_string())),
+                        move |_| highlight,
+                        |_, _, _| {},
+                    ),
                 ),
             )
             .actions(
@@ -993,7 +991,7 @@ impl Render for ContentInstallModal {
                         .px(px(8.))
                         .text_color(t.base)
                         .child(icon_sized("box", px(20.), t.base))
-                        .child(format!("{compatible} compatible instance{}", if compatible == 1 { "" } else { "s" })),
+                        .child(fl!("instances-content-install-compatible-count", count = compatible)),
                 )
                 .child(Button::new("cancel").label(fl!("app-instance-add-server-cancel")).icon("x").kind(ButtonKind::Outlined(None)).on_click(|_, _, cx| close_modal(cx)))
                 .into_any_element(),

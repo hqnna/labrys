@@ -442,7 +442,7 @@ pub fn render(page: &mut ProjectPage, data: &Rc<Data>, id: &str, window: &mut Wi
                                 .flex()
                                 .items_center()
                                 .gap(px(4.))
-                                .when(compact != full_count, |el| el.tooltip_text(format!("{full_count} downloads")))
+                                .when(compact != full_count, |el| el.tooltip_text(fl!("monolith-project-version-downloads-tooltip", count = full_count.clone())))
                                 .child(icon_sized("download", px(20.), t.base))
                                 .child(compact),
                         ),
@@ -642,7 +642,7 @@ pub fn crumb_label(data: &Data, id: &str, view: Option<&VersionView>) -> String 
         .map(|v| v.version_number.clone())
         .or_else(|| data.versions.iter().find(|v| v.id == id).map(|v| v.version_number.clone()));
     match number {
-        Some(n) => format!("Version {n}"),
+        Some(n) => fl!("monolith-project-version-breadcrumb", version = n),
         None => fl!("version-content-version").into(),
     }
 }

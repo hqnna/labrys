@@ -73,6 +73,7 @@ app-browse-project-type-modpacks = Pacotes de mods
 app-browse-project-type-resource-packs = Pacotes de Recursos
 app-browse-project-type-servers = Servidores
 app-browse-project-type-shaders = Sombreadores
+app-content-install-no-compatible-versions = Nenhuma versão disponível corresponde a { $compatibilityLabel }. Selecione uma versão para instalar mesmo assim. As dependências não serão instaladas automaticamente.
 app-download-manager-active = Ativo
 app-download-manager-attention = Requer atenção
 app-download-manager-bulk-update-content =
@@ -105,6 +106,7 @@ app-error-state-init-open-backups-folder = Abrir pasta das cópias de segurança
 app-export-modal-description-placeholder = Insira uma descrição para o pacote de mods...
 app-export-modal-export-button = Exportar
 app-export-modal-export-complete = Exportação concluída
+app-export-modal-export-complete-description = { $name } foi exportado com sucesso.
 app-export-modal-header = Exportar pacote de mods
 app-export-modal-modpack-name-label = Nome do pacote de mods
 app-features-settings-instance-pages-title = Instâncias
@@ -158,6 +160,7 @@ app-instance-duplicate-modal-icon-customize = Personalizar
 app-instance-duplicate-modal-icon-randomize = Aleatorizar
 app-instance-duplicate-modal-icon-upload = Enviar
 app-instance-duplicate-modal-name-label = Nome
+app-instance-modpack-already-installed-body = Este pacote de mods já foi instalado na instância <bold>{ $instanceName }</bold>. Deseja mesmo duplicá-lo?
 app-instance-modpack-already-installed-create = Criar
 app-instance-modpack-already-installed-header = O pacote de mods já está instalado
 app-instance-modpack-already-installed-instance = Instância
@@ -166,6 +169,8 @@ app-instance-mods-unfreeze-content = Descongelar versão
 app-instance-share-empty-description = Você pode compartilhar esta instância com seus amigos!
 app-instance-share-empty-heading = Nenhum amigo convidado
 app-instance-share-empty-invite-friends-button = Convidar amigos
+app-instance-share-invite-modal-heading = Compartilhar { $name }
+app-instance-share-invite-modal-user-limit-reached = Esta instância já alcançou limite de usuários de { $limit }.
 app-instance-share-limit-reached-heading = Limite de instância compartilhada atingido
 app-instance-share-limit-reached-manage-button = Gerenciar instâncias compartilhadas
 app-instance-share-locked-empty-description-prefix = Você precisa conectar-se como
@@ -181,6 +186,7 @@ app-instance-share-remove-user-modal-effect-invite-again = Você pode convidá-l
 app-instance-share-remove-user-modal-effect-last-user = Este é o último usuário, o compartilhamento será desativado para esta instância
 app-instance-share-remove-user-modal-effects-label = O que acontece?
 app-instance-share-remove-user-modal-header = Revogar acesso
+app-instance-share-remove-user-modal-warning-body = Se você revogar o acesso de { $username } a esta instância compartilhada, você precisará convidá-los de novo antes que possam receber atualizações.
 app-instance-share-sign-in-button = Iniciar sessão
 app-instance-share-unable-to-connect-description = O serviço de instâncias compartilhadas não está acessível no momento, tente novamente mais tarde
 app-instance-share-unable-to-connect-heading = Não foi possível conectar
@@ -205,6 +211,7 @@ app-instance-tab-share = Compartilhar
 app-instance-worlds-browse-servers = Explorar servidores
 app-instance-worlds-delete-world-modal-delete-button = Excluir mundo
 app-instance-worlds-delete-world-modal-warning-body = Este mundo será permanentemente excluído desta instância. Esta ação não pode ser desfeita.
+app-instance-worlds-delete-world-modal-warning-header = Excluindo { $name }
 app-instance-worlds-filter-online = Ativo
 app-instance-worlds-filter-vanilla = Jogo padrão
 app-instance-worlds-no-servers-description = Adicione um servidor pelo seu endereço ou navegue pelos servidores para começar.
@@ -212,6 +219,17 @@ app-instance-worlds-no-servers-heading = Nenhum servidor adicionado
 app-instance-worlds-no-worlds-description = Os mundos para um jogador que você criar nesta instância aparecerão aqui.
 app-instance-worlds-no-worlds-heading = Sem mundos ainda
 app-instance-worlds-remove-server-modal-remove-button = Remover servidor
+app-instance-worlds-remove-server-modal-warning-header = Removendo { $name }
+app-instance-worlds-search-servers-placeholder =
+    Buscar { $count ->
+         [one] { $count } servidor
+        *[other] { $count } servidores
+    }...
+app-instance-worlds-search-worlds-placeholder =
+    Buscar { $count ->
+         [one] { $count } mundo
+        *[other] { $count } mundos
+    }...
 app-instance-worlds-tab-worlds = Mundos
 app-java-detection-cancel = Cancelar
 app-java-detection-columns-actions = Ações
@@ -264,6 +282,12 @@ app-modal-install-to-play-header = Instale para jogar
 app-modal-install-to-play-install-anyway = Instalar mesmo assim
 app-modal-install-to-play-install-button = Instalar
 app-modal-install-to-play-invite-warning = Este convite foi criado por outro usuário do Modrinth, não pelo próprio Modrinth. Só aceite convites de pessoas que você confia.
+app-modal-install-to-play-mod-count =
+    { $count ->
+         [0] Nenhum mod
+         [one] { $count } mod
+        *[other] { $count } mods
+    }
 app-modal-install-to-play-report-reason = Qual regra esta instância viola?
 app-modal-install-to-play-report-shared-instance-header = Denunciar instância compartilhada
 app-modal-install-to-play-report-submitted = Denúncia enviada
@@ -303,6 +327,7 @@ app-project-version-download-in-browser = Baixar no navegador
 app-project-version-installing = Instalando
 app-screenshots-copied = Copiado
 app-screenshots-copy = Copiar imagem
+app-screenshots-delete-description = Deletar permanentemente { $name }? Essa ação não pode ser desfeita.
 app-screenshots-delete-title = Excluir captura de tela
 app-screenshots-edit = Editar captura de tela
 app-screenshots-empty-description = Capturas de tela que você fez em jogo vão aparecer aqui.
@@ -325,8 +350,20 @@ app-screenshots-more-actions = Mais ações
 app-screenshots-no-results-description = Tente uma pesquisa diferente ou filtre.
 app-screenshots-no-results-heading = Sem capturas de tela correspondentes
 app-screenshots-search-label = Buscar capturas de tela
+app-screenshots-search-placeholder =
+    Buscar { $count ->
+         [one] { $count } captura de tela
+        *[other] { $count } capturas de tela
+    }...
+app-screenshots-selection-delete-description =
+    Excluir { $count ->
+         [one] { $count } captura de tela
+        *[other] { $count }capturas de tela
+    }? Essa ação não pode ser desfeita.
 app-screenshots-selection-delete-title = Excluir capturas de tela selecionadas
 app-screenshots-selection-export-zip = Exportar ZIP
+app-screenshots-selection-global-export-filename = Capturas de Monolith.zip
+app-screenshots-selection-instance-export-filename = Capturas de { $instance }.zip
 app-screenshots-show-in-folder = Mostrar na pasta
 app-screenshots-sort-date = Data da captura
 app-screenshots-sort-name = Nome
@@ -887,6 +924,7 @@ browse-advanced-filters-persistence-note = Salvo entre sessões de navegação
 browse-filters-advanced = Avançado
 browse-filters-exclude = Excluir { $option }
 browse-filters-more = Mais
+browse-filters-remove = Remover { $option }
 browse-filters-unlock = Desbloquear
 browse-no-results = Sem resultados encontrados para sua busca!
 browse-offline = Você está offline. Conecte a internet para navegar no Modrinth!
@@ -946,15 +984,30 @@ content-card-uploaded-file = Arquivo enviado
 content-confirm-unlink-header = Desvincular pacote de mods
 content-confirm-unlink-unlink-button = Desvincular
 content-dependency-warning-deleting-label = Excluindo
+content-diff-modal-added-count = { $count } adicionado
+content-diff-modal-config-file-count =
+    { $count ->
+         [one] { $count } arquivo de configuração
+        *[other] { $count } arquivos de configuração
+    }
 content-diff-modal-config-files-updated = Arquivos de Configuração
 content-diff-modal-diff-type-removed-disabled = Removido (desativado)
 content-diff-modal-diff-type-updated = Atualizado
+content-diff-modal-file-count =
+    { $count ->
+         [one] { $count } arquivo
+        *[other] { $count } arquivos
+    }
 content-diff-modal-game-version-updated = Versão do jogo
 content-diff-modal-instance-folder = Pasta da instância
 content-diff-modal-modpack-linked = Pacote de mods vinculado
 content-diff-modal-modpack-unlinked = Pacote de mods não vinculado
 content-diff-modal-no-content-changes = Nenhuma alteração de conteúdo
+content-diff-modal-removed-count = { $count } removido
+content-diff-modal-removed-disabled-count = { $count } removido (desativado)
 content-diff-modal-unknown-project = Desconhecido
+content-diff-modal-updated-count = { $count } atualizado
+content-groups-delete-description = O conteúdo em "{ $name }" será desagrupado. Nada será removido da sua instância.
 content-groups-rename = Renomear grupo
 content-inline-backup-backing-up = Criando cópia de segurança...
 content-inline-backup-backup-complete = Cópia de segurança criada com sucesso
@@ -965,6 +1018,7 @@ content-managed-card-provided-by = Fornecido por
 content-managed-card-settings = Configurações de instalação
 content-managed-card-summary-no-provided-content = Nenhum conteúdo fornecido
 content-managed-card-switch-version = Trocar versão
+content-managed-card-updated = Atualizado { $time }
 content-managed-card-updating = Atualizando...
 content-managed-card-view-content = Ver conteúdo
 content-metadata-filter-category = Categoria
@@ -1029,6 +1083,11 @@ content-selection-bar-selected-count-simple =
         *[other] selecionados
     }
 creation-flow-button-import = Importar
+creation-flow-button-import-instances =
+    Importar { $count ->
+         [one] { $count } instância
+        *[other] { $count } instâncias
+    }
 creation-flow-modal-custom-setup-game-version-placeholder = Selecionar versão de jogo
 creation-flow-modal-custom-setup-icon-customize = Personalizar
 creation-flow-modal-custom-setup-icon-randomize = Aleatorizar
@@ -1042,6 +1101,7 @@ creation-flow-modal-custom-setup-loader-version-type-stable = Estável
 creation-flow-modal-custom-setup-name-label = Nome
 creation-flow-modal-custom-setup-name-placeholder = Insira nome da instância
 creation-flow-modal-import-instance-action-add = Adicionar
+creation-flow-modal-import-instance-custom-launcher-name = Personalizado ({ $pathName })
 creation-flow-modal-import-instance-detecting-launcher-instances = Detectando instâncias do launcher...
 creation-flow-modal-import-instance-launcher-instances-title = Instâncias do Launcher
 creation-flow-modal-import-instance-launcher-path-add = Adicionar caminho do launcher
@@ -1060,6 +1120,26 @@ creation-flow-modal-setup-type-option-modpack-base-title = Comece com um mod ou 
 creation-flow-modal-setup-type-option-upload-modpack-description = Instale um pacote de mods a partir de um arquivo .mrpack no seu dispositivo.
 creation-flow-modal-setup-type-option-upload-modpack-title = Envie um pacote de mods
 creation-flow-modal-setup-type-title-instance = Selecione o tipo de instância
+duration-days =
+    { $count ->
+         [one] { $count } dia
+        *[other] { $count } dias
+    }
+duration-hours =
+    { $count ->
+         [one] { $count } hora
+        *[other] { $count } horas
+    }
+duration-minutes =
+    { $count ->
+         [one] { $count } minuto
+        *[other] { $count } minutos
+    }
+duration-seconds =
+    { $count ->
+         [one] { $count } segundo
+        *[other] { $count } segundos
+    }
 external-files-permissions-card-editor-proof-image-remove = Remover imagem
 external-files-permissions-card-remove-group = Excluir grupo
 external-files-permissions-card-updated-by-moderator = Moderador
@@ -1069,11 +1149,13 @@ files-conflict-modal-header = Resumo da extração
 files-conflict-modal-warning-header = Os arquivos serão sobrescritos
 files-create-modal-placeholder-directory = ex.: minha-pasta
 files-create-modal-placeholder-file = ex.: config.yml
+files-delete-modal-deleting-name = Excluindo "{ $name }"
 files-delete-modal-header = Excluir arquivo
 files-delete-modal-warning-file = Este arquivo será excluído permanentemente. Esta ação não pode ser desfeita.
 files-delete-modal-warning-folder = Esta pasta e todo seu conteúdo será excluído permanentemente. Esta ação não pode ser desfeita.
 files-editor-failed-to-open-title = Falha ao abrir o arquivo
 files-editor-find-in-file = Localizar
+files-editor-find-match-count = { $current } de { $total }
 files-editor-find-next-match = Próximo resultado
 files-editor-find-no-results = Nenhum resultado
 files-editor-find-previous-match = Resultado anterior
@@ -1098,6 +1180,7 @@ files-navbar-more-create-options = Mais maneiras de adicionar arquivos
 files-navbar-new-file = Novo arquivo
 files-navbar-new-folder = Nova pasta
 files-navbar-search-files = Buscar arquivos
+files-rename-modal-header = Renomear { $name }
 files-rename-modal-new-name-label = Novo nome
 files-row-parent-folder = Pasta parente
 files-table-header-modified = Modificado
@@ -1118,6 +1201,7 @@ friends-add-friend-heading = Continue em contato com seus amigos
 friends-add-friend-helper = Pesquise pelo nome de usuário deles no Modrinth, que pode diferir do usado no Minecraft.
 friends-add-friend-inline-no-results = Nenhum usuário encontrado
 friends-add-friend-inline-placeholder = Nome de usuário do Modrinth
+friends-add-friend-inline-remove-user = Remover { $username }
 friends-add-friend-inline-send-short = Enviar
 friends-add-friend-title = Adicionar amigo
 friends-friend-cancel-request = Cancelar pedido
@@ -1125,15 +1209,21 @@ friends-friend-ignore-request = Ignorar
 friends-friend-remove-friend = Remover amigo
 friends-friend-request-received = Deseja ser amigo
 friends-friend-request-sent = Pedido de amizade enviado
+friends-friend-status-last-online = Última vez ativo { $time }
 friends-friend-status-offline = Inativo
 friends-friend-status-online = Ativo
+friends-friend-status-playing = Jogando { $instance }
 friends-friend-view-profile = Ver perfil
 friends-heading = Amigos
 friends-heading-active = Jogando
 friends-heading-pending = Enviado
 friends-heading-requests = Solicitações
+friends-no-friends-match = Nenhum amigo corresponde a "{ $query }"
+friends-profile-card-friends-since = Amigos desde { $date }
+friends-profile-card-joined = Entrou no Modrinth em { $date }
 friends-search-friends-placeholder = Buscar amigos...
 grouping-collapse = Recolher grupo
+grouping-default-name = Grupo { $number }
 grouping-expand = Expandir grupo
 grouping-group = Grupo
 grouping-move-down = Mover grupo para baixo
@@ -1180,6 +1270,7 @@ image-viewer-editor-zoom-fit-workspace = Ajustar ao espaço de trabalho
 input-search-game-version-placeholder = Buscar versão do jogo...
 installation-settings-edit-installation-title = Editar instalação
 installation-settings-edit-warning-instance = Não recomendamos editar as configurações da sua instalação após instalar conteúdo. Se quiser editá-las, tenha cuidado, pois, isso pode causar problemas.
+installation-settings-loader-version = Versão do { $loader }
 installation-settings-repair-instance-description = Reinstala as dependências do Minecraft e verifica se há corrupção. Isso pode resolver problemas caso o jogo não esteja iniciando devido a erros relacionados ao launcher.
 installation-settings-repair-instance-title = Reparar instância
 instance-action-create-shortcut = Criar atalho
@@ -1201,6 +1292,7 @@ instance-edit-world-name = Nome
 instance-edit-world-placeholder-name = Mundo de Minecraft
 instance-edit-world-reset-icon = Redefinir ícone
 instance-edit-world-title = Editar mundo
+instance-files-adding-files = Adicionando arquivos ({ $completed }/{ $total })
 instance-files-save-as = Salvar como...
 instance-icon-editor-background = Plano de fundo
 instance-icon-editor-description = Misture e combine elementos para criar um ícone personalizado.
@@ -1262,6 +1354,7 @@ instance-settings-tabs-installation = Instalação
 instance-settings-tabs-java-enter-environment-variables = Insira as variáveis ​​de ambiente...
 instance-settings-tabs-java-java-installation = Instalação do Java
 instance-settings-tabs-java-label = Java e memória
+instance-settings-tabs-java-recommended-java-version = O Java { $version } é recomendado para a versão do Minecraft desta instância.
 instance-settings-tabs-java-settings-heading = Configurações do Java e memória
 instance-settings-tabs-sandbox = Ambiente isolado
 instance-settings-tabs-sandbox-settings-heading = Configurações do ambiente isolado
@@ -1270,6 +1363,7 @@ instance-settings-tabs-synced-options-creative-hotbars-disabled-in-app = A sincr
 instance-settings-tabs-synced-options-game-settings-disabled-in-app = A sincronização das configurações do jogo está desativada nas configurações do aplicativo.
 instance-settings-tabs-synced-options-heading = Sincronizando configurações
 instance-settings-tabs-synced-options-hotbars-conflict-backup-description = A versão que está sendo substituída será salva em uma cópia de segurança antes de qualquer alteração.
+instance-settings-tabs-synced-options-hotbars-conflict-description = { $instance } e a versão sincronizada têm barras de atalhos criativas diferentes. Escolha qual usar em todas as suas instâncias.
 instance-settings-tabs-synced-options-hotbars-conflict-title = Escolher barras rápidas do criativo
 instance-settings-tabs-synced-options-hotbars-conflict-use-instance = Sobrescrever outras
 instance-settings-tabs-synced-options-hotbars-conflict-use-synced = Usar sincronizado
@@ -1323,7 +1417,9 @@ instance-shared-instance-publish-review-files-description = Você também pode i
 instance-shared-instance-publish-review-files-tab = Arquivos
 instance-shared-instance-publish-review-header = Publicar atualização
 instance-shared-instance-publish-review-removed-label = Removido
+instance-shared-instance-publish-review-storage-over-limit = { $size } acima do limite. Desmarque alguns arquivos para enviar esta atualização.
 instance-shared-instance-publish-review-storage-title = Débito de armazenamento
+instance-shared-instance-publish-review-storage-usage = { $used } de { $limit }
 instance-shared-instance-unavailable-access-revoked-text = Seu acesso a esta instância compartilhada foi revogado. Ela ainda está disponível, mas não está mais vinculada e não receberá mais atualizações.
 instance-shared-instance-unavailable-locked-owner-text = A instância compartilhada foi bloqueada pela equipe de Moderação de Conteúdo. Você não tem mais permissão para enviar atualizações ou compartilhar esta instância novamente.
 instance-shared-instance-unavailable-locked-owner-title = Instância não pode mais ser compartilhada
@@ -1345,6 +1441,12 @@ instance-worlds-hardcore = Modo intenso
 instance-worlds-more-options = Mais opções
 instance-worlds-shortcut-created = Atalho criado
 instance-worlds-world_in_use = Mundo em uso
+instances-content-install-compatible-count =
+    { $count ->
+         [0] Nenhuma instância compatível
+         [one] { $count } instância compatível
+        *[other] { $count } instâncias compatíveis
+    }{" "}
 instances-content-install-existing-tab = Instância existente
 instances-content-install-game-version-placeholder = Selecionar versão do jogo
 instances-content-install-header = Instalar projeto
@@ -1372,6 +1474,7 @@ instances-managed-content-modal-search-placeholder =
     }
 instances-updater-modal-badge-current = Atual
 instances-updater-modal-badge-incompatible = Incompatível
+instances-updater-modal-downgrade-to = Voltar para a { $version }
 instances-updater-modal-header = Atualizar versão
 instances-updater-modal-header-modpack = Alterar a versão do pacote de mods
 instances-updater-modal-header-switch = Trocar versão
@@ -1386,6 +1489,8 @@ instances-updater-modal-no-versions = Nenhuma versão encontrada
 instances-updater-modal-search-placeholder = Buscando versão...
 instances-updater-modal-select-version = Selecione a versão para ver seu registro de alteração
 instances-updater-modal-show-incompatible = Exibir incompatíveis
+instances-updater-modal-switch-to = Trocar para { $version }
+instances-updater-modal-update-to = Atualizar para { $version }
 instances-updater-modal-warning-app = Atualizar pode quebrar sua instância. Verifique os registros de alterações da versão e faça uma cópia de segurança primeiro.
 label-actions = Ações
 label-create-failed = Falha na criação
@@ -1400,6 +1505,12 @@ label-extract-failed = Falha na extração
 label-game-version = Versão do jogo
 label-installation-info = Informações de instalação
 label-installing = Instalando...
+label-item-count =
+    { $count ->
+         [0] Nenhum item
+         [one] { $count } item
+        *[other] { $count } itens
+    }
 label-loading = Carregando...
 label-move-failed = Falha ao mover
 label-no-results-found = Nenhum resultado encontrado
@@ -1473,6 +1584,8 @@ notification-error-title = Ocorreu um erro
 notifications-actor-unknown = Alguém
 notifications-close = Fechar
 notifications-dismiss = Descartar notificação
+notifications-instance-quarantined-body = A sua instância compartilhada "<entity>{ $entity }</entity>" foi bloqueada pela equipe de moderação do Modrinth.
+notifications-instance-quarantined-member-body = A instância compartilhada "<entity>{ $entity }</entity>" foi bloqueada pela equipe de moderação do Modrinth.
 notifications-invite-review = Revisar
 omorphia-component-badge-label-listed = Público
 omorphia-component-badge-label-private = Privado
@@ -1485,6 +1598,7 @@ onboarding-checklist-title = Começando
 profile-bio-fallback-creator = Um criador Modrinth.
 profile-bio-fallback-user = Um usuário do Modrinth.
 profile-block-user-admonition-title = Deseja mesmo bloquear este usuário?
+profile-block-user-title = Bloquear { $username }
 profile-button-block = Bloquear
 profile-button-create-collection = Criar coleção
 profile-button-create-project = Criar projeto
@@ -1495,12 +1609,19 @@ profile-error-load-description = O perfil do usuário não pôde ser carregado.
 profile-error-not-found = Usuário não encontrado
 profile-label-badges = Emblemas
 profile-label-collection = Coleção
+profile-label-joined = Entrou
 profile-label-no-collections = Este usuário não tem coleções!
 profile-label-no-collections-auth-description = Você ainda não tem nenhuma coleção.
 profile-label-no-projects = Este usuário não tem projetos!
 profile-label-no-projects-auth-description = Você ainda não tem projetos.
 profile-label-organizations = Organizações
+profile-label-project-count =
+    { $count ->
+         [one] projeto
+        *[other] projetos
+    }
 profile-official-account = Conta oficial do Modrinth
+profile-official-account-bio = Conta oficial do Modrinth. Obtenha suporte em<support-link></support-link> ou por e-mail via <email></email>
 profile-restrict-user-reset-button = Redefinir
 project-about-compatibility-environments = Ambientes suportados
 project-about-compatibility-environments-client-and-server = Cliente e servidor
@@ -1633,6 +1754,7 @@ project-type-shader-lowercase =
         *[other] sombreadores
     }
 project-versions-filter-channel = Canal
+project-versions-filter-toggle-tooltip = Alternar filtro para { $filter }
 project-versions-search-placeholder =
     Buscar { $count ->
          [one] versão
@@ -1742,6 +1864,7 @@ sharing-invite-players-modal-already-invited = Este usuário já foi convidado.
 sharing-invite-players-modal-apply-button = Aplicar
 sharing-invite-players-modal-cancel = Cancelar
 sharing-invite-players-modal-custom-expiry = Personalizado...
+sharing-invite-players-modal-custom-expiry-value = Personalizado: { $date }
 sharing-invite-players-modal-edit-invite-link = Editar link de convite.
 sharing-invite-players-modal-edit-invite-link-title = Editar link de convite
 sharing-invite-players-modal-expiry-in-one-day = Em 1 dia
@@ -1751,7 +1874,9 @@ sharing-invite-players-modal-expiry-in-six-hours = Em 6 horas
 sharing-invite-players-modal-expiry-in-three-days = Em 3 dias
 sharing-invite-players-modal-expiry-in-twelve-hours = Em 12 horas
 sharing-invite-players-modal-expiry-label = Data de expiração
+sharing-invite-players-modal-friends-heading = Seus amigos - { $count }
 sharing-invite-players-modal-invite = Convidar
+sharing-invite-players-modal-invite-expiry-description = Seu link de convite expira em { $duration }.
 sharing-invite-players-modal-invite-link-heading = Ou use um link de convite
 sharing-invite-players-modal-link-copied-text = O link de convite foi copiado para a sua área de transferência.
 sharing-invite-players-modal-link-copied-title = Link copiado
@@ -1762,6 +1887,7 @@ sharing-invite-players-modal-save-button = Salvar
 sharing-invite-players-modal-search-placeholder = Insira o nome de usuário do Modrinth
 sharing-invite-players-modal-update-invite-link-failed-title = Falha ao atualizar o link de convite
 sharing-invite-players-toast-accept = Aceitar
+sort-menu-current-mode = Organizar por: { $field }, { $direction }
 sort-menu-direction-numeric-ascending = Menor primeiro
 sort-menu-direction-numeric-descending = Maior primeiro
 tag-category-512x- = 512x ou superior
@@ -1806,6 +1932,7 @@ user-profile-badge-alpha-name = Testador Alfa
 user-profile-badge-beta-about-1 = Este usuário está presente desde a versão beta do Modrinth, que terminou em fevereiro de 2022.
 user-profile-badge-beta-link = Clique aqui para ler sobre o lançamento do Modrinth Beta.
 user-profile-badge-beta-name = Testador Beta
+user-profile-badge-downloads-about-1 = Os projetos deste usuário alcançaram coletivamente { $download_sum } downloads.
 user-profile-badge-early-datapack-adopter-about-1 = Este usuário nos ajudou a testar projetos de pacotes de dados no Modrinth antes de seu lançamento em janeiro de 2023.
 user-profile-badge-early-datapack-adopter-name = Adotante inicial dos pacotes de dados
 user-profile-badge-early-modpack-adopter-about-1 = Este usuário nos ajudou a testar projetos de pacote de mods no Modrinth antes de os lançarmos em maio de 2022.

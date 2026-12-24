@@ -929,8 +929,7 @@ impl FilesTab {
                     t.surface_1_5
                 };
                 let size = if item.is_dir {
-                    let n = item.count.unwrap_or(0);
-                    format!("{n} item{}", if n == 1 { "" } else { "s" })
+                    fl!("label-item-count", count = item.count.unwrap_or(0))
                 } else {
                     item.size.map(format_bytes).unwrap_or_default()
                 };
@@ -1116,7 +1115,7 @@ impl FilesTab {
         };
         let find = editor.find.as_ref().map(|find| {
             let status = if !find.matches.is_empty() {
-                format!("{} of {}", find.current + 1, find.matches.len())
+                fl!("files-editor-find-match-count", current = (find.current + 1), total = find.matches.len())
             } else if !find.query.read(cx).text().is_empty() {
                 fl!("files-editor-find-no-results").into()
             } else {
@@ -1256,7 +1255,7 @@ impl FilesTab {
                     .px(px(8.))
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(t.contrast)
-                    .child(format!("Adding files ({done}/{total})"))
+                    .child(fl!("instance-files-adding-files", completed = done, total = total))
                     .into_any_element(),
                 div().into_any_element(),
                 cx,
@@ -1276,7 +1275,7 @@ impl FilesTab {
                 .flex()
                 .items_center()
                 .gap(px(2.))
-                .child(div().px(px(16.)).font_weight(FontWeight::SEMIBOLD).text_color(t.contrast).child(format!("{count} selected")))
+                .child(div().px(px(16.)).font_weight(FontWeight::SEMIBOLD).text_color(t.contrast).child(fl!("content-selection-bar-selected-count-simple", count = count)))
                 .child(div().mx(px(4.)).w(px(1.)).h(px(24.)).bg(t.surface_5))
                 .child(
                     Button::new("files-clear")
@@ -1408,13 +1407,12 @@ impl NameModal {
     }
 
     fn create(dir: bool, tab: gpui::WeakEntity<FilesTab>, cx: &mut App) {
-        let kind = if dir { "folder" } else { "file" };
         Self::open(
-            format!("Create a {kind}"),
+            if dir { fl!("monolith-instance-files-create-folder-header") } else { fl!("monolith-instance-files-create-file-header") },
             fl!("files-validation-name-label"),
             &if dir { fl!("files-create-modal-placeholder-directory") } else { fl!("files-create-modal-placeholder-file") },
             "",
-            (format!("Create {kind}"), "plus"),
+            (if dir { fl!("monolith-instance-files-create-folder-button") } else { fl!("monolith-instance-files-create-file-button") }, "plus"),
             dir,
             move |name, cx| {
                 let _ = tab.update(cx, |this, cx| this.create(dir, name, cx));
@@ -1426,7 +1424,7 @@ impl NameModal {
     fn rename(item: FileItem, tab: gpui::WeakEntity<FilesTab>, cx: &mut App) {
         let dir = item.is_dir;
         Self::open(
-            format!("Rename {}", item.name),
+            fl!("files-rename-modal-header", name = item.name.clone()),
             fl!("files-rename-modal-new-name-label"),
             "",
             &item.name.clone(),
@@ -1620,7 +1618,7 @@ impl Render for DeleteModal {
     fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
         let (header, warning) = match self.items.as_slice() {
             [item] => (
-                format!("Deleting \"{}\"", item.name),
+                fl!("files-delete-modal-deleting-name", name = item.name.clone()),
                 if item.is_dir {
                     fl!("files-delete-modal-warning-folder")
                 } else {
@@ -1628,8 +1626,8 @@ impl Render for DeleteModal {
                 },
             ),
             items => (
-                format!("Deleting {} items", items.len()),
-                fl!("monolith-instance-files-these-items-will-be-permanently-deleted").to_string(),
+                fl!("monolith-instance-files-deleting-items", count = items.len()),
+                fl!("monolith-instance-files-these-items-will-be-permanently-deleted"),
             ),
         };
         ModalFrame::new(fl!("files-delete-modal-header"))
@@ -1745,7 +1743,7 @@ impl Render for ExtractConflictModal {
                     .child(
                         Admonition::new(AdmonitionKind::Warning)
                             .header(fl!("files-conflict-modal-warning-header"))
-                            .child(format!("{} file(s) already exist and will be replaced.", self.conflicts.len())),
+                            .child(fl!("monolith-instance-files-conflicts-replaced", count = self.conflicts.len())),
                     )
                     .child(
                         div()
@@ -1759,7 +1757,7 @@ impl Render for ExtractConflictModal {
                             .text_size(px(13.))
                             .text_color(t.secondary)
                             .children(shown)
-                            .when(more > 0, |el| el.child(format!("… and {more} more"))),
+                            .when(more > 0, |el| el.child(fl!("monolith-instance-files-and-more", count = more))),
                     ),
             )
             .actions(

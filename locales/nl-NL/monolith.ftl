@@ -71,6 +71,7 @@ app-browse-hide-installed-modpacks = Verberg al geïnstalleerd
 app-browse-project-type-data-packs = Datapacks
 app-browse-project-type-plugins = Plug-ins
 app-browse-project-type-resource-packs = Bronpakketten
+app-content-install-no-compatible-versions = Er zijn geen beschikbare versies die overeenkomen met { $compatibilityLabel }. Selecteer toch een versie om te installeren. Afhankelijkheden worden niet automatisch geïnstalleerd.
 app-download-manager-active = Actief
 app-download-manager-attention = Heeft aandacht nodig
 app-download-manager-bulk-update-content =
@@ -102,6 +103,7 @@ app-error-state-init-open-backups-folder = Open back-up-map
 app-export-modal-description-placeholder = Voeg modpack beschrijving in...
 app-export-modal-export-button = Exporteer
 app-export-modal-export-complete = Exporteren voltooid
+app-export-modal-export-complete-description = { $name } is succesvol geëxporteerd.
 app-export-modal-header = Exporteer modpack
 app-export-modal-modpack-name-label = Naam van modpack
 app-features-settings-instance-pages-title = Instanties
@@ -151,6 +153,7 @@ app-instance-card-installing = Installeren...
 app-instance-confirm-delete-header = Verwijder instantie
 app-instance-duplicate-modal-icon-customize = Pas aan
 app-instance-duplicate-modal-name-label = Naam
+app-instance-modpack-already-installed-body = Dit modpakket is al geïnstalleerd in de <bold>{ $instanceName }</bold> instantie. Weet je zeker dat je het wil dupliceren?
 app-instance-modpack-already-installed-create = Maak
 app-instance-modpack-already-installed-header = Modpack is al geïnstalleerd
 app-instance-modpack-already-installed-instance = Instantie
@@ -159,6 +162,8 @@ app-instance-mods-unfreeze-content = Ontgrendel versie
 app-instance-share-empty-description = Je kunt deze instantie met je vrienden delen!
 app-instance-share-empty-heading = Geen vrienden uitgenodigd
 app-instance-share-empty-invite-friends-button = Vrienden uitnodigen
+app-instance-share-invite-modal-heading = { $name } delen
+app-instance-share-invite-modal-user-limit-reached = Deze instantie heeft de limiet van { $limit } gebruikers bereikt.
 app-instance-share-limit-reached-heading = Limiet voor gedeelde instanties bereikt
 app-instance-share-limit-reached-manage-button = Beheer gedeelde instanties
 app-instance-share-locked-empty-description-prefix = Je moet je aanmelden als
@@ -174,6 +179,7 @@ app-instance-share-remove-user-modal-effect-invite-again = Je kunt ze later opni
 app-instance-share-remove-user-modal-effect-last-user = Dit is de laatste gebruiker; delen wordt voor deze instantie uitgeschakeld
 app-instance-share-remove-user-modal-effects-label = Wat gebeurt er dan?
 app-instance-share-remove-user-modal-header = Toegang intrekken
+app-instance-share-remove-user-modal-warning-body = Als je de toegang van { $username } tot deze gedeelde instantie intrekt, moet je die persoon opnieuw uitnodigen voordat die updates kunnen ontvangen.
 app-instance-share-sign-in-button = Aanmelden
 app-instance-share-unable-to-connect-description = De dienst voor gedeelde instanties is momenteel niet beschikbaar, probeer het later nog eens
 app-instance-share-unable-to-connect-heading = Kan geen verbinding maken
@@ -195,9 +201,12 @@ app-instance-tab-share = Delen
 app-instance-worlds-browse-servers = Zoek servers
 app-instance-worlds-delete-world-modal-delete-button = Wereld verwijderen
 app-instance-worlds-delete-world-modal-warning-body = Deze wereld wordt definitief uit deze instantie verwijderd. Deze actie kan niet ongedaan worden gemaakt.
+app-instance-worlds-delete-world-modal-warning-header = { $name } verwijderen
 app-instance-worlds-no-servers-heading = Geen servers toegevoegd
 app-instance-worlds-no-worlds-heading = Nog geen werelden
 app-instance-worlds-remove-server-modal-remove-button = Server verwijderen
+app-instance-worlds-remove-server-modal-warning-header = { $name } verwijderen
+app-instance-worlds-search-servers-placeholder = Zoek { $count } servers...
 app-instance-worlds-tab-worlds = Werelden
 app-java-detection-cancel = Annuleren
 app-java-detection-columns-actions = Acties
@@ -241,6 +250,11 @@ app-modal-install-to-play-header = Installeer om te spelen
 app-modal-install-to-play-install-anyway = Toch installeren
 app-modal-install-to-play-install-button = Installeer
 app-modal-install-to-play-invite-warning = Deze uitnodiging is aangemaakt door een andere Modrinth-gebruiker, niet door Modrinth zelf. Accepteer alleen uitnodigingen van mensen die je vertrouwt.
+app-modal-install-to-play-mod-count =
+    { $count ->
+         [one] { $count } mod
+        *[other] { $count } mods
+    }
 app-modal-install-to-play-report-reason = Welke regel wordt in deze instantie overtreden?
 app-modal-install-to-play-report-shared-instance-header = Gedeelde instantie melden
 app-modal-install-to-play-report-submitted = Melding ingediend
@@ -279,6 +293,7 @@ app-project-version-download-in-browser = Downloaden in de browser
 app-project-version-installing = Wordt geïnstalleerd
 app-screenshots-copied = Gekopieerd
 app-screenshots-copy = Afbeelding kopiëren
+app-screenshots-delete-description = { $name }permanent verwijderen? Deze actie kan niet ongedaan worden gemaakt.
 app-screenshots-delete-title = Schermafbeelding verwijderen
 app-screenshots-edit = Schermafbeelding bewerken
 app-screenshots-empty-description = Schermafbeeldingen die je in het spel neemt worden hier getoond.
@@ -301,6 +316,11 @@ app-screenshots-more-actions = Meer acties
 app-screenshots-no-results-description = Probeer een andere zoekterm of filter.
 app-screenshots-no-results-heading = Geen overeenkomende schermafbeeldingen
 app-screenshots-search-label = Zoek screenshots
+app-screenshots-selection-delete-description =
+    Verwijder { $count ->
+         [one] { $count } screenshot
+        *[other] { $count } screenshots
+    }Deze actie kan niet ongedaan worden gemaakt.
 app-screenshots-selection-delete-title = Verwijder geselecteerde schermafbeeldingen
 app-screenshots-selection-export-zip = Exporteer ZIP
 app-screenshots-show-in-folder = Toon in map
@@ -850,15 +870,29 @@ content-card-uploaded-file = Geüpload bestand
 content-confirm-unlink-header = Ontkoppel modpack
 content-confirm-unlink-unlink-button = Ontkoppel
 content-dependency-warning-deleting-label = Aan het verwijderen
+content-diff-modal-added-count = { $count } toegevoegd
+content-diff-modal-config-file-count =
+    { $count ->
+         [one] { $count } configuratiebestand
+        *[other] { $count } configuratiebestanden
+    }
 content-diff-modal-config-files-updated = Configuratiebestanden
 content-diff-modal-diff-type-removed-disabled = Verwijderd (uitgeschakeld)
 content-diff-modal-diff-type-updated = Geüpdate
+content-diff-modal-file-count =
+    { $count ->
+         [one] { $count } bestand
+        *[other] { $count } bestanden
+    }
 content-diff-modal-game-version-updated = Spelversie
 content-diff-modal-instance-folder = Instantie map
 content-diff-modal-modpack-linked = Gekoppeld modpack
 content-diff-modal-modpack-unlinked = Niet-gekoppeld modpack
 content-diff-modal-no-content-changes = Geen inhoudelijke wijzigingen
+content-diff-modal-removed-count = { $count } verwijderd
+content-diff-modal-removed-disabled-count = { $count } verwijderd (uitgeschakeld)
 content-diff-modal-unknown-project = Onbekend
+content-diff-modal-updated-count = { $count } bijgewerkt
 content-inline-backup-backing-up = Backup aan het maken...
 content-inline-backup-backup-complete = Back-up succesvol aangemaakt
 content-inline-backup-backup-failed = Maken van back-up is mislukt. Je kan wel verdergaan.
@@ -868,6 +902,7 @@ content-managed-card-provided-by = Aangeboden door
 content-managed-card-settings = Installatie-instellingen
 content-managed-card-summary-no-provided-content = Geen opgegeven inhoud
 content-managed-card-switch-version = Versie wijzigen
+content-managed-card-updated = Geüpdatet op { $time }
 content-managed-card-updating = Bezig met bijwerken...
 content-managed-card-view-content = Bekijk inhoud
 content-metadata-filter-environment = Omgeving
@@ -887,6 +922,11 @@ content-selection-bar-all-already-disabled = Alle geselecteerde inhoud is al uit
 content-selection-bar-all-already-enabled = Alle geselecteerde inhoud is al ingeschakeld
 content-selection-bar-selected-count-simple = { $count } geselecteerd
 creation-flow-button-import = Importeren
+creation-flow-button-import-instances =
+    Importeer { $count ->
+         [one] { $count } instantie
+        *[other] { $count } instanties
+    }
 creation-flow-modal-custom-setup-game-version-placeholder = Selecteer game versie
 creation-flow-modal-custom-setup-icon-customize = Aanpassen
 creation-flow-modal-custom-setup-icon-randomize = Willekeurig
@@ -900,6 +940,7 @@ creation-flow-modal-custom-setup-loader-version-type-stable = Stabiele
 creation-flow-modal-custom-setup-name-label = Naam
 creation-flow-modal-custom-setup-name-placeholder = Naam van instantie invoeren
 creation-flow-modal-import-instance-action-add = Toevoegen
+creation-flow-modal-import-instance-custom-launcher-name = Aangepast ({ $pathName })
 creation-flow-modal-import-instance-detecting-launcher-instances = Launcher-instanties aan het detecteren...
 creation-flow-modal-import-instance-launcher-instances-title = Launcher-instanties
 creation-flow-modal-import-instance-launcher-path-add = Pad naar launcher toevoegen
@@ -926,11 +967,13 @@ files-conflict-modal-header = Samenvatting van uitpakken
 files-conflict-modal-warning-header = Bestanden worden overschreven
 files-create-modal-placeholder-directory = Bijv. mijn-map
 files-create-modal-placeholder-file = Bijv. config.yml
+files-delete-modal-deleting-name = “{ $name }” verwijderen
 files-delete-modal-header = Bestand verwijderen
 files-delete-modal-warning-file = Dit bestand wordt definitief verwijderd. Deze actie kan niet ongedaan worden gemaakt.
 files-delete-modal-warning-folder = Deze map en de volledige inhoud ervan worden definitief verwijderd. Deze handeling kan niet ongedaan worden gemaakt.
 files-editor-failed-to-open-title = Bestand kan niet worden geopend
 files-editor-find-in-file = Vind
+files-editor-find-match-count = { $current } Of { $total }
 files-editor-find-next-match = Volgende Match
 files-editor-find-no-results = Geen Resultaat
 files-editor-find-previous-match = Vorige Match
@@ -971,6 +1014,7 @@ filter-bar-search-placeholder = Zoeken...
 friends-action-add-friend = Voeg een vriend toe
 friends-add-friend-inline-no-results = Geen gebruikers gevonden
 friends-add-friend-inline-placeholder = Modrinth gebruikersnaam
+friends-add-friend-inline-remove-user = Verwijder { $username }
 friends-add-friend-inline-send-short = Stuur
 friends-add-friend-title = Voeg een vriend toe
 friends-friend-cancel-request = Annuleer verzoek
@@ -980,6 +1024,7 @@ friends-friend-request-received = Wilt vrienden zijn
 friends-friend-request-sent = Vriendschapsverzoek gestuurd
 friends-friend-view-profile = Bekijk profiel
 friends-heading = Vrienden
+friends-no-friends-match = Geen vrienden die overeenkomen met "{ $query }"
 friends-search-friends-placeholder = Zoek vrienden...
 header-category-category = Categorie
 header-category-feature = Functie
@@ -1015,6 +1060,7 @@ image-viewer-editor-zoom-fit = Passend
 image-viewer-editor-zoom-fit-workspace = Aanpassen aan workspace
 installation-settings-edit-installation-title = Installatie veranderen
 installation-settings-edit-warning-instance = We raden af om je installatie-instellingen aan te passen nadat je inhoud hebt geïnstalleerd. Als je ze toch wilt aanpassen, wees dan voorzichtig, want dit kan problemen veroorzaken.
+installation-settings-loader-version = { $loader }-versie
 installation-settings-repair-instance-description = Installeert de afhankelijkheden van Minecraft opnieuw en controleert op beschadigde bestanden. Dit kan problemen verhelpen als je spel niet start vanwege fouten in het opstartprogramma.
 installation-settings-repair-instance-title = Instantie herstellen
 instance-action-create-shortcut = Snelkoppeling maken
@@ -1036,6 +1082,7 @@ instance-edit-world-name = Naam
 instance-edit-world-placeholder-name = Minecraft Wereld
 instance-edit-world-reset-icon = Herstel icoon
 instance-edit-world-title = Wereld bewerken
+instance-files-adding-files = Bestanden toevoegen ({ $completed }/{ $total })
 instance-files-save-as = Opslaan als...
 instance-icon-editor-background = Achtergrond
 instance-icon-editor-description = Mix en combineer elementen om een ​​aangepast icoon te maken.
@@ -1087,6 +1134,7 @@ instance-settings-tabs-hooks-wrapper-description = Wrapper-commando voor het ops
 instance-settings-tabs-installation = Installatie
 instance-settings-tabs-java-enter-environment-variables = Voer omgevingsvariabelen in…
 instance-settings-tabs-java-label = Java en geheugen
+instance-settings-tabs-java-recommended-java-version = Java { $version } wordt aanbevolen voor de Minecraft-versie van deze instantie.
 instance-settings-tabs-java-settings-heading = Java en geheugens instellingen
 instance-settings-tabs-sandbox = Zandboxen
 instance-settings-tabs-sandbox-settings-heading = Zandbox instellingen
@@ -1094,6 +1142,7 @@ instance-settings-tabs-synced-options-command-history-disabled-in-app = Synchron
 instance-settings-tabs-synced-options-creative-hotbars-disabled-in-app = Synchronisatie van opdrachtgeschiedenis is uitgeschakeld in app-instellingen.
 instance-settings-tabs-synced-options-game-settings-disabled-in-app = Syncen van spelinstellingen staat uit in de app-instellingen.
 instance-settings-tabs-synced-options-hotbars-conflict-backup-description = De versie die wordt vervangen zal worden geback-upt voordat er iets verandert.
+instance-settings-tabs-synced-options-hotbars-conflict-description = { $instance } en je gesynchroniseerde versie hebben verschillende creatieve hotbars. Kies welke te gebruiken in jouw instanties.
 instance-settings-tabs-synced-options-hotbars-conflict-title = Kies creatieve hotbars
 instance-settings-tabs-synced-options-hotbars-conflict-use-instance = Andere overschrijven
 instance-settings-tabs-synced-options-hotbars-conflict-use-synced = Gebruik gesynchroniseerd
@@ -1127,6 +1176,11 @@ instance-worlds-hardcore = Hardcore modus
 instance-worlds-more-options = Meer opties
 instance-worlds-shortcut-created = Snelkoppeling gemaakt
 instance-worlds-world_in_use = Wereld wordt gebruikt
+instances-content-install-compatible-count =
+    { $count } compatibel met { $count ->
+         [one] instance
+        *[other] instances
+    }
 instances-content-install-existing-tab = Bestaande instantie
 instances-content-install-game-version-placeholder = Kies de spelversie
 instances-content-install-header = Project installeren
@@ -1153,6 +1207,7 @@ instances-managed-content-modal-search-placeholder =
     }
 instances-updater-modal-badge-current = Huidige
 instances-updater-modal-badge-incompatible = Niet compatibel
+instances-updater-modal-downgrade-to = Terugzetten naar { $version }
 instances-updater-modal-header = Update versie
 instances-updater-modal-header-modpack = Modpack-versie wijzigen
 instances-updater-modal-header-switch = Versie wijzigen
@@ -1258,6 +1313,7 @@ onboarding-checklist-title = Aan de slag
 profile-bio-fallback-creator = Een maker op Modrinth.
 profile-bio-fallback-user = Een gebruiker van Modrinth.
 profile-block-user-admonition-title = Weet je zeker dat je deze gebruiker wilt blokkeren?
+profile-block-user-title = { $username } blokkeren
 profile-button-block = Blokkeren
 profile-button-create-collection = Een collectie aanmaken
 profile-button-create-project = Een project aanmaken
@@ -1267,12 +1323,19 @@ profile-details-label-loading-github-profile = Laden...
 profile-error-load-description = Het profiel kon niet worden geladen.
 profile-error-not-found = Gebruiker niet gevonden
 profile-label-collection = Collectie
+profile-label-joined = Lid sinds
 profile-label-no-collections = Deze gebruiker heeft geen collecties!
 profile-label-no-collections-auth-description = Je hebt nog geen collecties.
 profile-label-no-projects = Deze gebruiker heeft geen projecten!
 profile-label-no-projects-auth-description = Je hebt nog geen projecten.
 profile-label-organizations = Organisaties
+profile-label-project-count =
+    { $count ->
+         [one] project
+        *[other] projecten
+    }
 profile-official-account = Officieel Modrinth-account
+profile-official-account-bio = Het officiële gebruikersaccount van Modrinth. Neem contact op met het Helpcentrum via <support-link></support-link> of per e-mail via <email></email>
 project-about-compatibility-environments = Ondersteunde omgevingen
 project-about-compatibility-environments-client-and-server = Cliënt en server
 project-about-compatibility-environments-client-side = Clientzijde
@@ -1356,6 +1419,7 @@ project-type-resourcepack-lowercase =
         *[other] bronpakketten
     }
 project-versions-filter-channel = Kanaal
+project-versions-filter-toggle-tooltip = Filter voor { $filter } in- of uitschakelen
 search-filter-dependent_project-search_placeholder = Zoek naar een project...
 search-filter-locked-instance = Aangeboden door de instantie
 search-filter-locked-instance-game-version-title = Game versie is aangeboden door de instantie
@@ -1437,6 +1501,7 @@ sharing-invite-players-modal-already-invited = Deze gebruiker is al uitgenodigd.
 sharing-invite-players-modal-apply-button = Toepassen
 sharing-invite-players-modal-cancel = Annuleren
 sharing-invite-players-modal-custom-expiry = Aangepast...
+sharing-invite-players-modal-custom-expiry-value = Aangepast: { $date }
 sharing-invite-players-modal-edit-invite-link = Uitnodigingslink bewerken.
 sharing-invite-players-modal-edit-invite-link-title = Uitnodigingslink bewerken
 sharing-invite-players-modal-expiry-in-one-day = Over 1 dag
@@ -1446,7 +1511,9 @@ sharing-invite-players-modal-expiry-in-six-hours = Over 6 uur
 sharing-invite-players-modal-expiry-in-three-days = Over 3 dagen
 sharing-invite-players-modal-expiry-in-twelve-hours = Over 12 uur
 sharing-invite-players-modal-expiry-label = Vervaldatum
+sharing-invite-players-modal-friends-heading = Je vrienden - { $count }
 sharing-invite-players-modal-invite = Uitnodigen
+sharing-invite-players-modal-invite-expiry-description = Je uitnodigingslink verloopt over { $duration }.
 sharing-invite-players-modal-invite-link-heading = Of gebruik een uitnodigingslink
 sharing-invite-players-modal-link-copied-text = De uitnodigingslink is naar je klembord gekopieerd.
 sharing-invite-players-modal-link-copied-title = Link gekopieerd
@@ -1491,6 +1558,7 @@ user-profile-badge-alpha-name = Alpha-tester
 user-profile-badge-beta-about-1 = Deze gebruiker is al actief sinds Modrinth Beta, dat in februari 2022 afliep.
 user-profile-badge-beta-link = Klik hier om meer te lezen over de lancering van Modrinth Beta.
 user-profile-badge-beta-name = Beta-tester
+user-profile-badge-downloads-about-1 = De projecten van deze gebruiker zijn in totaal { $download_sum } keer gedownload.
 user-profile-badge-early-datapack-adopter-about-1 = Deze gebruiker heeft ons geholpen bij het testen van gegevenspakketprojecten op Modrinth voordat we deze in januari 2023 lanceerden.
 user-profile-badge-early-datapack-adopter-name = Vroege gebruiker van gegevenspakketten
 user-profile-badge-early-modpack-adopter-about-1 = Deze gebruiker heeft ons geholpen bij het testen van modpack-projecten op Modrinth voordat we ze in mei 2022 lanceerden.

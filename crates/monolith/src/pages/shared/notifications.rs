@@ -537,10 +537,11 @@ impl Render for LockCard {
             );
         }
         let text = if member {
-            (fl!("monolith-shared-notifications-the-shared-instance"), "\" has been locked by the Modrinth moderation team.")
+            fl!("notifications-instance-quarantined-member-body", entity = lock.name.to_string())
         } else {
-            (fl!("monolith-shared-notifications-your-shared-instance"), "\" has been locked by the Modrinth moderation team.")
+            fl!("notifications-instance-quarantined-body", entity = lock.name.to_string())
         };
+        let segments = crate::i18n::rich(&text);
         card_frame(SharedString::from(format!("lock-popup-{popup}")), cx).child(
             div()
                 .flex()
@@ -573,9 +574,16 @@ impl Render for LockCard {
                                         .line_height(px(24.))
                                         .text_color(with_alpha(t.contrast, 0.85))
                                         // One element per word so the sentence wraps like inline text.
-                                        .children(text.0.split_inclusive(' ').map(|word| word.replace(' ', "\u{a0}")))
-                                        .child(div().font_weight(FontWeight::SEMIBOLD).text_color(t.contrast).child(lock.name.clone()))
-                                        .children(text.1.split_inclusive(' ').map(|word| word.replace(' ', "\u{a0}"))),
+                                        .children(segments.into_iter().flat_map(|segment| match segment.tag {
+                                            Some(_) => vec![
+                                                div().font_weight(FontWeight::SEMIBOLD).text_color(t.contrast).child(segment.text).into_any_element(),
+                                            ],
+                                            None => segment
+                                                .text
+                                                .split_inclusive(' ')
+                                                .map(|word| div().child(word.replace(' ', "\u{a0}")).into_any_element())
+                                                .collect(),
+                                        })),
                                 )
                                 .child(dismiss_button(
                                     ("lock-dismiss", popup as usize),

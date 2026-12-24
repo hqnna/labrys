@@ -77,6 +77,7 @@ app-browse-project-type-plugins = 插件
 app-browse-project-type-resource-packs = 資源包
 app-browse-project-type-servers = 伺服器
 app-browse-project-type-shaders = 光影包
+app-content-install-no-compatible-versions = 沒有符合 { $compatibilityLabel } 的可用版本。請選擇一個版本強制安裝。不會自動安裝相依模組。
 app-download-manager-active = 執行中
 app-download-manager-attention = 需要注意
 app-download-manager-bulk-update-content =
@@ -108,6 +109,7 @@ app-error-state-init-open-backups-folder = 開啟備份資料夾
 app-export-modal-description-placeholder = 輸入模組包描述...
 app-export-modal-export-button = 匯出
 app-export-modal-export-complete = 匯出完成
+app-export-modal-export-complete-description = 「{ $name }」已成功匯出。
 app-export-modal-header = 匯出模組包
 app-export-modal-modpack-name-label = 模組包名稱
 app-features-settings-instance-pages-title = 實例
@@ -161,6 +163,7 @@ app-instance-duplicate-modal-icon-customize = 自訂
 app-instance-duplicate-modal-icon-randomize = 隨機產生
 app-instance-duplicate-modal-icon-upload = 上傳
 app-instance-duplicate-modal-name-label = 名稱
+app-instance-modpack-already-installed-body = 這個模組包已經安裝在實例「<bold>{ $instanceName }</bold>」中了，確定要再次安裝嗎？
 app-instance-modpack-already-installed-create = 建立
 app-instance-modpack-already-installed-header = 模組包已安裝
 app-instance-modpack-already-installed-instance = 實例
@@ -169,6 +172,8 @@ app-instance-mods-unfreeze-content = 解除鎖定版本
 app-instance-share-empty-description = 你可以與好友共用這個實例！
 app-instance-share-empty-heading = 未邀請任何好友
 app-instance-share-empty-invite-friends-button = 邀請好友
+app-instance-share-invite-modal-heading = 共用「{ $name }」
+app-instance-share-invite-modal-user-limit-reached = 這個實例已達到 { $limit } 位使用者的上限。
 app-instance-share-limit-reached-heading = 已達到共用實例上限
 app-instance-share-limit-reached-manage-button = 管理共用實例
 app-instance-share-locked-empty-description-prefix = 你需要以
@@ -184,6 +189,7 @@ app-instance-share-remove-user-modal-effect-invite-again = 你可以稍後再次
 app-instance-share-remove-user-modal-effect-last-user = 這是最後一位共用使用者，這個實例的共用功能將被關閉
 app-instance-share-remove-user-modal-effects-label = 會發生什麼事？
 app-instance-share-remove-user-modal-header = 撤銷存取權
+app-instance-share-remove-user-modal-warning-body = 如果你撤銷了 { $username } 對這個共用實例的存取權，你需要重新邀請他，他才會收到更新。
 app-instance-share-sign-in-button = 登入
 app-instance-share-unable-to-connect-description = 目前無法存取共用實例服務，請稍後再試
 app-instance-share-unable-to-connect-heading = 無法連線
@@ -208,6 +214,7 @@ app-instance-tab-share = 共用
 app-instance-worlds-browse-servers = 瀏覽伺服器
 app-instance-worlds-delete-world-modal-delete-button = 刪除世界
 app-instance-worlds-delete-world-modal-warning-body = 這個世界將從這個實例永久刪除，這項動作無法復原。
+app-instance-worlds-delete-world-modal-warning-header = 即將刪除「{ $name }」
 app-instance-worlds-filter-online = 線上
 app-instance-worlds-filter-vanilla = 原版
 app-instance-worlds-no-servers-description = 使用伺服器位址新增伺服器，或瀏覽伺服器即可開始。
@@ -215,6 +222,9 @@ app-instance-worlds-no-servers-heading = 未新增任何伺服器
 app-instance-worlds-no-worlds-description = 你在這個實例中建立的單人遊戲世界將顯示在這裡。
 app-instance-worlds-no-worlds-heading = 目前還沒有世界
 app-instance-worlds-remove-server-modal-remove-button = 移除伺服器
+app-instance-worlds-remove-server-modal-warning-header = 即將移除「{ $name }」
+app-instance-worlds-search-servers-placeholder = 搜尋 { $count } 個伺服器...
+app-instance-worlds-search-worlds-placeholder = 搜尋 { $count } 個世界...
 app-instance-worlds-tab-worlds = 世界
 app-java-detection-cancel = 取消
 app-java-detection-columns-actions = 動作
@@ -266,6 +276,10 @@ app-modal-install-to-play-header = 安裝以遊玩
 app-modal-install-to-play-install-anyway = 仍要安裝
 app-modal-install-to-play-install-button = 安裝
 app-modal-install-to-play-invite-warning = 這份邀請是由另一位 Modrinth 使用者建立，並非由 Modrinth 官方建立。請僅接受來自你信任的人的邀請。
+app-modal-install-to-play-mod-count =
+    { $count ->
+        *[other] { $count } 個模組
+    }
 app-modal-install-to-play-report-reason = 這個實例違反了哪一條規則？
 app-modal-install-to-play-report-shared-instance-header = 檢舉共用實例
 app-modal-install-to-play-report-submitted = 檢舉已提交
@@ -305,6 +319,7 @@ app-project-version-download-in-browser = 在瀏覽器中下載
 app-project-version-installing = 正在安裝
 app-screenshots-copied = 已複製
 app-screenshots-copy = 複製圖片
+app-screenshots-delete-description = 確定要永久刪除 { $name } 嗎？這項動作無法復原。
 app-screenshots-delete-title = 刪除擷圖
 app-screenshots-edit = 編輯擷圖
 app-screenshots-empty-description = 你在遊戲中擷取的螢幕畫面將顯示在這裡。
@@ -327,6 +342,14 @@ app-screenshots-more-actions = 更多動作
 app-screenshots-no-results-description = 試試使用不同的搜尋字詞或篩選條件。
 app-screenshots-no-results-heading = 沒有找到擷圖
 app-screenshots-search-label = 搜尋擷圖
+app-screenshots-search-placeholder =
+    搜尋 { $count ->
+        *[other] { $count } 張擷圖
+    }...
+app-screenshots-selection-delete-description =
+    確定要刪除 { $count ->
+        *[other] { $count } 張擷圖
+    }嗎？這項動作無法復原。
 app-screenshots-selection-delete-title = 刪除選取的擷圖
 app-screenshots-selection-export-zip = 匯出 ZIP
 app-screenshots-show-in-folder = 開啟資料夾
@@ -896,6 +919,7 @@ browse-advanced-filters-persistence-note = 跨瀏覽工作階段儲存
 browse-filters-advanced = 進階
 browse-filters-exclude = 排除 { $option }
 browse-filters-more = 更多
+browse-filters-remove = 移除 { $option }
 browse-filters-unlock = 解鎖
 browse-no-results = 找不到符合你查詢的結果！
 browse-offline = 你目前處於離線狀態，請連線至網路以瀏覽 Modrinth！
@@ -954,16 +978,29 @@ content-card-uploaded-file = 上傳的檔案
 content-confirm-unlink-header = 取消連結模組包
 content-confirm-unlink-unlink-button = 取消連結
 content-dependency-warning-deleting-label = 刪除
+content-diff-modal-added-count = 已新增 { $count } 個
+content-diff-modal-config-file-count =
+    { $count ->
+        *[other] { $count } 個組態檔
+    }
 content-diff-modal-config-files-updated = 組態檔
 content-diff-modal-diff-type-removed-disabled = 已移除（停用）
 content-diff-modal-diff-type-updated = 已更新
+content-diff-modal-file-count =
+    { $count ->
+        *[other] { $count } 個檔案
+    }
 content-diff-modal-game-version-updated = 遊戲版本
 content-diff-modal-instance-folder = 實例資料夾
 content-diff-modal-loader-updated = 載入器
 content-diff-modal-modpack-linked = 已連結模組包
 content-diff-modal-modpack-unlinked = 已取消連結模組包
 content-diff-modal-no-content-changes = 內容無變更
+content-diff-modal-removed-count = 已移除 { $count } 個
+content-diff-modal-removed-disabled-count = 已移除 { $count } 個（停用）
 content-diff-modal-unknown-project = 未知
+content-diff-modal-updated-count = 已更新 { $count } 個
+content-groups-delete-description = 「{ $name }」中的內容將取消分組。實例中不會有任何內容被移除。
 content-groups-rename = 重新命名群組
 content-inline-backup-backing-up = 正在建立備份...
 content-inline-backup-backup-complete = 已成功建立備份
@@ -974,6 +1011,7 @@ content-managed-card-provided-by = 提供者：
 content-managed-card-settings = 安裝設定
 content-managed-card-summary-no-provided-content = 沒有提供內容
 content-managed-card-switch-version = 切換版本
+content-managed-card-updated = 更新時間：{ $time }
 content-managed-card-updating = 正在更新...
 content-managed-card-view-content = 查看內容
 content-metadata-filter-category = 類別
@@ -1034,6 +1072,10 @@ content-selection-bar-all-already-disabled = 所有已選取的內容均已停�
 content-selection-bar-all-already-enabled = 所有已選取的內容均已啟用
 content-selection-bar-selected-count-simple = 已選取 { $count } 個項目
 creation-flow-button-import = 匯入
+creation-flow-button-import-instances =
+    匯入 { $count ->
+        *[other] { $count } 個實例
+    }
 creation-flow-modal-custom-setup-game-version-placeholder = 選擇遊戲版本
 creation-flow-modal-custom-setup-icon-customize = 自訂
 creation-flow-modal-custom-setup-icon-randomize = 隨機產生
@@ -1048,6 +1090,7 @@ creation-flow-modal-custom-setup-loader-version-type-stable = 穩定版
 creation-flow-modal-custom-setup-name-label = 名稱
 creation-flow-modal-custom-setup-name-placeholder = 輸入實例名稱
 creation-flow-modal-import-instance-action-add = 新增
+creation-flow-modal-import-instance-custom-launcher-name = 自訂（{ $pathName }）
 creation-flow-modal-import-instance-detecting-launcher-instances = 正在偵測啟動器實例...
 creation-flow-modal-import-instance-launcher-instances-title = 啟動器實例
 creation-flow-modal-import-instance-launcher-path-add = 新增啟動器路徑
@@ -1066,6 +1109,22 @@ creation-flow-modal-setup-type-option-modpack-base-title = 從模組或模組包
 creation-flow-modal-setup-type-option-upload-modpack-description = 從裝置上的 .mrpack 檔案安裝模組包。
 creation-flow-modal-setup-type-option-upload-modpack-title = 上傳模組包
 creation-flow-modal-setup-type-title-instance = 選擇實例類型
+duration-days =
+    { $count ->
+        *[other] { $count } 天
+    }
+duration-hours =
+    { $count ->
+        *[other] { $count } 小時
+    }
+duration-minutes =
+    { $count ->
+        *[other] { $count } 分鐘
+    }
+duration-seconds =
+    { $count ->
+        *[other] { $count } 秒
+    }
 external-files-permissions-card-editor-proof-image-remove = 移除圖片
 external-files-permissions-card-remove-group = 刪除群組
 external-files-permissions-card-updated-by-moderator = 管理員
@@ -1075,11 +1134,13 @@ files-conflict-modal-header = 解壓縮摘要
 files-conflict-modal-warning-header = 檔案將被覆寫
 files-create-modal-placeholder-directory = 例如：my-folder
 files-create-modal-placeholder-file = 例如：config.yml
+files-delete-modal-deleting-name = 即將刪除「{ $name }」
 files-delete-modal-header = 刪除檔案
 files-delete-modal-warning-file = 這個檔案將永久刪除，這項動作無法復原。
 files-delete-modal-warning-folder = 這個資料夾及其所有內容將永久刪除，這項動作無法復原。
 files-editor-failed-to-open-title = 無法開啟檔案
 files-editor-find-in-file = 尋找
+files-editor-find-match-count = { $current }/{ $total }
 files-editor-find-next-match = 下一個相符項
 files-editor-find-no-results = 沒有結果
 files-editor-find-previous-match = 上一個相符項
@@ -1104,6 +1165,7 @@ files-navbar-more-create-options = 更多新增檔案的方式
 files-navbar-new-file = 新增檔案
 files-navbar-new-folder = 新增資料夾
 files-navbar-search-files = 搜尋檔案
+files-rename-modal-header = 重新命名 { $name }
 files-rename-modal-new-name-label = 新名稱
 files-row-parent-folder = 父資料夾
 files-table-header-modified = 修改時間
@@ -1128,6 +1190,7 @@ friends-add-friend-heading = 與朋友保持聯繫
 friends-add-friend-helper = 搜尋對方的 Modrinth 使用者名稱，可能與 Minecraft 使用者名稱不同。
 friends-add-friend-inline-no-results = 沒有找到使用者
 friends-add-friend-inline-placeholder = Modrinth 使用者名稱
+friends-add-friend-inline-remove-user = 移除 { $username }
 friends-add-friend-inline-send-short = 傳送
 friends-add-friend-title = 新增好友
 friends-friend-cancel-request = 取消請求
@@ -1135,15 +1198,21 @@ friends-friend-ignore-request = 忽略
 friends-friend-remove-friend = 移除好友
 friends-friend-request-received = 想要成為好友
 friends-friend-request-sent = 已送出好友邀請
+friends-friend-status-last-online = 最後上線時： { $time }
 friends-friend-status-offline = 離線
 friends-friend-status-online = 線上
+friends-friend-status-playing = 正在遊玩「{ $instance }」
 friends-friend-view-profile = 查看個人檔案
 friends-heading = 好友
 friends-heading-active = 正在遊玩
 friends-heading-pending = 已送出
 friends-heading-requests = 邀請
+friends-no-friends-match = 找不到相符「{ $query }」的好友
+friends-profile-card-friends-since = 成為好友日期：{ $date }
+friends-profile-card-joined = 加入 Modrinth 日期：{ $date }
 friends-search-friends-placeholder = 搜尋好友...
 grouping-collapse = 摺疊群組
+grouping-default-name = 群組 { $number }
 grouping-expand = 展開群組
 grouping-group = 群組
 grouping-move-down = 將群組向下移動
@@ -1191,6 +1260,7 @@ image-viewer-editor-zoom-fit = 合適大小
 image-viewer-editor-zoom-fit-workspace = 調整成工作區大小
 installation-settings-edit-installation-title = 編輯安裝
 installation-settings-edit-warning-instance = 我們不建議在安裝內容後修改安裝設定。若你仍想修改，請務必謹慎，因為這可能會導致問題。
+installation-settings-loader-version = { $loader } 版本
 installation-settings-repair-instance-description = 重新安裝 Minecraft 的必要元件並檢查檔案是否損毀。這或許能修復你的遊戲因啟動器出錯而打不開的問題。
 installation-settings-repair-instance-title = 修復實例
 instance-action-create-shortcut = 建立捷徑
@@ -1212,6 +1282,7 @@ instance-edit-world-name = 名稱
 instance-edit-world-placeholder-name = Minecraft 世界
 instance-edit-world-reset-icon = 重設圖示
 instance-edit-world-title = 編輯世界
+instance-files-adding-files = 正在新增檔案 ({ $completed }/{ $total })
 instance-files-save-as = 另存新檔...
 instance-icon-editor-background = 背景
 instance-icon-editor-description = 自由搭配各種元素，打造專屬圖示。
@@ -1276,6 +1347,7 @@ instance-settings-tabs-installation = 安裝
 instance-settings-tabs-java-enter-environment-variables = 輸入環境變數...
 instance-settings-tabs-java-java-installation = Java 安裝
 instance-settings-tabs-java-label = Java 和記憶體
+instance-settings-tabs-java-recommended-java-version = 這個實例的 Minecraft 版本建議使用 Java { $version }。
 instance-settings-tabs-java-settings-heading = Java 和記憶體設定
 instance-settings-tabs-sandbox = 沙盒
 instance-settings-tabs-sandbox-settings-heading = 沙盒設定
@@ -1284,6 +1356,7 @@ instance-settings-tabs-synced-options-creative-hotbars-disabled-in-app = 應用�
 instance-settings-tabs-synced-options-game-settings-disabled-in-app = 應用程式設定中已停用遊戲設定的同步功能。
 instance-settings-tabs-synced-options-heading = 同步設定
 instance-settings-tabs-synced-options-hotbars-conflict-backup-description = 在進行任何變更之前，將會先備份即將被取代的版本。
+instance-settings-tabs-synced-options-hotbars-conflict-description = 「{ $instance }」與你的同步版本有不同的創造模式快捷欄。請選擇要在所有實例中使用的版本。
 instance-settings-tabs-synced-options-hotbars-conflict-title = 選擇創造模式快捷欄
 instance-settings-tabs-synced-options-hotbars-conflict-use-instance = 覆寫其他實例
 instance-settings-tabs-synced-options-hotbars-conflict-use-synced = 使用同步的版本
@@ -1337,7 +1410,9 @@ instance-shared-instance-publish-review-files-description = 除了偵測到的�
 instance-shared-instance-publish-review-files-tab = 檔案
 instance-shared-instance-publish-review-header = 推送更新
 instance-shared-instance-publish-review-removed-label = 已移除
+instance-shared-instance-publish-review-storage-over-limit = 檔案大小超出限制 { $size }。請取消選取部分檔案以推送更新。
 instance-shared-instance-publish-review-storage-title = 儲存空間限制
+instance-shared-instance-publish-review-storage-usage = { $used }/{ $limit }
 instance-shared-instance-unavailable-access-revoked-text = 你對共用實例的存取權已被撤銷。這個實例仍可正常使用，但已不再與共用實例連結，且不再接收更新。
 instance-shared-instance-unavailable-locked-owner-text = 這個共用實例已被內容審核團隊鎖定。你已無法再推送更新或重新分享這個實例。
 instance-shared-instance-unavailable-locked-owner-title = 實例不再能共用
@@ -1359,6 +1434,10 @@ instance-worlds-hardcore = 極限模式
 instance-worlds-more-options = 更多選項
 instance-worlds-shortcut-created = 已建立捷徑
 instance-worlds-world_in_use = 世界正在使用中
+instances-content-install-compatible-count =
+    { $count } 個相容{ $count ->
+        *[other] 實例
+    }
 instances-content-install-existing-tab = 現有實例
 instances-content-install-game-version-placeholder = 選擇遊戲版本
 instances-content-install-header = 安裝專案
@@ -1385,6 +1464,7 @@ instances-managed-content-modal-search-placeholder =
     }
 instances-updater-modal-badge-current = 目前
 instances-updater-modal-badge-incompatible = 不相容
+instances-updater-modal-downgrade-to = 降級到 { $version }
 instances-updater-modal-header = 更新版本
 instances-updater-modal-header-modpack = 切換模組包版本
 instances-updater-modal-header-switch = 切換版本
@@ -1399,6 +1479,8 @@ instances-updater-modal-no-versions = 找不到版本
 instances-updater-modal-search-placeholder = 搜尋版本...
 instances-updater-modal-select-version = 選擇版本以查看更新日誌
 instances-updater-modal-show-incompatible = 顯示不相容項目
+instances-updater-modal-switch-to = 切換到 { $version }
+instances-updater-modal-update-to = 更新到 { $version }
 instances-updater-modal-warning-app = 更新可能會導致實例損壞。請先查看版本更新日誌並備份。
 label-actions = 動作
 label-create-failed = 建立失敗
@@ -1485,6 +1567,8 @@ notification-error-title = 發生錯誤
 notifications-actor-unknown = 有位玩家
 notifications-close = 關閉
 notifications-dismiss = 忽略通知
+notifications-instance-quarantined-body = 你的共用實例「<entity>{ $entity }</entity>」已被 Modrinth 管理團隊鎖定。
+notifications-instance-quarantined-member-body = 共用實例「<entity>{ $entity }</entity>」已被 Modrinth 管理團隊鎖定。
 notifications-invite-review = 查看
 omorphia-component-badge-label-listed = 公開
 omorphia-component-badge-label-private = 私人
@@ -1497,6 +1581,7 @@ onboarding-checklist-title = 開始使用
 profile-bio-fallback-creator = 一位 Modrinth 創作者。
 profile-bio-fallback-user = 一位 Modrinth 使用者。
 profile-block-user-admonition-title = 確定要封鎖這位使用者嗎？
+profile-block-user-title = 封鎖 { $username }
 profile-button-block = 封鎖
 profile-button-create-collection = 建立收藏
 profile-button-create-project = 建立專案
@@ -1507,12 +1592,22 @@ profile-error-load-description = 無法載入使用者個人檔案。
 profile-error-not-found = 找不到使用者
 profile-label-badges = 徽章
 profile-label-collection = 收藏
+profile-label-download-count =
+    { $count ->
+        *[other] 次下載
+    }
+profile-label-joined = 加入時間：
 profile-label-no-collections = 這位使用者沒有任何收藏！
 profile-label-no-collections-auth-description = 你還沒有任何收藏。
 profile-label-no-projects = 這位使用者沒有任何專案！
 profile-label-no-projects-auth-description = 你還沒有任何專案。
 profile-label-organizations = 組織
+profile-label-project-count =
+    { $count ->
+        *[other] 個專案
+    }
 profile-official-account = Modrinth 官方帳號
+profile-official-account-bio = Modrinth 的官方使用者帳號。請至 <support-link></support-link> 取得支援，或透過電子郵件 <email></email> 聯絡客服團隊
 profile-restrict-user-reset-button = 重設
 project-about-compatibility-environments = 支援環境
 project-about-compatibility-environments-client-and-server = 用戶端與伺服器端
@@ -1652,6 +1747,7 @@ project-type-shader-lowercase =
         *[other] 光影包
     }
 project-versions-filter-channel = 更新通道
+project-versions-filter-toggle-tooltip = 切換篩選 { $filter }
 project-versions-search-placeholder = 搜尋 { $count } 個版本...
 project-versions-sort-downloads = 下載次數
 project-versions-sort-published = 發布日期
@@ -1758,6 +1854,7 @@ sharing-invite-players-modal-already-invited = 這位使用者已經被邀請。
 sharing-invite-players-modal-apply-button = 套用
 sharing-invite-players-modal-cancel = 取消
 sharing-invite-players-modal-custom-expiry = 自訂...
+sharing-invite-players-modal-custom-expiry-value = 自訂：{ $date }
 sharing-invite-players-modal-edit-invite-link = 編輯邀請連結。
 sharing-invite-players-modal-edit-invite-link-title = 編輯邀請連結
 sharing-invite-players-modal-expiry-in-one-day = 1 天
@@ -1767,7 +1864,9 @@ sharing-invite-players-modal-expiry-in-six-hours = 6 小時
 sharing-invite-players-modal-expiry-in-three-days = 3 天
 sharing-invite-players-modal-expiry-in-twelve-hours = 12 小時
 sharing-invite-players-modal-expiry-label = 有效時間
+sharing-invite-players-modal-friends-heading = 你的好友 - { $count }
 sharing-invite-players-modal-invite = 邀請
+sharing-invite-players-modal-invite-expiry-description = 你的邀請連結會在 { $duration }後過期。
 sharing-invite-players-modal-invite-link-heading = 或者，使用邀請連結
 sharing-invite-players-modal-link-copied-text = 邀請連結已複製到剪貼簿。
 sharing-invite-players-modal-link-copied-title = 連結已複製
@@ -1778,6 +1877,7 @@ sharing-invite-players-modal-save-button = 儲存
 sharing-invite-players-modal-search-placeholder = 輸入 Modrinth 使用者名稱
 sharing-invite-players-modal-update-invite-link-failed-title = 無法更新邀請連結
 sharing-invite-players-toast-accept = 接受
+sort-menu-current-mode = 排序：{ $field }，{ $direction }
 sort-menu-direction-numeric-ascending = 由低到高
 sort-menu-direction-numeric-descending = 由高到低
 tag-category-512x- = 512× 以上
@@ -1823,6 +1923,7 @@ user-profile-badge-alpha-name = Alpha 測試者
 user-profile-badge-beta-about-1 = 這個使用者自 Modrinth Beta 時期便已加入，早在該版本於2022年2月結束之前。
 user-profile-badge-beta-link = 按這裡了解 Modrinth Beta 推出的相關資訊。
 user-profile-badge-beta-name = Beta 測試者
+user-profile-badge-downloads-about-1 = 這個使用者的專案總計獲得 { $download_sum } 次下載。
 user-profile-badge-early-datapack-adopter-about-1 = 這個使用者曾協助我們測試 Modrinth 的資料包專案，早在該功能於2023年1月正式推出之前。
 user-profile-badge-early-datapack-adopter-name = 資料包搶先體驗者
 user-profile-badge-early-modpack-adopter-about-1 = 這個使用者曾協助我們測試 Modrinth 的模組包專案，早在該功能於2022年5月正式推出之前。

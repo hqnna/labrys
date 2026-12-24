@@ -483,17 +483,17 @@ impl UserPage {
             .gap_y(px(8.))
             .font_weight(FontWeight::MEDIUM)
             .text_color(t.secondary)
-            .child(item("user-projects", "box", format!("{count} {}", if count == 1 { "project" } else { "projects" }), None))
+            .child(item("user-projects", "box", format!("{} {}", crate::i18n::format_number(count as f64), fl!("profile-label-project-count", count = count)), None))
             .child(bullet())
             .child(item(
                 "user-downloads",
                 "download",
-                format!("{downloads_text} {}", if downloads == 1 { "download" } else { "downloads" }),
+                format!("{downloads_text} {}", fl!("profile-label-download-count", count = downloads)),
                 (downloads_text != thousands(downloads)).then(|| thousands(downloads)),
             ));
         if let Some(joined) = joined {
             let tooltip = crate::i18n::format_date(joined, crate::i18n::DateStyle::LongWithTime);
-            meta = meta.child(bullet()).child(item("user-joined", "calendar", format!("Joined {}", relative_time(joined, false)), Some(tooltip)));
+            meta = meta.child(bullet()).child(item("user-joined", "calendar", format!("{} {}", fl!("profile-label-joined"), relative_time(joined, false)), Some(tooltip)));
         }
 
         let menu_data = data.clone();
@@ -721,9 +721,9 @@ impl UserPage {
                             .gap(px(12.))
                             .when(has_action, |el| el.mt(px(8.)))
                             .when(!project.is_server, |el| {
-                                el.child(stat("download", project.downloads, format!("{} downloads", thousands(project.downloads))))
+                                el.child(stat("download", project.downloads, fl!("project-download-count-tooltip", count = project.downloads)))
                             })
-                            .child(stat("heart", project.followers, format!("{} followers", thousands(project.followers)))),
+                            .child(stat("heart", project.followers, fl!("project-follower-count-tooltip", count = project.followers))),
                     )
                     .when_some(project.updated, |el, updated| {
                         el.child(
@@ -812,7 +812,7 @@ impl UserPage {
                             .items_center()
                             .gap(px(4.))
                             .child(icon_sized("box", px(16.), t.base))
-                            .child(format!("{count} {}", if count == 1 { "project" } else { "projects" })),
+                            .child(format!("{} {}", crate::i18n::format_number(count as f64), fl!("profile-label-project-count", count = count))),
                     )
                     .when_some(status, |el, (icon, label)| {
                         el.child(div().flex().items_center().gap(px(4.)).child(icon_sized(icon, px(16.), t.base)).child(label))
@@ -982,8 +982,8 @@ fn earned_badges(data: &Data) -> Vec<Badge> {
         let sum = thousands(threshold);
         badges.push(Badge {
             file: format!("downloads-{file}"),
-            name: format!("{sum} Downloads"),
-            about: vec![format!("This user's projects have collectively achieved {sum} downloads.")],
+            name: fl!("monolith-user-badge-downloads-name", count = sum.clone()),
+            about: vec![fl!("user-profile-badge-downloads-about-1", download_sum = sum.clone())],
             link: None,
         });
     }
@@ -1015,21 +1015,31 @@ fn official_badge(t: &Theme) -> AnyElement {
 
 /// `profile.official-account.bio`, with the support site and email as links.
 fn official_bio(t: &Theme) -> AnyElement {
-    let text = format!(
-        "The official user account of Modrinth. Get support at {SUPPORT_URL} or via email at {SUPPORT_EMAIL}"
-    );
-    let site = text.find(SUPPORT_URL).map(|i| i..i + SUPPORT_URL.len()).unwrap_or_default();
-    let email = text.rfind(SUPPORT_EMAIL).map(|i| i..i + SUPPORT_EMAIL.len()).unwrap_or_default();
-    let link = gpui::HighlightStyle { color: Some(t.link), ..Default::default() };
-    let styled = gpui::StyledText::new(text).with_highlights([(site.clone(), link), (email.clone(), link)]);
+    let segments = crate::i18n::rich(&fl!("profile-official-account-bio"))
+        .into_iter()
+        .map(|mut segment| {
+            match segment.tag.as_deref() {
+                Some("support-link") => segment.text = SUPPORT_URL.to_string(),
+                Some("email") => segment.text = SUPPORT_EMAIL.to_string(),
+                _ => {}
+            }
+            segment
+        })
+        .collect();
+    let link = t.link;
     div()
         .max_w(px(704.))
         .text_color(t.base)
         .line_clamp(2)
-        .child(gpui::InteractiveText::new("user-official-bio", styled).on_click(vec![site, email], |index, _, _| {
-            let target = if index == 0 { SUPPORT_URL.to_string() } else { format!("mailto:{SUPPORT_EMAIL}") };
-            let _ = open::that_detached(target);
-        }))
+        .child(crate::i18n::rich_text(
+            "user-official-bio",
+            segments,
+            move |_| gpui::HighlightStyle { color: Some(link), ..Default::default() },
+            |tag, _, _| {
+                let target = if tag == "email" { format!("mailto:{SUPPORT_EMAIL}") } else { SUPPORT_URL.to_string() };
+                let _ = open::that_detached(target);
+            },
+        ))
         .into_any_element()
 }
 
@@ -1088,12 +1098,9 @@ struct BlockModal {
 impl Render for BlockModal {
     fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
         let page = self.page.clone();
-        ModalFrame::new(format!("Block {}", self.username))
+        ModalFrame::new(fl!("profile-block-user-title", username = self.username.clone()))
             .width(px(500.))
-            .child(Admonition::new(AdmonitionKind::Critical).header(fl!("profile-block-user-admonition-title")).child(format!(
-                "{} will not be able to send you friend requests or invite you to shared instances.",
-                self.username
-            )))
+            .child(Admonition::new(AdmonitionKind::Critical).header(fl!("profile-block-user-admonition-title")).child(fl!("monolith-user-block-admonition-body", username = self.username.clone())))
             .actions(
                 div()
                     .flex()

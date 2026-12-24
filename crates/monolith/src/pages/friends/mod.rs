@@ -563,19 +563,19 @@ fn status_line(friend: &Friend, incoming: bool, show_last_seen: bool, t: &Theme)
     } else if !friend.accepted {
         fl!("friends-friend-request-sent").to_string()
     } else if let Some(instance) = &friend.status {
-        let text = format!("Playing {instance}");
-        let start = fl!("monolith-friends-playing").len();
+        let text = fl!("friends-friend-status-playing", instance = instance.clone());
+        let start = text.rfind(instance.as_str()).unwrap_or(0);
         return div()
             .truncate()
             .child(StyledText::new(text.clone()).with_highlights([(
-                start..text.len(),
+                start..start + instance.len().min(text.len() - start),
                 HighlightStyle { color: Some(t.contrast), ..Default::default() },
             )]))
             .into_any_element();
     } else if friend.online {
         fl!("friends-friend-status-online").to_string()
     } else if let Some(seen) = friend.last_seen.filter(|_| show_last_seen) {
-        format!("Last online {}", relative_time(seen, false))
+        fl!("friends-friend-status-last-online", time = relative_time(seen, false))
     } else {
         fl!("friends-friend-status-offline").to_string()
     };
@@ -1010,10 +1010,10 @@ impl FriendsList {
                 .gap(px(6.))
                 .text_color(t.secondary)
                 .when(friend.accepted, |el| {
-                    el.child(fact("users", format!("Friends since {}", medium_date(friend.created))))
+                    el.child(fact("users", fl!("friends-profile-card-friends-since", date = medium_date(friend.created))))
                 })
                 .when_some(friend.joined, |el, joined| {
-                    el.child(fact("calendar", format!("Joined Modrinth {}", medium_date(joined))))
+                    el.child(fact("calendar", fl!("friends-profile-card-joined", date = medium_date(joined))))
                 })
         });
 
@@ -1182,7 +1182,7 @@ impl Render for FriendsList {
                     div()
                         .text_sm_tw()
                         .text_color(t.secondary)
-                        .child(format!("No friends matching '{}'", self.search.read(cx).text()))
+                        .child(fl!("friends-no-friends-match", query = self.search.read(cx).text().to_string()))
                         .into_any_element(),
                 );
             }

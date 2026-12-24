@@ -247,7 +247,7 @@ impl WorldsTab {
                         let w = w.clone();
                         confirm(
                             fl!("app-instance-worlds-remove-server-modal-remove-button"),
-                            format!("Removing {name}"),
+                            fl!("app-instance-worlds-remove-server-modal-warning-header", name = name.clone()),
                             fl!("monolith-instance-worlds-this-server-will-be-removed-from").into(),
                             fl!("app-instance-worlds-remove-server-modal-remove-button"),
                             move |cx| {
@@ -294,7 +294,7 @@ impl WorldsTab {
                         let (w, p) = (w.clone(), p.clone());
                         confirm(
                             fl!("app-instance-worlds-delete-world-modal-delete-button"),
-                            format!("Deleting {name}"),
+                            fl!("app-instance-worlds-delete-world-modal-warning-header", name = name.clone()),
                             fl!("app-instance-worlds-delete-world-modal-warning-body").into(),
                             fl!("app-instance-worlds-delete-world-modal-delete-button"),
                             move |cx| {
@@ -378,9 +378,9 @@ impl WorldsTab {
                         .tooltip_text(format!("{}ms", s.ping.unwrap_or(0)))
                         .child(icon_sized("signal", px(20.), t.green)),
                 )
-                .child(format!(
-                    "{} online",
-                    format_number(s.players.as_ref().map(|p| p.online.max(0) as u64).unwrap_or(0))
+                .child(fl!(
+                    "app-settings-synced-options-multiplayer-servers-players-online",
+                    count = s.players.as_ref().map(|p| p.online.max(0) as u64).unwrap_or(0)
                 ))
                 .into_any_element(),
             (WorldDetails::Server { .. }, _) => div()
@@ -674,10 +674,11 @@ impl Render for WorldsTab {
                 });
             let count = active.len();
             self.search.update(cx, |input, _| {
-                input.set_placeholder(format!(
-                    "Search {count} {}...",
-                    if self.tab == Tab::Servers { "servers" } else { "worlds" }
-                ))
+                input.set_placeholder(if self.tab == Tab::Servers {
+                    fl!("app-instance-worlds-search-servers-placeholder", count = count)
+                } else {
+                    fl!("app-instance-worlds-search-worlds-placeholder", count = count)
+                })
             });
             let mut toolbar = div().flex().flex_col().gap(px(16.)).child(
                 div()

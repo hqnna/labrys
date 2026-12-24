@@ -359,7 +359,7 @@ impl AddFriendsRow {
                         .when(!large, |el| el.text_sm_tw())
                         .cursor_pointer()
                         .hover(|s| s.bg(t.surface_5))
-                        .tooltip_text(format!("Remove {}", user.username))
+                        .tooltip_text(fl!("friends-add-friend-inline-remove-user", username = user.username.clone()))
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.selected.retain(|u| u.id != id);
                             cx.notify();

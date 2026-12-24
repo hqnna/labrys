@@ -66,6 +66,7 @@ app-browse-project-type-mods = Mod
 app-browse-project-type-resource-packs = Resurs paketi
 app-browse-project-type-servers = Serveri
 app-browse-project-type-shaders = Shaderi
+app-content-install-no-compatible-versions = Nijedna dostupna verzija ne odgovara { $compatibilityLabel }. Izaberite verziju za instaliranje u svakom slučaju. Zavisnosti se neće instalirati automatski.
 app-download-manager-active = Aktivno
 app-download-manager-attention = Potrebna je pažnja
 app-download-manager-paused = Pauzirano
@@ -105,6 +106,7 @@ app-instance-action-edit = Uredi
 app-instance-add-server-cancel = Otkaži
 app-instance-card-installing = Instaliranje...
 app-instance-confirm-delete-header = Izbriši instancu
+app-instance-modpack-already-installed-body = Ovaj modpack je već instaliran u <bold>{ $instanceName }</bold> instancu. Da li si siguran da želiš da je dupliraš?
 app-instance-modpack-already-installed-create = Napravi
 app-instance-modpack-already-installed-header = Modpack je već instaliran
 app-instance-modpack-already-installed-instance = Instanca
@@ -113,6 +115,8 @@ app-instance-mods-unfreeze-content = Odmrzni verziju
 app-instance-share-empty-description = Možeš dijeliti ovu instancu sa prijateljima!
 app-instance-share-empty-heading = Nema pozvanih prijatelja
 app-instance-share-empty-invite-friends-button = Pozovi prijatelje
+app-instance-share-invite-modal-heading = Dijeli { $name }
+app-instance-share-invite-modal-user-limit-reached = Ova instanca je dostigla { $limit }-korisnički limit.
 app-instance-share-locked-empty-description-prefix = Logiraj se kao
 app-instance-share-locked-empty-description-suffix = za pristup ove stranice.
 app-instance-share-locked-linked-account-fallback = povezan račun
@@ -128,9 +132,11 @@ app-instance-share-sign-in-button = Prijavi se
 app-instance-worlds-browse-servers = Pretraži servere
 app-instance-worlds-delete-world-modal-delete-button = Obriši svet
 app-instance-worlds-delete-world-modal-warning-body = Ovaj svet će biti trajno izbrisan iz ove instance. Ova radnja se ne može poništiti.
+app-instance-worlds-delete-world-modal-warning-header = Brisanje { $name }
 app-instance-worlds-filter-online = Onlajn
 app-instance-worlds-filter-vanilla = Vanila
 app-instance-worlds-remove-server-modal-remove-button = Ukloni server
+app-instance-worlds-remove-server-modal-warning-header = Uklanjanje { $name }
 app-library-group-create-cancel = Otkaži
 app-library-group-instance-add = Dodaj
 app-library-instance-action-delete = Obriši
@@ -152,6 +158,11 @@ app-modal-install-to-play-header = Instaliraj da bi igrao
 app-modal-install-to-play-install-anyway = Svejedno instaliraj
 app-modal-install-to-play-install-button = Instaliraj
 app-modal-install-to-play-invite-warning = Ovu pozivnicu je kreirao drugi korisnik Modrintha, a ne sam Modrinth. Prihvataj pozivnice samo od osoba kojima veruješ.
+app-modal-install-to-play-mod-count =
+    { $count ->
+         [one] { $count } mod
+        *[other] { $count } modova
+    }
 app-modal-install-to-play-shared-instance = Deljena instanca
 app-modal-install-to-play-unrecognized-files = Nepoznate datoteke
 app-modal-install-to-play-view-contents = Pogledaj sadržaj
@@ -243,14 +254,23 @@ content-card-synced = Sinhronizovano među instancama
 content-confirm-unlink-header = Ukloni vezu za modpak
 content-confirm-unlink-unlink-button = Ukloni vezu
 content-dependency-warning-deleting-label = Brisanje
+content-diff-modal-added-count = { $count } dodano
 content-diff-modal-diff-type-removed-disabled = Sklonjeno (ugašeno)
 content-diff-modal-diff-type-updated = Ažuiralo
+content-diff-modal-file-count =
+    { $count ->
+         [one] { $count } datoteka
+        *[other] { $count } datoteka
+    }
 content-diff-modal-game-version-updated = Verzija igre
 content-diff-modal-loader-updated = Učitavač
 content-diff-modal-modpack-linked = Povezani modpack
 content-diff-modal-modpack-unlinked = Odpovezani modpack
 content-diff-modal-no-content-changes = Bez promena sadržaja
+content-diff-modal-removed-count = { $count } izbrisalo
+content-diff-modal-removed-disabled-count = { $count } sklonjen (ugašen)
 content-diff-modal-unknown-project = Nepoznato
+content-diff-modal-updated-count = { $count } ažuiralo
 content-inline-backup-backing-up = Pravljenje backupa...
 content-inline-backup-backup-complete = Backup je uspešno napravljen
 content-inline-backup-backup-failed = Kreiranje backupa nije uspelo. Ipak možeš nastaviti.
@@ -260,6 +280,7 @@ content-managed-card-provided-by = Obezbedio/la
 content-managed-card-settings = Podešavanja instaliacije
 content-managed-card-summary-no-provided-content = Nije naveden sadržaj
 content-managed-card-switch-version = Promeni verziju
+content-managed-card-updated = Ažurirano pre { $time }
 content-managed-card-updating = Aktualizacija je u toku...
 content-managed-card-view-content = Pogledaj sadržaj
 content-metadata-filter-environment = Okruženje
@@ -279,6 +300,12 @@ content-selection-bar-all-already-disabled = Sav izabrani sadržaj je već onemo
 content-selection-bar-all-already-enabled = Sav izabrani sadržaj je već omogućen
 content-selection-bar-selected-count-simple = { $count } izabrano
 creation-flow-button-import = Uvedi
+creation-flow-button-import-instances =
+    Uvezi { $count ->
+         [one] { $count } instancu
+         [few] { $count } instance
+        *[other] { $count } instanca
+    }
 creation-flow-modal-custom-setup-game-version-placeholder = Izaberi verziju igre
 creation-flow-modal-custom-setup-icon-customize = Prilagodite
 creation-flow-modal-custom-setup-icon-randomize = Nasumično
@@ -293,6 +320,7 @@ creation-flow-modal-custom-setup-loader-version-type-stable = Stabilna
 creation-flow-modal-custom-setup-name-label = Ime
 creation-flow-modal-custom-setup-name-placeholder = Ukucaj ime instance
 creation-flow-modal-import-instance-action-add = Dodaj
+creation-flow-modal-import-instance-custom-launcher-name = Prilagođeno ({ $pathName })
 creation-flow-modal-import-instance-detecting-launcher-instances = Detekcija instanci pokretača...
 creation-flow-modal-import-instance-launcher-instances-title = Instance pokretača
 creation-flow-modal-import-instance-launcher-path-add = Dodaj put pokretača
@@ -319,11 +347,13 @@ files-conflict-modal-header = Raspakuj rezime
 files-conflict-modal-warning-header = Datoteke će biti prepisane
 files-create-modal-placeholder-directory = za primer moj-folder
 files-create-modal-placeholder-file = za primer config.yml
+files-delete-modal-deleting-name = Brisanje "{ $name }"
 files-delete-modal-header = Isbriši datoteku
 files-delete-modal-warning-file = Ova datoteka biće trajno izbrisana. Ova radnja se ne može opozvati.
 files-delete-modal-warning-folder = Ovaj folder i sav njegov sadržaj biće trajno izbrisani. Ova radnja se ne može opozvati.
 files-editor-failed-to-open-title = Otvaranje datoteke nije uspelo
 files-editor-find-in-file = Pronađi
+files-editor-find-match-count = { $current } od { $total }
 files-editor-find-next-match = Sledeći odgovor
 files-editor-find-no-results = Nema rezultata
 files-editor-find-previous-match = Prošli odgovor
@@ -347,6 +377,7 @@ files-navbar-find-in-file = Nađi u datoteki
 files-navbar-new-file = Nova datoteka
 files-navbar-new-folder = Novi folder
 files-navbar-search-files = Traži datoteke
+files-rename-modal-header = Preimenuj { $name }
 files-rename-modal-new-name-label = Novo ime
 files-row-parent-folder = Nadređeni folder
 files-table-header-modified = Modifikovano
@@ -372,6 +403,7 @@ friends-friend-remove-friend = Ukloni prijatelja
 friends-friend-request-sent = Zahtev za prijateljstvo poslat
 friends-friend-view-profile = Pogledaj profil
 friends-heading = Prijatelji
+friends-no-friends-match = Nema prijatelja koji odgovaraju potragi '{ $query }'
 friends-search-friends-placeholder = Traži prijatelje...
 header-category-category = Kategorija
 header-category-feature = Karakteristika
@@ -407,6 +439,7 @@ image-viewer-editor-zoom-fit = Podesiti
 image-viewer-editor-zoom-fit-workspace = Podesiti prema radnoj površini
 installation-settings-edit-installation-title = Podešavaj instalaciju
 installation-settings-edit-warning-instance = Ne preporučujemo uređivanje podešavanja instalacije nakon instaliranja sadržaja. Ako želiš da ih izmeniš, budi oprezan jer to može prouzrokovati probleme.
+installation-settings-loader-version = verzija { $loader }
 installation-settings-repair-instance-description = Ponovo instalira zavisnosti Minecrafta i proverava da li ima oštećenja. Ovo može rešiti probleme ako se vaša igra ne pokreće zbog grešaka povezanih sa pokretačem.
 installation-settings-repair-instance-title = Popravi instancu
 instance-add-server-add-and-play = Dodaj i igraj
@@ -421,6 +454,7 @@ instance-edit-world-name = Ime
 instance-edit-world-placeholder-name = Minecraft svet
 instance-edit-world-reset-icon = Resetiraj ikonu
 instance-edit-world-title = Promeni svet
+instance-files-adding-files = Dodavanje datoteka ({ $completed }/{ $total })
 instance-files-save-as = Sačuvaj kao...
 instance-server-modal-address = Adresa
 instance-server-modal-resource-pack = Resurs paket
@@ -460,6 +494,12 @@ instance-worlds-game_mode-spectator = Režim gledaoca
 instance-worlds-game_mode-survival = Režim preživljavanja
 instance-worlds-hardcore = Hardcore mod
 instance-worlds-world_in_use = Svetovi je korišten
+instances-content-install-compatible-count =
+    { $count } { $count ->
+         [one] kompatibilna instanca
+         [few] kompatibilne instance
+        *[other] kompatibilnih instanca
+    }
 instances-content-install-existing-tab = Postojeća instanca
 instances-content-install-game-version-placeholder = Izaberi verziju igre
 instances-content-install-header = Instaliraj projekat
@@ -487,6 +527,7 @@ instances-managed-content-modal-search-placeholder =
     }
 instances-updater-modal-badge-current = Upravo
 instances-updater-modal-badge-incompatible = Nekompatibilno
+instances-updater-modal-downgrade-to = Pređi na verziju { $version }
 instances-updater-modal-header = Ažuriraj verziju
 instances-updater-modal-header-modpack = Promeni verziju modpacka
 instances-updater-modal-header-switch = Promeni verziju
@@ -501,6 +542,8 @@ instances-updater-modal-no-versions = Nema pronađenih verzija
 instances-updater-modal-search-placeholder = Traži verziju...
 instances-updater-modal-select-version = Izaberi verziju da bi vidio njen spisak promena
 instances-updater-modal-show-incompatible = Pokaži nekompatibilne
+instances-updater-modal-switch-to = Promeni na { $version }
+instances-updater-modal-update-to = Ažuiraj na { $version }
 instances-updater-modal-warning-app = Ažuriranje može da pokvari tvoju instancu. Prvo pregledaj spisak promena verzije i napravi rezervnu kopiju.
 label-actions = Radnje
 label-create-failed = Kreiranje nije uspelo
@@ -575,6 +618,7 @@ omorphia-component-badge-label-unlisted = Nenavedeno
 profile-bio-fallback-creator = Modrinth kreator.
 profile-bio-fallback-user = Modrinth korisnik.
 profile-block-user-admonition-title = Da li ste sigurni da želite blokirati ovog korisnika?
+profile-block-user-title = Blokiraj { $username }
 profile-button-block = Blokiraj
 profile-button-create-collection = Napravi kolekciju
 profile-button-create-project = Napravi projekat
@@ -585,12 +629,24 @@ profile-error-load-description = Korisnikova slika nije bila moguća da se učit
 profile-error-not-found = Korisnik nije pronađen
 profile-label-badges = Bedževi
 profile-label-collection = Kolekcija
+profile-label-download-count =
+    { $count ->
+         [one] preuzimanje
+        *[other] preuzimanja
+    }
+profile-label-joined = Pridružen
 profile-label-no-collections = Ovaj korisnik nema nijednu kolekciju!
 profile-label-no-collections-auth-description = Ti nemaš trenutno nijednu kolekciju.
 profile-label-no-projects = Ovaj korisnik nema nijedan projekat!
 profile-label-no-projects-auth-description = Ti trenutno nemaš nijedan projekat.
 profile-label-organizations = Organizacije
+profile-label-project-count =
+    { $count ->
+         [one] projekat
+        *[other] projekta
+    }
 profile-official-account = Zvanični Modrinth nalog
+profile-official-account-bio = Zvanični nalog Modrinth-a. Dobiji pomoć putem <support-link></support-link> ili preko E-Mail-a na <email></email>
 project-about-compatibility-environments = Podržana okruženja
 project-about-compatibility-environments-client-and-server = Klijent i server
 project-about-compatibility-environments-client-side = Klijent
@@ -740,6 +796,7 @@ project-type-shader-lowercase =
         *[other] shaderi
     }
 project-versions-filter-channel = Kanal
+project-versions-filter-toggle-tooltip = Uključi/isključi filter za { $filter }
 search-filter-locked-instance = Obezbeđeno od instance
 search-filter-locked-instance-game-version-title = Verzija igre je obezbeđena od instance
 search-filter-locked-instance-loader-title = Učitavač je obezbeđen od instance
@@ -801,6 +858,7 @@ user-profile-badge-alpha-name = Alfa tester
 user-profile-badge-beta-about-1 = Ovaj koristnik je tu od Modrinth Beta, koji je završio u februaru 2022.
 user-profile-badge-beta-link = Klikni da pročitaš o pokretu Modrinth Bete.
 user-profile-badge-beta-name = Beta tester
+user-profile-badge-downloads-about-1 = Projekti ovog koristnika su kolektivno sakupili { $download_sum } preuzimanja.
 user-profile-badge-early-datapack-adopter-about-1 = Ovaj koristnik nam je pomogao sa testiranjem data packe na Modrinthu pre nego što smo ih lansirali u januaru 2023.
 user-profile-badge-early-datapack-adopter-name = Rani usvojitelj data packa
 user-profile-badge-early-modpack-adopter-about-1 = Ovaj koristnik nam je pomogao sa testiranjem modpacka na Modrinthu pre nego što smo ih lansirali u maju 2022.

@@ -306,7 +306,7 @@ fn version_row(page: &ProjectPage, data: &Rc<Data>, version: &Version, last: boo
         .child(
             div().flex_none().w(px(W_CHANNEL)).pl(px(16.)).pr(px(8.)).flex().justify_center().child(
                 channel_indicator(SharedString::from(format!("channel-{id}")), &channel, &t)
-                    .tooltip_text(format!("Toggle filter for {channel}"))
+                    .tooltip_text(fl!("project-versions-filter-toggle-tooltip", filter = channel.to_string()))
                     .on_click(move |_, _, cx| {
                         cx.stop_propagation();
                         let channel = channel.clone();
@@ -348,7 +348,7 @@ fn version_row(page: &ProjectPage, data: &Rc<Data>, version: &Version, last: boo
                 div()
                     .id(SharedString::from(format!("downloads-{id}")))
                     .font_weight(FontWeight::MEDIUM)
-                    .tooltip_text(format!("{} downloads", thousands(version.downloads as u64)))
+                    .tooltip_text(fl!("project-download-count-tooltip", count = (version.downloads as u64)))
                     .child(compact_number(version.downloads as u64)),
             ),
         )
@@ -402,7 +402,7 @@ pub fn render(page: &mut ProjectPage, data: &Rc<Data>, _window: &mut Window, cx:
         .icon(direction_icon(kind, desc))
         .trailing_icon("chevrons-up-down")
         .size(ButtonSize::Lg)
-        .tooltip(format!("Sort: {sort_label}, {}", direction_label(kind, desc)))
+        .tooltip(fl!("sort-menu-current-mode", field = sort_label.to_string(), direction = direction_label(kind, desc).to_string()))
         .on_click({
             let weak = weak.clone();
             move |event, _, cx| {

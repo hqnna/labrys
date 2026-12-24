@@ -119,7 +119,7 @@ fn current_user(cx: &App) -> Option<String> {
 
 impl ShareTab {
     pub fn new(id: String, cx: &mut Context<Self>) -> Self {
-        let search = cx.new(|cx| TextInput::new(fl!("monolith-instance-share-search-0-users"), cx));
+        let search = cx.new(|cx| TextInput::new(fl!("monolith-instance-share-search-users", count = 0), cx));
         cx.subscribe(&search, |_, _, event: &InputEvent, cx| {
             if matches!(event, InputEvent::Changed) {
                 cx.notify();
@@ -306,7 +306,7 @@ impl ShareTab {
 
     fn set_rows(&mut self, rows: Vec<Row>, cx: &mut Context<Self>) {
         self.rows = rows;
-        let placeholder = format!("Search {} users...", self.rows.len());
+        let placeholder = fl!("monolith-instance-share-search-users", count = self.rows.len());
         self.search.update(cx, |input, _| input.set_placeholder(placeholder));
         let methods: HashSet<_> = self.rows.iter().map(|r| r.method).collect();
         if methods.len() < 2 {
@@ -1417,9 +1417,9 @@ fn expiry_duration(expires_at: DateTime<Utc>) -> String {
     let millis = (expires_at - Utc::now()).num_milliseconds().max(0) as f64;
     let hours = ((millis / 3_600_000.).ceil() as i64).max(1);
     if hours < 48 {
-        format!("{hours} {}", if hours == 1 { "hour" } else { "hours" })
+        fl!("duration-hours", count = hours)
     } else {
-        format!("{} days", (hours as f64 / 24.).ceil() as i64)
+        fl!("duration-days", count = ((hours as f64 / 24.).ceil() as i64))
     }
 }
 
@@ -1447,9 +1447,9 @@ impl Render for InviteModal {
         let can_add = can_invite && !target.is_empty() && matched.is_some() && !already && (self.lookup == Lookup::Loaded || self.selected.is_some());
         let tooltip = if !can_invite {
             Some(if remaining == 0 {
-                format!("This instance has reached the {USER_LIMIT}-user limit.")
+                fl!("app-instance-share-invite-modal-user-limit-reached", limit = USER_LIMIT)
             } else {
-                fl!("sharing-invite-players-modal-already-invited").to_string()
+                fl!("sharing-invite-players-modal-already-invited")
             })
         } else if already {
             Some(fl!("sharing-invite-players-modal-already-invited").to_string())
@@ -1530,7 +1530,7 @@ impl Render for InviteModal {
                         .flex()
                         .flex_wrap()
                         .text_color(t.base)
-                        .child(format!("Your invite link expires in {}.\u{a0}", expiry_duration(link.expires_at)))
+                        .child(format!("{}\u{a0}", fl!("sharing-invite-players-modal-invite-expiry-description", duration = expiry_duration(link.expires_at))))
                         .child(
                             div()
                                 .id("invite-link-edit")
@@ -1549,7 +1549,7 @@ impl Render for InviteModal {
         });
         let suggestions = self.suggestions(cx);
 
-        ModalFrame::new(format!("Share {}", self.name)).width(px(544.)).flush().child(
+        ModalFrame::new(fl!("app-instance-share-invite-modal-heading", name = self.name.to_string())).width(px(544.)).flush().child(
             div()
                 .w_full()
                 .flex()
@@ -1578,7 +1578,7 @@ impl Render for InviteModal {
                                 .mb(px(8.))
                                 .font_weight(FontWeight::SEMIBOLD)
                                 .text_color(t.base)
-                                .child(format!("Your friends - {}", friends.len())),
+                                .child(fl!("sharing-invite-players-modal-friends-heading", count = friends.len())),
                         )
                         .child(friend_list),
                 )
@@ -1782,7 +1782,7 @@ impl LinkEditorModal {
     fn picker_label(&self) -> String {
         match self.mode {
             ExpiryMode::Preset(i) => expiry_presets()[i].0.to_string(),
-            ExpiryMode::Custom => format!("Custom: {}", format_date_time(to_utc(self.expiry))),
+            ExpiryMode::Custom => fl!("sharing-invite-players-modal-custom-expiry-value", date = format_date_time(to_utc(self.expiry))),
         }
     }
 
@@ -2126,9 +2126,7 @@ impl Render for RemoveMemberModal {
                 .flex()
                 .flex_col()
                 .gap(px(16.))
-                .child(Admonition::new(AdmonitionKind::Warning).child(format!(
-                    "If you revoke {username}'s access to this shared instance, you'll need to invite them again before they can receive updates."
-                )))
+                .child(Admonition::new(AdmonitionKind::Warning).child(fl!("app-instance-share-remove-user-modal-warning-body", username = username.to_string())))
                 .child(
                     div()
                         .flex()

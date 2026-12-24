@@ -77,6 +77,7 @@ app-browse-project-type-plugins = プラグイン
 app-browse-project-type-resource-packs = リソースパック
 app-browse-project-type-servers = サーバー
 app-browse-project-type-shaders = シェーダー
+app-content-install-no-compatible-versions = { $compatibilityLabel } に一致する利用可能なバージョンがありません。このままインストールしますか？依存関係は自動的にインストールされません。
 app-download-manager-active = 有効
 app-download-manager-attention = 注意が必要
 app-download-manager-bulk-update-content =
@@ -109,6 +110,7 @@ app-error-state-init-open-backups-folder = バックアップフォルダーを�
 app-export-modal-description-placeholder = Modパックの説明を入力…
 app-export-modal-export-button = 書き出し
 app-export-modal-export-complete = エクスポートが完了しました
+app-export-modal-export-complete-description = { $name } は正常にエクスポートされました。
 app-export-modal-header = Modパックを書き出す
 app-export-modal-modpack-name-label = Modパック名
 app-features-settings-instance-pages-title = インスタンス
@@ -162,6 +164,7 @@ app-instance-duplicate-modal-icon-customize = カスタマイズ
 app-instance-duplicate-modal-icon-randomize = ランダム化
 app-instance-duplicate-modal-icon-upload = アップロード
 app-instance-duplicate-modal-name-label = 名前
+app-instance-modpack-already-installed-body = このModパックは既に <bold>{ $instanceName }</bold> インスタンスにインストール済みです。本当に複製しますか？
 app-instance-modpack-already-installed-create = 新規作成
 app-instance-modpack-already-installed-header = Modパックはすでにインストール済み
 app-instance-modpack-already-installed-instance = インスタンス
@@ -170,6 +173,8 @@ app-instance-mods-unfreeze-content = バージョンを解凍
 app-instance-share-empty-description = フレンドとこのインスタンスをシェアしましょう！
 app-instance-share-empty-heading = まだ誰も招待していないようです
 app-instance-share-empty-invite-friends-button = フレンドを招待
+app-instance-share-invite-modal-heading = { $name } をシェアする
+app-instance-share-invite-modal-user-limit-reached = このインスタンスは上限の{ $limit }人に達しました。
 app-instance-share-limit-reached-heading = 共有インスタンスの上限に達しました
 app-instance-share-limit-reached-manage-button = 共有インスタンスを管理
 app-instance-share-locked-empty-description-prefix = このページにアクセスするには
@@ -185,6 +190,7 @@ app-instance-share-remove-user-modal-effect-invite-again = 後でもう一度招
 app-instance-share-remove-user-modal-effect-last-user = 彼らがすでにインストールしたコピーは彼らのデバイスに残ります
 app-instance-share-remove-user-modal-effects-label = この変更で何が起きるか？
 app-instance-share-remove-user-modal-header = アクセスを取り消す
+app-instance-share-remove-user-modal-warning-body = もし{ $username }のアクセス権を取り消した場合、彼らが再びアップデートを受け取れるようにするには、もう一度招待し直す必要があります。
 app-instance-share-sign-in-button = サインイン
 app-instance-share-unable-to-connect-description = 共有インスタンスは現在ご利用いただけません。しばらくしてからもう一度お試しください
 app-instance-share-unable-to-connect-heading = 接続エラー
@@ -209,6 +215,7 @@ app-instance-tab-share = 共有
 app-instance-worlds-browse-servers = サーバーを探す
 app-instance-worlds-delete-world-modal-delete-button = ワールドの削除
 app-instance-worlds-delete-world-modal-warning-body = このワールドはインスタンスから完全に削除されます。この操作は取り消せません。
+app-instance-worlds-delete-world-modal-warning-header = { $name } を削除中
 app-instance-worlds-filter-online = オンライン
 app-instance-worlds-filter-vanilla = バニラ
 app-instance-worlds-no-servers-description = アドレスからサーバーを追加するか、サーバーを検索して開始します。
@@ -216,6 +223,9 @@ app-instance-worlds-no-servers-heading = サーバーが追加されていませ
 app-instance-worlds-no-worlds-description = このインスタンスで作成したシングルプレイのワールドがここに表示されます。
 app-instance-worlds-no-worlds-heading = まだワールドがありません。
 app-instance-worlds-remove-server-modal-remove-button = サーバーの削除
+app-instance-worlds-remove-server-modal-warning-header = { $name } を削除します
+app-instance-worlds-search-servers-placeholder = { $count } 個のサーバーを検索...
+app-instance-worlds-search-worlds-placeholder = { $count } 個のワールドを検索...
 app-instance-worlds-tab-worlds = ワールド
 app-java-detection-cancel = キャンセル
 app-java-detection-columns-actions = アクション
@@ -267,6 +277,10 @@ app-modal-install-to-play-header = インストールしてプレイ
 app-modal-install-to-play-install-anyway = インストールを続行
 app-modal-install-to-play-install-button = インストール
 app-modal-install-to-play-invite-warning = この招待は他のModrinthユーザーによって作成されたものであり、Modrinth公式のものではありません。信頼できる人からの招待のみ承諾してください。
+app-modal-install-to-play-mod-count =
+    { $count ->
+        *[other] { $count }個のMod
+    }
 app-modal-install-to-play-report-reason = この起動構成はどの規則に違反していますか？
 app-modal-install-to-play-report-shared-instance-header = 共有インスタンスを通報する
 app-modal-install-to-play-report-submitted = 通報が送信されました
@@ -306,6 +320,7 @@ app-project-version-download-in-browser = ブラウザでダウンロード
 app-project-version-installing = インストール中
 app-screenshots-copied = コピーしました
 app-screenshots-copy = 画像をコピー
+app-screenshots-delete-description = { $name }を完全に削除しますか？この操作は元に戻せません。
 app-screenshots-delete-title = スクリーンショットを削除
 app-screenshots-edit = スクリーンショットを編集
 app-screenshots-empty-description = ゲーム内で撮影したスクリーンショットがここに表示されます。
@@ -328,6 +343,14 @@ app-screenshots-more-actions = その他の操作
 app-screenshots-no-results-description = 別の検索条件またはフィルターを試してください。
 app-screenshots-no-results-heading = 該当するスクリーンショットがありません
 app-screenshots-search-label = スクリーンショットを検索
+app-screenshots-search-placeholder =
+    { $count ->
+        *[other] { $count } 枚のスクリーンショットを検索...
+    }
+app-screenshots-selection-delete-description =
+    { $count ->
+        *[other] { $count }
+    }枚のスクリーンショットを削除しますか？この操作は元に戻せません。
 app-screenshots-selection-delete-title = 選択したスクリーンショットを削除
 app-screenshots-selection-export-zip = ZIPをエクスポート
 app-screenshots-show-in-folder = フォルダーで表示
@@ -894,6 +917,7 @@ badge-beta = ベータ
 browse-filters-advanced = 高度
 browse-filters-exclude = { $option }を除外する
 browse-filters-more = もっと表示する
+browse-filters-remove = { $option } を削除する
 browse-no-results = 検索が見つかりませんでした！
 browse-offline = 現在オフラインです。インターネットに接続してModrinthを閲覧しましょう！
 browse-results-per-page = ページあたりの検索結果
@@ -952,16 +976,29 @@ content-card-uploaded-file = アップロード済みのファイル
 content-confirm-unlink-header = Modパックのリンクを解除
 content-confirm-unlink-unlink-button = リンクを解除
 content-dependency-warning-deleting-label = 削除中
+content-diff-modal-added-count = { $count } 件追加されました
+content-diff-modal-config-file-count =
+    { $count ->
+         [one] { $count }件の設定ファイル
+        *[other] { $count }件の設定ファイル
+    }
 content-diff-modal-config-files-updated = 設定ファイル
 content-diff-modal-diff-type-removed-disabled = 削除済み（無効）
 content-diff-modal-diff-type-updated = アップデート済み
+content-diff-modal-file-count =
+    { $count ->
+        *[other] { $count }ファイル
+    }
 content-diff-modal-game-version-updated = ゲームバージョン変更
 content-diff-modal-instance-folder = インスタンスのフォルダー
 content-diff-modal-loader-updated = Modローダー変更
 content-diff-modal-modpack-linked = リンク済みモッドパック
 content-diff-modal-modpack-unlinked = 未リンクのモッドパック
 content-diff-modal-no-content-changes = 変更点なし
+content-diff-modal-removed-count = { $count } 件削除されました
+content-diff-modal-removed-disabled-count = { $count }件 削除済み（無効）
 content-diff-modal-unknown-project = 不明
+content-diff-modal-updated-count = { $count } 件更新されました
 content-groups-rename = グループ名を変更
 content-inline-backup-backing-up = バックアップを作成中…
 content-inline-backup-backup-complete = バックアップを正常に作成しました
@@ -972,6 +1009,7 @@ content-managed-card-provided-by = 提供
 content-managed-card-settings = インストール設定
 content-managed-card-summary-no-provided-content = 指定されたコンテンツがありません
 content-managed-card-switch-version = バージョンを切り替える
+content-managed-card-updated = { $time }に更新済み
 content-managed-card-updating = アップデート中…
 content-managed-card-view-content = コンテンツを表示
 content-metadata-filter-category = カテゴリー
@@ -1005,6 +1043,11 @@ content-selection-bar-all-already-disabled = 選択されたすべてのコン�
 content-selection-bar-all-already-enabled = 選択されたすべてのコンテンツは、既にすべて有効化されています
 content-selection-bar-selected-count-simple = { $count }項目を選択中
 creation-flow-button-import = インポート
+creation-flow-button-import-instances =
+    { $count ->
+         [one] { $count }件のインスタンス
+        *[other] { $count }件のインスタンス
+    }をインポート
 creation-flow-modal-custom-setup-game-version-placeholder = ゲームバージョンを選択
 creation-flow-modal-custom-setup-icon-customize = カスタマイズ
 creation-flow-modal-custom-setup-icon-randomize = ランダム化
@@ -1019,6 +1062,7 @@ creation-flow-modal-custom-setup-loader-version-type-stable = 安定
 creation-flow-modal-custom-setup-name-label = 名前
 creation-flow-modal-custom-setup-name-placeholder = インスタンス名を入力
 creation-flow-modal-import-instance-action-add = 追加
+creation-flow-modal-import-instance-custom-launcher-name = カスタム ({ $pathName })
 creation-flow-modal-import-instance-detecting-launcher-instances = ランチャーのインスタンスを検出しています…
 creation-flow-modal-import-instance-launcher-instances-title = ランチャーのインスタンス
 creation-flow-modal-import-instance-launcher-path-add = ランチャーのパスを追加
@@ -1037,6 +1081,22 @@ creation-flow-modal-setup-type-option-modpack-base-title = ModまたはModパッ
 creation-flow-modal-setup-type-option-upload-modpack-description = 端末の.mrpackファイルからModパックをインストールします。
 creation-flow-modal-setup-type-option-upload-modpack-title = Modパックをアップロード
 creation-flow-modal-setup-type-title-instance = インスタンスタイプを選択してください
+duration-days =
+    { $count ->
+        *[other] { $count }日
+    }
+duration-hours =
+    { $count ->
+        *[other] { $count }時間
+    }
+duration-minutes =
+    { $count ->
+        *[other] { $count }分
+    }
+duration-seconds =
+    { $count ->
+        *[other] { $count } 秒
+    }
 external-files-permissions-card-editor-proof-image-remove = 画像を削除
 external-files-permissions-card-remove-group = グループを削除
 external-files-permissions-card-updated-by-moderator = モデレーター
@@ -1046,11 +1106,13 @@ files-conflict-modal-header = 概要を書き出す
 files-conflict-modal-warning-header = ファイルが上書きされます
 files-create-modal-placeholder-directory = 例: my-folder
 files-create-modal-placeholder-file = 例: config.yml
+files-delete-modal-deleting-name = "{ $name }"を削除中
 files-delete-modal-header = ファイルを削除
 files-delete-modal-warning-file = このファイルは完全に削除され、元に戻すことはできません。
 files-delete-modal-warning-folder = このフォルダと中身のすべてのデータは完全に削除され、元に戻すことはできません。
 files-editor-failed-to-open-title = ファイルを開けません
 files-editor-find-in-file = 検索
+files-editor-find-match-count = { $current } / { $total } 件
 files-editor-find-next-match = 次の一致項目
 files-editor-find-no-results = 結果はありません
 files-editor-find-previous-match = 前の一致項目
@@ -1075,6 +1137,7 @@ files-navbar-more-create-options = ファイルを追加するその他の方法
 files-navbar-new-file = 新しいファイル
 files-navbar-new-folder = 新しいフォルダー
 files-navbar-search-files = ファイルを探す
+files-rename-modal-header = 名前変更 { $name }
 files-rename-modal-new-name-label = 新しい名前
 files-row-parent-folder = 親フォルダー
 files-table-header-modified = 更新日
@@ -1105,12 +1168,16 @@ friends-friend-remove-friend = フレンドを削除
 friends-friend-request-sent = フレンド申請が送信されました
 friends-friend-status-offline = オフライン
 friends-friend-status-online = オンライン
+friends-friend-status-playing = { $instance } をプレイ中
 friends-friend-view-profile = プロフィールを表示
 friends-heading = フレンド
 friends-heading-active = プレイ中
 friends-heading-requests = リクエスト
+friends-no-friends-match = フレンド「{ $query }」は見つかりませんでした
+friends-profile-card-joined = { $date } から、Modrinthを使い始めました
 friends-search-friends-placeholder = フレンドを検索…
 grouping-collapse = グループを折りたたむ
+grouping-default-name = グループ { $number }
 grouping-expand = グループを展開
 grouping-group = グループ
 grouping-move-down = グループを下に移動
@@ -1159,6 +1226,7 @@ image-viewer-editor-zoom-fit-workspace = ワークスペースに合わせる
 input-search-game-version-placeholder = ゲームバージョンを検索…
 installation-settings-edit-installation-title = インストールを編集
 installation-settings-edit-warning-instance = コンテンツのインストール後にインストール設定を編集することは推奨されません。編集する場合、問題が起きる可能性があることに注意してください。
+installation-settings-loader-version = { $loader }のバージョン
 installation-settings-repair-instance-description = Minecraftの依存関係を再インストールし破損を確認します。ランチャー関連のエラーが原因でゲームが起動しない場合、問題が解決する可能性があります。
 installation-settings-repair-instance-title = インスタンスを修復
 instance-action-create-shortcut = ショートカットを作成
@@ -1180,6 +1248,7 @@ instance-edit-world-name = 名前
 instance-edit-world-placeholder-name = Mincraftワールド
 instance-edit-world-reset-icon = アイコンをリセット
 instance-edit-world-title = ワールドを編集
+instance-files-adding-files = ファイルを追加中 ({ $completed }/{ $total })
 instance-files-save-as = 名前をつけて保存…
 instance-icon-editor-background = 背景
 instance-icon-editor-description = 要素を組み合わせてカスタムアイコンを作成しましょう。
@@ -1243,6 +1312,7 @@ instance-settings-tabs-installation = インストール
 instance-settings-tabs-java-enter-environment-variables = 環境変数を入力…
 instance-settings-tabs-java-java-installation = Javaのインストール
 instance-settings-tabs-java-label = Javaとメモリ
+instance-settings-tabs-java-recommended-java-version = このインスタンスのMinecraftバージョンにはJava { $version } をお勧めします。
 instance-settings-tabs-java-settings-heading = Javaとメモリ設定
 instance-settings-tabs-sandbox = サンドボックス
 instance-settings-tabs-sandbox-settings-heading = サンドボックスの設定
@@ -1251,6 +1321,7 @@ instance-settings-tabs-synced-options-creative-hotbars-disabled-in-app = アプ�
 instance-settings-tabs-synced-options-game-settings-disabled-in-app = アプリの設定でゲーム設定の同期が無効になっています。
 instance-settings-tabs-synced-options-heading = 同期の設定
 instance-settings-tabs-synced-options-hotbars-conflict-backup-description = 変更される前に置き換えられるバージョンはバックアップされます。
+instance-settings-tabs-synced-options-hotbars-conflict-description = { $instance }と同期されたバージョンでは保存したクリエイティブホットバーが異なります。インスタンス間でどちらを使用かを選択してください。
 instance-settings-tabs-synced-options-hotbars-conflict-title = クリエイティブホットバーの選択
 instance-settings-tabs-synced-options-hotbars-conflict-use-instance = 他を上書き
 instance-settings-tabs-synced-options-hotbars-conflict-use-synced = 同期を使用
@@ -1282,7 +1353,9 @@ instance-shared-instance-publish-review-files-description = 検出された変�
 instance-shared-instance-publish-review-files-tab = ファイル
 instance-shared-instance-publish-review-header = アップデートを反映する
 instance-shared-instance-publish-review-removed-label = 削除されました
+instance-shared-instance-publish-review-storage-over-limit = 上限を{ $size }超えています。更新を反映するには、一部のファイルの選択を解除してください。
 instance-shared-instance-publish-review-storage-title = ストレージ許容量
+instance-shared-instance-publish-review-storage-usage = { $used }/{ $limit }
 instance-shared-instance-unavailable-access-revoked-text = 共有インスタンスへのアクセス権が取り消されました。このインスタンスは引き続き利用可能ですが、リンクは解除され、今後のアップデートは受信されなくなります。
 instance-shared-instance-unavailable-locked-owner-text = 共有インスタンスはコンテンツモデレーションチームによってロックされました。更新をプッシュしたり、このインスタンスを再共有することはできません。
 instance-shared-instance-unavailable-locked-owner-title = インスタンスは共有できなくなりました
@@ -1304,6 +1377,11 @@ instance-worlds-hardcore = ハードコアモード
 instance-worlds-more-options = 追加のオプション
 instance-worlds-shortcut-created = ショートカットを作成しました
 instance-worlds-world_in_use = ワールドは使用中
+instances-content-install-compatible-count =
+    互換性のある{ $count ->
+         [one] インスタンス
+        *[other] インスタンス
+    }：{ $count }件
 instances-content-install-existing-tab = 既存のインスタンス
 instances-content-install-game-version-placeholder = ゲームバージョンを選択
 instances-content-install-header = プロジェクトをインストール
@@ -1331,6 +1409,7 @@ instances-managed-content-modal-search-placeholder =
     }を検索
 instances-updater-modal-badge-current = 現在
 instances-updater-modal-badge-incompatible = 互換性無し
+instances-updater-modal-downgrade-to = { $version }にダウングレード
 instances-updater-modal-header = バージョンを更新
 instances-updater-modal-header-modpack = Modパックバージョンに切り替える
 instances-updater-modal-header-switch = バージョンを切り替える
@@ -1345,6 +1424,8 @@ instances-updater-modal-no-versions = バージョンが見つかりません
 instances-updater-modal-search-placeholder = バージョンを検索…
 instances-updater-modal-select-version = バージョンを選択して更新履歴を表示
 instances-updater-modal-show-incompatible = 非互換を表示
+instances-updater-modal-switch-to = { $version }に切り替える
+instances-updater-modal-update-to = { $version }に更新
 instances-updater-modal-warning-app = 更新はインスタンスを破損する可能性があります。事前にバージョンの変更履歴を確認して、バックアップしてください。
 label-actions = アクション
 label-create-failed = 作成に失敗しました
@@ -1433,6 +1514,8 @@ notification-error-title = エラーが発生しました
 notifications-actor-unknown = 不明なユーザー
 notifications-close = 閉じる
 notifications-dismiss = 通知を却下
+notifications-instance-quarantined-body = あなたの共有インスタンス「<entity>{ $entity }</entity>」は、Modrinth モデレーション チームによってロックされています。
+notifications-instance-quarantined-member-body = 共有インスタンス「<entity>{ $entity }</entity>」は、Modrinth モデレーション チームによってロックされています。
 notifications-invite-review = レビュー
 omorphia-component-badge-label-listed = 公開
 omorphia-component-badge-label-private = 非公開
@@ -1445,6 +1528,7 @@ onboarding-checklist-title = はじめる
 profile-bio-fallback-creator = Modrinth クリエイター。
 profile-bio-fallback-user = Modrinth ユーザー。
 profile-block-user-admonition-title = このユーザーをブロックしてもよろしいですか？
+profile-block-user-title = { $username } をブロック
 profile-button-block = ブロック
 profile-button-create-collection = コレクションを作成
 profile-button-create-project = プロジェクトを作成
@@ -1455,12 +1539,24 @@ profile-error-load-description = ユーザープロファイルを読み込め�
 profile-error-not-found = ユーザーが見つかりません
 profile-label-badges = バッジ
 profile-label-collection = コレクション
+profile-label-download-count =
+    { $count ->
+         [one] ダウンロード
+        *[other] ダウンロード
+    }
+profile-label-joined = 参加日
 profile-label-no-collections = このユーザーはコレクションがありません！
 profile-label-no-collections-auth-description = まだコレクションがないようです。
 profile-label-no-projects = このユーザーはまだプロジェクトがありません！
 profile-label-no-projects-auth-description = まだプロジェクトを何も持っていないようです。
 profile-label-organizations = 組織
+profile-label-project-count =
+    { $count ->
+         [one] プロジェクト
+        *[other] プロジェクト
+    }
 profile-official-account = Modrinth 公式アカウント
+profile-official-account-bio = Modrinthの公式アカウントです。お問い合わせ先は<support-link></support-link>または<email></email>
 profile-restrict-user-reset-button = リセット
 project-about-compatibility-environments = 対応している環境
 project-about-compatibility-environments-client-and-server = クライアントとサーバー
@@ -1612,6 +1708,7 @@ project-type-shader-lowercase =
         *[other] シェーダー
     }
 project-versions-filter-channel = チャンネル
+project-versions-filter-toggle-tooltip = { $filter }のフィルターを切り替える
 project-versions-platform-modloader-short = Modローダー
 project-versions-sort-downloads = ダウンロード数
 project-versions-sort-published = 公開された日
@@ -1718,6 +1815,7 @@ sharing-invite-players-modal-already-invited = このユーザーはすでに招
 sharing-invite-players-modal-apply-button = 適用
 sharing-invite-players-modal-cancel = キャンセル
 sharing-invite-players-modal-custom-expiry = カスタム…
+sharing-invite-players-modal-custom-expiry-value = カスタム：{ $date }
 sharing-invite-players-modal-edit-invite-link = 招待リンクを編集する。
 sharing-invite-players-modal-edit-invite-link-title = 招待リンクの編集
 sharing-invite-players-modal-expiry-in-one-day = 1日
@@ -1727,7 +1825,9 @@ sharing-invite-players-modal-expiry-in-six-hours = 6時間
 sharing-invite-players-modal-expiry-in-three-days = 3日
 sharing-invite-players-modal-expiry-in-twelve-hours = 12時間
 sharing-invite-players-modal-expiry-label = 期限
+sharing-invite-players-modal-friends-heading = あなたのフレンド - { $count } 人
 sharing-invite-players-modal-invite = 招待
+sharing-invite-players-modal-invite-expiry-description = 招待リンクは{ $duration }後に期限切れになります。
 sharing-invite-players-modal-invite-link-heading = または、招待リンクを使用する
 sharing-invite-players-modal-link-copied-text = 招待リンクがクリップボードにコピーされました。
 sharing-invite-players-modal-link-copied-title = リンクがコピーされました
@@ -1778,6 +1878,7 @@ update-all-modal-project = プロジェクト
 user-profile-badge-alpha-about-1 = このユーザーは、2020年十一月に終了したModrinthのアルファ版の頃から利用しています。
 user-profile-badge-beta-about-1 = このユーザーは、2022年二月に終了したModrinthのベータ版の頃から利用しています。
 user-profile-badge-beta-link = クリックするとModrinthのBeta版リリース記事を読むことができます。
+user-profile-badge-downloads-about-1 = ダウンロード回数が累計{ $download_sum }回を達成しました。
 user-profile-badge-early-datapack-adopter-about-1 = このユーザーは、2023年一月にデータパック プロジェクトを開始する前に、Modrinth でデータパック プロジェクトをテストするのに協力してくれました。
 user-profile-badge-early-datapack-adopter-name = データパックの早期導入者
 user-profile-badge-early-modpack-adopter-about-1 = このユーザーは、2022年五月にリリースする前に、Modrinth で Modパック プロジェクトをテストするのに協力してくれました。

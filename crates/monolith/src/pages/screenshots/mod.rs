@@ -582,7 +582,7 @@ impl ScreenshotsPage {
         let page = cx.weak_entity();
         let modal = cx.new(|_| super::placeholder::ConfirmModal {
             title: fl!("app-screenshots-delete-title").into(),
-            body: format!("Permanently delete {}? This action cannot be undone.", shot.file_name).into(),
+            body: fl!("app-screenshots-delete-description", name = shot.file_name.clone()).into(),
             confirm: fl!("app-settings-game-options-keybind-key-delete").into(),
             on_confirm: Box::new(move |_, cx| {
                 let keys = vec![key_of(&shot)];
@@ -650,11 +650,7 @@ impl ScreenshotsPage {
         let page = cx.weak_entity();
         let modal = cx.new(|_| super::placeholder::ConfirmModal {
             title: fl!("app-screenshots-selection-delete-title").into(),
-            body: format!(
-                "Delete {count} {}? This action cannot be undone.",
-                if count == 1 { "screenshot" } else { "screenshots" }
-            )
-            .into(),
+            body: fl!("app-screenshots-selection-delete-description", count = count).into(),
             confirm: fl!("app-settings-game-options-keybind-key-delete").into(),
             on_confirm: Box::new(move |_, cx| {
                 let keys = keys.clone();
@@ -670,11 +666,11 @@ impl ScreenshotsPage {
     fn export_selected(&mut self, cx: &mut Context<Self>) {
         let keys: Vec<_> = self.selected.iter().cloned().collect();
         let name = match &self.instance_id {
-            Some(id) => format!(
-                "{} screenshots.zip",
-                self.store.read(cx).instance(id).map(|i| i.instance.name.clone()).unwrap_or_default()
+            Some(id) => fl!(
+                "app-screenshots-selection-instance-export-filename",
+                instance = self.store.read(cx).instance(id).map(|i| i.instance.name.clone()).unwrap_or_default()
             ),
-            None => "Monolith screenshots.zip".to_string(),
+            None => fl!("app-screenshots-selection-global-export-filename"),
         };
         let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("/"));
         let path = cx.prompt_for_new_path(&home, Some(&name));
@@ -694,10 +690,10 @@ impl ScreenshotsPage {
         }
         let existing: HashSet<String> = self.groups.iter().map(|g| g.name.trim().to_lowercase()).collect();
         let mut n = self.groups.len() + 1;
-        while existing.contains(&format!("group {n}")) {
+        while existing.contains(&fl!("grouping-default-name", number = n).to_lowercase()) {
             n += 1;
         }
-        let name = format!("Group {n}");
+        let name = fl!("grouping-default-name", number = n);
         let ids: Vec<String> = self.selected_shots().into_iter().map(|s| s.id).collect();
         self.busy = true;
         let task = crate::backend::run(async move { theseus::instance::create_screenshot_group(name, ids).await });
@@ -1071,7 +1067,7 @@ impl ScreenshotsPage {
         let t = cx.theme().clone();
         let count = self.shots.len();
         self.search.update(cx, |input, _| {
-            input.set_placeholder(format!("Search {count} {}...", if count == 1 { "screenshot" } else { "screenshots" }))
+            input.set_placeholder(fl!("app-screenshots-search-placeholder", count = count))
         });
         let (sort_label, sort_icon) = match (self.prefs.sort, self.prefs.ascending) {
             (SortField::Date, false) => (fl!("app-screenshots-sort-date"), "clock-arrow-down"),
@@ -1525,7 +1521,7 @@ impl ScreenshotsPage {
                 div()
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(t.contrast)
-                    .child(format!("{count} selected")),
+                    .child(fl!("content-selection-bar-selected-count-simple", count = count)),
             )
             .child(
                 Button::new("selection-clear")

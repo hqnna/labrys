@@ -367,10 +367,10 @@ impl PublishModal {
                     .justify_between()
                     .font_weight(FontWeight::SEMIBOLD)
                     .child(div().text_color(t.contrast).child(fl!("instance-shared-instance-publish-review-storage-title")))
-                    .child(div().text_color(if over { t.red } else { t.contrast }).child(format!(
-                        "{} of {}",
-                        format_bytes_precision(used, 1),
-                        format_bytes_precision(STORAGE_LIMIT, 0)
+                    .child(div().text_color(if over { t.red } else { t.contrast }).child(fl!(
+                        "instance-shared-instance-publish-review-storage-usage",
+                        used = format_bytes_precision(used, 1),
+                        limit = format_bytes_precision(STORAGE_LIMIT, 0)
                     ))),
             )
             .child(
@@ -387,9 +387,9 @@ impl PublishModal {
                     }),
             )
             .when(over, |el| {
-                el.child(div().text_size(px(14.)).text_color(t.red).child(format!(
-                    "{} over the limit. Deselect some files to push this update.",
-                    format_bytes_precision(used - STORAGE_LIMIT, 1)
+                el.child(div().text_size(px(14.)).text_color(t.red).child(fl!(
+                    "instance-shared-instance-publish-review-storage-over-limit",
+                    size = format_bytes_precision(used - STORAGE_LIMIT, 1)
                 )))
             })
             .into_any_element()
@@ -695,7 +695,7 @@ fn version_label(diff: &SharedInstanceUpdateDiff) -> Option<String> {
 }
 
 fn file_count(count: usize) -> String {
-    format!("{count} {}", if count == 1 { "file" } else { "files" })
+    fl!("content-diff-modal-file-count", count = count)
 }
 
 /// `configFolders`: config file counts by their first two folders, largest first.

@@ -491,13 +491,13 @@ impl Render for ContentUpdaterModal {
         };
         let number = selected.as_ref().map(|v| v.version_number.clone()).unwrap_or_else(|| "...".into());
         let label = if warning_mode {
-            fl!("instances-updater-modal-install-anyway").to_string()
+            fl!("instances-updater-modal-install-anyway")
         } else if is_downgrade {
-            format!("Downgrade to {number}")
+            fl!("instances-updater-modal-downgrade-to", version = number.to_string())
         } else if matches!(self.opts.mode, UpdaterMode::Version { switch: true }) {
-            format!("Switch to {number}")
+            fl!("instances-updater-modal-switch-to", version = number.to_string())
         } else {
-            format!("Update to {number}")
+            fl!("instances-updater-modal-update-to", version = number.to_string())
         };
         let disabled = selected.is_none() || (!warning_mode && selected.as_ref().map(|v| &v.id) == current.as_ref());
         let show_warning = !self.modpack() || warning_mode;

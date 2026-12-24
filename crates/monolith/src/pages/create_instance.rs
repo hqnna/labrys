@@ -569,7 +569,7 @@ impl CreateInstanceModal {
             .loader_versions
             .iter()
             .map(|v| {
-                let label = if v.stable { format!("{} (stable)", v.id) } else { v.id.clone() };
+                let label = if v.stable { fl!("monolith-create-instance-loader-version-stable", version = v.id.clone()) } else { v.id.clone() };
                 ComboOption::new(v.id.clone(), label)
             })
             .collect();
@@ -679,7 +679,7 @@ impl CreateInstanceModal {
                 match result {
                     Ok(instances) if !instances.is_empty() => {
                         let leaf = path.rsplit(['/', '\\']).find(|s| !s.is_empty()).unwrap_or(&path).to_string();
-                        let name = format!("Custom ({leaf})");
+                        let name = fl!("creation-flow-modal-import-instance-custom-launcher-name", pathName = leaf.clone());
                         this.expanded.insert(name.clone());
                         this.launchers.push(Launcher {
                             name,
@@ -1168,9 +1168,8 @@ impl CreateInstanceModal {
             Stage::Import => {
                 let count = self.selected_count();
                 let label = match count {
-                    0 => fl!("creation-flow-button-import").to_string(),
-                    1 => fl!("monolith-create-instance-import-1-instance").to_string(),
-                    n => format!("Import {n} instances"),
+                    0 => fl!("creation-flow-button-import"),
+                    n => fl!("creation-flow-button-import-instances", count = n),
                 };
                 Some(
                     row.child(back(Stage::SetupType))

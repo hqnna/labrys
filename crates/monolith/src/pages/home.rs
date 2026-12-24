@@ -616,10 +616,7 @@ pub fn confirm_delete(id: &str, _window: &mut Window, cx: &mut App) {
     let name = crate::shell::store(cx).read(cx).instance(&id).map(|i| i.instance.name.clone()).unwrap_or_default();
     let view = cx.new(|_| super::placeholder::ConfirmModal {
         title: fl!("monolith-home-are-you-sure-you-want-to").into(),
-        body: format!(
-            "If you proceed, all data for \"{name}\" will be permanently erased, including your worlds. You will not be able to recover it."
-        )
-        .into(),
+        body: fl!("monolith-home-delete-instance-body", name = name).into(),
         confirm: fl!("app-library-instance-action-delete").into(),
         on_confirm: Box::new(move |_, cx| {
             let id = id.clone();

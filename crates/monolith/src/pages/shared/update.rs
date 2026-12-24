@@ -102,14 +102,14 @@ impl Render for UpdateModal {
             .items_center()
             .gap(px(8.))
             .text_color(t.base)
-            .when(updated > 0, |el| el.child(stat("refresh-cw", format!("{updated} updated"))))
-            .when(added > 0, |el| el.child(stat("plus", format!("{added} added"))))
-            .when(removed > 0, |el| el.child(stat("minus", format!("{removed} removed"))))
-            .when(removed_disabled > 0, |el| el.child(stat("minus", format!("{removed_disabled} removed (disabled)"))))
+            .when(updated > 0, |el| el.child(stat("refresh-cw", fl!("content-diff-modal-updated-count", count = updated))))
+            .when(added > 0, |el| el.child(stat("plus", fl!("content-diff-modal-added-count", count = added))))
+            .when(removed > 0, |el| el.child(stat("minus", fl!("content-diff-modal-removed-count", count = removed))))
+            .when(removed_disabled > 0, |el| el.child(stat("minus", fl!("content-diff-modal-removed-disabled-count", count = removed_disabled))))
             .when(config_files > 0, |el| {
                 el.child(stat(
                     "file-cog",
-                    format!("{config_files} {}", if config_files == 1 { fl!("monolith-shared-update-config-file") } else { fl!("monolith-shared-update-config-files") }),
+                    fl!("content-diff-modal-config-file-count", count = config_files),
                 ))
             });
 

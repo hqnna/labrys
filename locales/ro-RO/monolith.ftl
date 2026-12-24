@@ -75,6 +75,7 @@ app-browse-project-type-mods = Moduri
 app-browse-project-type-resource-packs = Resource Pack-uri
 app-browse-project-type-servers = Servere
 app-browse-project-type-shaders = Shadere
+app-content-install-no-compatible-versions = Nicio versiune disponibilă nu corespunde cu { $compatibilityLabel }. Selectați o versiune pentru a o instala oricum. Dependențele nu vor fi instalate automat.
 app-download-manager-active = Activ
 app-download-manager-attention = Necesită atenție
 app-download-manager-bulk-update-content =
@@ -104,6 +105,7 @@ app-error-state-init-open-backups-folder = Deschideți folderul de copii de reze
 app-export-modal-description-placeholder = Introduceți descrierea modpack-ului...
 app-export-modal-export-button = Exportă
 app-export-modal-export-complete = Exportare completă
+app-export-modal-export-complete-description = { $name } a fost exportat cu succes.
 app-export-modal-header = Exportă modpack
 app-export-modal-modpack-name-label = Numele modpack-ului
 app-features-settings-instance-pages-title = Instanțe
@@ -151,6 +153,7 @@ app-instance-admonitions-shared-instance-restored-body = Această instanță a f
 app-instance-admonitions-shared-instance-reviewing-button = Revizuirea...
 app-instance-card-installing = Se instalează...
 app-instance-confirm-delete-header = Șterge instanța
+app-instance-modpack-already-installed-body = Acest modpack este deja instalat în instanța <bold>{ $instanceName }</bold>. Sigur doriți să îl duplicați?
 app-instance-modpack-already-installed-create = Creează
 app-instance-modpack-already-installed-header = Modul este deja instalat
 app-instance-modpack-already-installed-instance = Instanță
@@ -159,16 +162,25 @@ app-instance-mods-unfreeze-content = Dezgheață versiunea
 app-instance-share-empty-description = Poți distribui această instanță prietenilor tăi!
 app-instance-share-empty-heading = Niciun prieten invitat
 app-instance-share-empty-invite-friends-button = Invită prieteni
+app-instance-share-invite-modal-heading = Distribuie { $name }
+app-instance-share-invite-modal-user-limit-reached = Această instanță a atins limita de utilizatori { $limit }.
+app-instance-share-remove-user-modal-warning-body = Dacă revocați accesul lui { $username } la acest exemplu partajat, va trebui să îl invitați din nou înainte de a primi actualizări.
 app-instance-share-sign-in-button = Conectează-te
 app-instance-share-unable-to-connect-description = Serviciul de instanțe partajate nu este accesibil momentan, vă rugăm să încercați din nou mai târziu
 app-instance-shared-instance-already-installed-instance = Instanță
 app-instance-shared-instance-wrong-account-owner-admonition-body-v2 = pentru a gestiona această instanță partajată. Nu veți putea să împingeți actualizările către utilizatori.
 app-instance-worlds-delete-world-modal-delete-button = Șterge lumea
 app-instance-worlds-delete-world-modal-warning-body = Această lume va fi ștearsă definitiv din această instanță. Această acțiune nu poate fi anulată.
+app-instance-worlds-delete-world-modal-warning-header = Se șterge { $name }
 app-java-detection-cancel = Anulează
 app-java-detection-columns-actions = Acțiuni
 app-modal-install-to-play-header = Instalați pentru a juca
 app-modal-install-to-play-install-button = Instalează
+app-modal-install-to-play-mod-count =
+    { $count ->
+         [one] { $count }mod
+        *[other] { $count } moduri
+    }
 app-modal-install-to-play-shared-instance = Instanță comună
 app-modal-install-to-play-view-contents = Vizualizați conținutul
 app-modal-update-to-play-header = Actualizați pentru a juca
@@ -224,13 +236,17 @@ content-card-synced = Sincronizate între instanțe
 content-confirm-unlink-header = Delinkare pachetul de mod
 content-confirm-unlink-unlink-button = Delinkare
 content-dependency-warning-deleting-label = Ștergere
+content-diff-modal-added-count = { $count } adăugat
 content-diff-modal-diff-type-removed-disabled = Eliminat (dezactivat)
 content-diff-modal-diff-type-updated = Actualizat
 content-diff-modal-game-version-updated = Versiunea Jocului
 content-diff-modal-modpack-linked = Modpack legat
 content-diff-modal-modpack-unlinked = Modpack fără legătură
 content-diff-modal-no-content-changes = Fără modificări de conținut
+content-diff-modal-removed-count = { $count } îndepărtat
+content-diff-modal-removed-disabled-count = { $count } a fost eliminat (dezactivat)
 content-diff-modal-unknown-project = Necunoscut
+content-diff-modal-updated-count = { $count } actualizat
 content-inline-backup-backing-up = Se creează o copie de rezervă...
 content-inline-backup-backup-complete = Copie de rezervă creată cu succes
 content-inline-backup-backup-failed = Crearea copiei de rezervă a eșuat. Poți sa continui.
@@ -240,6 +256,7 @@ content-managed-card-provided-by = Furnizat de
 content-managed-card-settings = Setări de instalare
 content-managed-card-summary-no-provided-content = Nici un conținut furnizat
 content-managed-card-switch-version = Schimbă versiunea
+content-managed-card-updated = Actualizat { $time }
 content-managed-card-updating = Se actualizează...
 content-managed-card-view-content = Vizualizează conținutul
 content-metadata-filter-environment = Mediu
@@ -260,15 +277,23 @@ content-selection-bar-all-already-disabled = Tot conținutul selectat este deja 
 content-selection-bar-all-already-enabled = Tot conținutul selectat este deja activat
 content-selection-bar-selected-count-simple = { $count } selectat
 creation-flow-button-import = Importă
+creation-flow-button-import-instances =
+    Importă { $count ->
+         [one] { $count } instanță
+        *[other] { $count } instanțe
+    }
 creation-flow-modal-custom-setup-loader-version-label = Versiune loader
 creation-flow-modal-custom-setup-loader-version-placeholder = Selectează versiunea loader-ului
 creation-flow-modal-custom-setup-loader-version-search-placeholder = Cauta versiunea loader-ului...
 creation-flow-modal-custom-setup-loader-version-type-other = Altele
 creation-flow-modal-custom-setup-loader-version-type-stable = Stabil
 creation-flow-modal-custom-setup-name-label = Nume
+creation-flow-modal-import-instance-custom-launcher-name = Ușor
 files-create-modal-placeholder-directory = ex: folderul-meu
 files-create-modal-placeholder-file = ex: config.yml
+files-delete-modal-deleting-name = Se șterge "{ $name }"
 files-editor-find-in-file = Caută
+files-editor-find-match-count = { $current } din { $total }
 files-editor-find-next-match = Următoarea potrivire
 files-editor-find-no-results = Fără rezultate
 files-editor-find-previous-match = Anterioara potrivire
@@ -305,6 +330,7 @@ friends-friend-remove-friend = Eliminare prieten
 friends-friend-request-sent = Cerere de prietenie trimisă
 friends-friend-view-profile = Vizualizați profilul
 friends-heading = Prieteni
+friends-no-friends-match = Nu există prieteni care să corespundă cu "{ $query }”
 friends-search-friends-placeholder = Caută prieteni...
 header-category-category = Categorie
 header-category-feature = Caracteristici
@@ -354,6 +380,14 @@ instance-worlds-game_mode-spectator = Modul spectator
 instance-worlds-game_mode-survival = Modul supraviețuire
 instance-worlds-hardcore = Modul extrem
 instance-worlds-world_in_use = Lumea este în folosință
+instances-content-install-compatible-count =
+    { $count } { $count ->
+         [one] instanta
+        *[other] instante
+    } { $count ->
+         [one] compatibila
+        *[other] compatibile
+    }
 instances-content-install-existing-tab = Instanța existentă
 instances-content-install-game-version-placeholder = Selectează versiunea jocului
 instances-content-install-header = Instalează proiect
@@ -366,6 +400,7 @@ instances-content-install-no-instances = Nu s-au găsit instanțe compatibile
 instances-content-install-search-placeholder = Căutare instanță
 instances-updater-modal-badge-current = Curent
 instances-updater-modal-badge-incompatible = Incompatibil
+instances-updater-modal-downgrade-to = Revino la versiunea { $version }
 instances-updater-modal-header = Actualizează versiunea
 instances-updater-modal-header-modpack = Schimbă versiunea pachetului de moduri
 instances-updater-modal-header-switch = Schimbă versiunea
@@ -380,6 +415,8 @@ instances-updater-modal-no-versions = Nu au fost găsite versiuni
 instances-updater-modal-search-placeholder = Caută o versiune...
 instances-updater-modal-select-version = Selectați o versiune pentru a vizualiza jurnalul modificărilor acesteia
 instances-updater-modal-show-incompatible = Arata incompatibile
+instances-updater-modal-switch-to = Muta la { $version }
+instances-updater-modal-update-to = Actualizare la { $version }
 instances-updater-modal-warning-app = Actualizarea iți poate strica instanța. Mai întâi verifică schimbările versiunii si creează un backup.
 label-actions = Acțiuni
 label-create-failed = Creare eșuată

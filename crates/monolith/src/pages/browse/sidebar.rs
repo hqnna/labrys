@@ -469,7 +469,7 @@ fn game_versions(page: &BrowsePage, kind: &FilterType, window: &mut Window, t: &
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(t.brand)
                     .cursor_pointer()
-                    .tooltip_text(format!("Remove {}", option.label))
+                    .tooltip_text(fl!("browse-filters-remove", option = option.label.to_string()))
                     .on_click(cx.listener(move |this, _, _, cx| this.toggle_option(&k, &o, false, cx)))
                     .child(option.label.clone())
                     .child(icon_sized("x", px(16.), t.brand))

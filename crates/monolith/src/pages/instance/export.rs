@@ -471,7 +471,7 @@ impl Render for ExportCompleteModal {
         let path = self.path.clone();
         ModalFrame::new(fl!("app-export-modal-export-complete"))
             .width(px(500.))
-            .child(div().text_color(t.base).child(format!("{name} was exported successfully.")))
+            .child(div().text_color(t.base).child(fl!("app-export-modal-export-complete-description", name = name.clone())))
             .actions(
                 div()
                     .flex()

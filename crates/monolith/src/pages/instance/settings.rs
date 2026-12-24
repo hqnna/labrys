@@ -1414,7 +1414,7 @@ impl InstanceSettings {
                 let options: Vec<SharedString> = loader_options.iter().map(|v| v.clone().into()).collect();
                 let list = loader_options.clone();
                 form = form.child(label(
-                    &format!("{} version", loader.display_name()),
+                    &fl!("installation-settings-loader-version", loader = loader.display_name().to_string()),
                     Dropdown::new("edit-loader-version", options, loader_index)
                         .placeholder(fl!("creation-flow-modal-custom-setup-loader-version-placeholder"))
                         .width(px(448.))
@@ -1464,7 +1464,7 @@ impl InstanceSettings {
             ];
             if set.loader != ModLoader::Vanilla {
                 rows.push(Self::info_row(
-                    &format!("{} version", set.loader.display_name()),
+                    &fl!("installation-settings-loader-version", loader = set.loader.display_name().to_string()),
                     set.loader_version.clone().unwrap_or_else(|| fl!("content-diff-modal-unknown-project").into()),
                     cx,
                 ));
@@ -1585,7 +1585,7 @@ impl InstanceSettings {
     fn export_debug_info(&mut self, cx: &mut Context<Self>) {
         let name = self.meta(cx).map(|m| m.instance.name.clone()).unwrap_or_default();
         let dir = dirs_download().unwrap_or_else(std::env::temp_dir);
-        let receiver = cx.prompt_for_new_path(&dir, Some(&format!("{name} debug info.zip")));
+        let receiver = cx.prompt_for_new_path(&dir, Some(&fl!("monolith-instance-settings-debug-info-filename", name = name.clone())));
         cx.spawn(async move |this, cx| {
             let Ok(Ok(Some(path))) = receiver.await else { return Ok(()) };
             this.update(cx, |this, cx| {
@@ -2069,7 +2069,7 @@ impl InstanceSettings {
         .icon("folder-search")];
         if let Some(version) = self.recommended_java {
             items.push(
-                MenuItem::new(format!("Install Java {version}"), move |_, cx| {
+                MenuItem::new(fl!("app-java-selector-install-java", version = version), move |_, cx| {
                     let weak = weak.clone();
                     let task = crate::backend::run(async move { theseus::jre::auto_install_java(version).await });
                     cx.spawn(async move |cx| match task.await {
@@ -2093,7 +2093,7 @@ impl InstanceSettings {
                 self.recommended_java,
                 |el, version| {
                     el.child(description(
-                        &format!("Java {version} is recommended for the Minecraft version of this instance."),
+                        &fl!("instance-settings-tabs-java-recommended-java-version", version = version),
                         cx,
                     ))
                 },
@@ -2423,10 +2423,7 @@ impl Render for HotbarConflictModal {
                     .flex_col()
                     .gap(px(12.))
                     .text_color(t.base)
-                    .child(format!(
-                        "{} and your synced version have different creative hotbars. Choose which one to use across your instances.",
-                        self.name
-                    ))
+                    .child(fl!("instance-settings-tabs-synced-options-hotbars-conflict-description", instance = self.name.to_string()))
                     .child(
                         div()
                             .text_color(t.secondary)

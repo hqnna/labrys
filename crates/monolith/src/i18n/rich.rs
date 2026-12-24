@@ -53,6 +53,9 @@ pub fn rich(message: &str) -> Vec<Segment> {
                 if self_closing {
                     out.push(Segment { text: String::new(), tag: Some(name.to_string()) });
                 } else if closing {
+                    if out.last().is_none_or(|s: &Segment| s.tag.as_deref() != Some(name)) {
+                        out.push(Segment { text: String::new(), tag: Some(name.to_string()) });
+                    }
                     stack.pop();
                 } else {
                     stack.push(name.to_string());

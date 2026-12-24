@@ -76,6 +76,7 @@ app-browse-project-type-plugins = Tillegg
 app-browse-project-type-resource-packs = Ressurspakker
 app-browse-project-type-servers = Servere
 app-browse-project-type-shaders = Skyggepakker
+app-content-install-no-compatible-versions = Ingen tilgjengelige versjoner matcher { $compatibilityLabel }. Velg en versjon for å installere uansett. Avhengigheter vil ikke bli installert automatisk.
 app-download-manager-active = Aktive
 app-download-manager-attention = Krever oppmerksomhet
 app-download-manager-bulk-update-content =
@@ -108,6 +109,7 @@ app-error-state-init-open-backups-folder = Åpne backups-mappe
 app-export-modal-description-placeholder = Skriv en modpakkebeskrivelse...
 app-export-modal-export-button = Eksperter
 app-export-modal-export-complete = Eksportering fullført
+app-export-modal-export-complete-description = { $name } ble eksportert med suksess{" "}
 app-export-modal-header = Eksperter modpakke
 app-export-modal-modpack-name-label = Navn på modpakke
 app-features-settings-instance-pages-title = Instanser
@@ -143,6 +145,11 @@ app-instance-modpack-already-installed-header = Modpakka er allerede installert
 app-instance-modpack-already-installed-instance = Tilfelle
 app-modal-install-to-play-header = Installer for å spille
 app-modal-install-to-play-install-button = Installer
+app-modal-install-to-play-mod-count =
+    { $count ->
+         [one] { $count }mod
+        *[other] { $count } modder
+    }
 app-modal-install-to-play-shared-instance = Delt tilfelle
 app-modal-update-to-play-header = Oppdater for å spille
 app-settings-tabs-appearance = Utseende
@@ -189,7 +196,10 @@ button-upload-image = Last opp bilde
 changelog-product-web = Plattform
 content-confirm-unlink-header = Kople fra modpakka
 content-confirm-unlink-unlink-button = Kople fra
+content-diff-modal-added-count = { $count } lagt til
 content-diff-modal-diff-type-updated = Oppdaterte
+content-diff-modal-removed-count = { $count } fjerna
+content-diff-modal-updated-count = { $count } oppdatert
 content-inline-backup-backing-up = Oppretter sikkerhetskopi...
 content-inline-backup-backup-complete = Suksessfult oppretta sikkerhetskopiering
 content-inline-backup-backup-failed = Oppretting av sikkerhetskopi feila. Du kan fortsatt gå videre.
@@ -199,6 +209,11 @@ content-page-layout-additional-content = Yttligere innhold
 content-page-layout-search-placeholder = Søk etter { $count } { $contentType }...
 content-page-layout-update-all = Oppdater alle
 creation-flow-button-import = Importer
+creation-flow-button-import-instances =
+    Importer { $count ->
+         [one] { $count } instans
+        *[other] { $count } instanser
+    }
 creation-flow-modal-custom-setup-loader-version-type-latest = Nyeste
 creation-flow-modal-custom-setup-loader-version-type-stable = Stabil
 creation-flow-modal-custom-setup-name-label = Navn
@@ -220,12 +235,14 @@ friends-friend-remove-friend = Fjern venn
 friends-friend-request-sent = Venneforespørsel sent
 friends-friend-view-profile = Vis profil
 friends-heading = Venner
+friends-no-friends-match = Ingen venner som samsvarer "{ $query }"
 friends-search-friends-placeholder = Søk venner...
 header-category-category = Kategori
 header-category-feature = Funksjon
 header-category-performance-impact = Ytelsespåvirkning
 installation-settings-edit-installation-title = Endre installering
 installation-settings-edit-warning-instance = Vi anbefaler ikke at du endrer installeringsinstillingene dine etter installering av innhold. Viss du må endre dem, være forsiktig, sia det kan skape problem.
+installation-settings-loader-version = { $loader }-versjon
 installation-settings-repair-instance-description = Re-installerer Minecraft-avhengigheter for å sjekke for korrupsjoner. Dette kan fikse problem viss spillet ditt ikke åpner seg på grunn av problem knytt til launcher-errorer.
 installation-settings-repair-instance-title = Reparer instanse
 instance-add-server-add-and-play = Legg til og spill
@@ -269,6 +286,11 @@ instance-worlds-game_mode-spectator = Tilskuer modus
 instance-worlds-game_mode-survival = Overlevelse modus
 instance-worlds-hardcore = Hardbarket modus
 instance-worlds-world_in_use = Verdenen er i bruk
+instances-content-install-compatible-count =
+    { $count } kompatable { $count ->
+         [one] instanse
+        *[other] instanser
+    }
 instances-content-install-existing-tab = Eksisterende instanse
 instances-content-install-game-version-placeholder = Velg spillversjon
 instances-content-install-header = Installer prosjekt
@@ -281,6 +303,7 @@ instances-content-install-new-tab = Ny instans
 instances-content-install-search-placeholder = Søk etter instans
 instances-updater-modal-badge-current = Nåværende
 instances-updater-modal-badge-incompatible = Ikke kompatibel
+instances-updater-modal-downgrade-to = Nedgrader til { $version }
 instances-updater-modal-header = Oppdater versjon
 instances-updater-modal-header-modpack = Bytt modpakkeversjon
 instances-updater-modal-header-switch = Bytt versjon
