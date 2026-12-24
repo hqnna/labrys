@@ -1485,6 +1485,7 @@ servers-notice-heading-info = Bilgi
 settings-display-sidebar-advanced-rendering-description = Donanım hızlandırmalı işleme olmadan performans sorunlarına yol açabilecek bulanıklık efektleri gibi gelişmiş işlemeyi etkinleştirin.
 settings-display-sidebar-advanced-rendering-title = Gelişmiş işleme
 settings-display-theme-dark = Karanlık
+settings-display-theme-description = Monolith genelinde tercih ettiğiniz renk temasını seçin.
 settings-display-theme-light = Aydınlık
 settings-display-theme-sync-across-devices = Temayı cihazlar arasında senkronize et
 settings-display-theme-sync-across-devices-description = Oturum açtığınız her yerde bu temayı kullanın. Bu cihazda ayrı bir tema tutmak için bunu kapatın.

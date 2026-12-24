@@ -733,6 +733,7 @@ app-settings-synced-options-edit-no-instances = Přidejte instanci před úpravo
 app-settings-synced-options-edit-no-synced-data = Vyberte zdroj synchronizace před úpravou tohoto nastavení.
 app-settings-synced-options-game-settings-button = Upravit nastavení hry
 app-settings-synced-options-game-settings-conflict-title = Tato nastavení se změnila jinde
+app-settings-synced-options-game-settings-custom-empty = Nastavení přidaná mody se objeví zde poté, co je Monolith v jedné z vašich instancí najde.
 app-settings-synced-options-game-settings-disable-all = Zrušit všechny synchronizace
 app-settings-synced-options-game-settings-load-failed = Nemohly jsme načíst vaše herní nastavení.
 app-settings-synced-options-game-settings-retry = Opakovat

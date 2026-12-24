@@ -783,6 +783,7 @@ servers-notice-heading-info = Informação
 settings-display-sidebar-advanced-rendering-description = Ativa técnicas de renderização avançadas, tais como efeitos de desfocagem, que podem causar problemas de desempenho sem a renderização acelerada por hardware.
 settings-display-sidebar-advanced-rendering-title = Renderização avançada
 settings-display-theme-dark = Escuro
+settings-display-theme-description = Escolha o seu tema de cores preferido no Monolith.
 settings-display-theme-light = Claro
 settings-display-theme-sync-across-devices = Sincronizar o tema entre dispositivos
 settings-display-theme-sync-across-devices-description = Utiliza este tema em todos os locais onde estiveres com a tua conta iniciada. Desativa esta opção para manter um tema diferente neste dispositivo.

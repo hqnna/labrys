@@ -729,6 +729,7 @@ impl SettingsModal {
                 .child(
                     div()
                         .flex()
+                        .flex_1()
                         .items_center()
                         .px(px(16.))
                         .py(px(11.))
@@ -740,9 +741,10 @@ impl SettingsModal {
                                 px(16.),
                                 if selected { t.brand } else { t.base },
                             )
+                            .flex_none()
                             .mr(px(8.)),
                         )
-                        .child(label)
+                        .child(div().min_w_0().child(label))
                         .when_some(badge, |el, icon| {
                             el.child(icon_sized(icon, px(16.), if selected { t.base } else { t.secondary }).ml(px(4.)))
                         }),
@@ -757,7 +759,7 @@ impl SettingsModal {
                     .flex_col()
                     .gap(px(4.))
                     .child(h2(fl!("settings-display-theme-title"), &t))
-                    .child(description(fl!("monolith-settings-select-your-preferred-color-theme-across"), &t)),
+                    .child(description(fl!("settings-display-theme-description"), &t)),
             )
             .child(div().mt(px(16.)).flex().gap(px(16.)).children(cards))
             .child(div().mt(px(24.)).child(self.sync_row(
@@ -1596,18 +1598,18 @@ impl SettingsModal {
                     .child(
                         div()
                             .flex()
-                            .justify_between()
-                            .items_start()
-                            .gap(px(16.))
+                            .flex_col()
+                            .gap(px(4.))
                             .child(
                                 div()
                                     .flex()
-                                    .flex_col()
-                                    .gap(px(4.))
+                                    .justify_between()
+                                    .items_start()
+                                    .gap(px(16.))
                                     .child(h3(fl!("app-settings-resource-management-store-title"), &t))
-                                    .child(description(fl!("app-settings-resource-management-store-description"), &t)),
+                                    .child(div().flex_none().font_weight(FontWeight::SEMIBOLD).text_color(t.contrast).child(stored)),
                             )
-                            .child(div().flex_none().font_weight(FontWeight::SEMIBOLD).text_color(t.contrast).child(stored)),
+                            .child(description(fl!("app-settings-resource-management-store-description"), &t)),
                     )
                     .child(
                         div()

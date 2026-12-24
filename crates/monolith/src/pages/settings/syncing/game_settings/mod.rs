@@ -1166,7 +1166,7 @@ impl Render for GameSettingsModal {
                     .text_center()
                     .text_color(t.secondary)
                     .child(if active_custom && !searching {
-                        fl!("monolith-settings-syncing-game-settings-settings-added-by-mods-will-appear")
+                        fl!("app-settings-synced-options-game-settings-custom-empty")
                     } else {
                         fl!("app-settings-synced-options-game-settings-empty")
                     }),

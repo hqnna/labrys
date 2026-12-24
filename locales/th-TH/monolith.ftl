@@ -182,6 +182,7 @@ app-settings-synced-options-command-history-description = ใช้ประว�
 app-settings-synced-options-creative-hotbars-description = ใช้แถบเครื่องมือสร้างสรรค์ที่บันทึกไว้ร่วมกันในทุกชุดเซิร์ฟเวอร์ของคุณ
 app-settings-synced-options-data-packs-description = ใช้แพ็กข้อมูลเดียวกันกับทุกชุดเซิร์ฟเวอร์
 app-settings-synced-options-edit-no-instances = เพิ่มชุดเซิร์ฟเวอร์ก่อนแก้ไขข้อมูลที่ซิงก์แล้ว
+app-settings-synced-options-game-settings-custom-empty = การตั้งค่าที่มาจากม็อดจะปรากฏในส่วนนี้หลังจากที่ Monolith ค้นพบมันจากชุดเซิร์ฟเวอร์ใดชุดหนึ่งของคุณ
 app-settings-synced-options-game-settings-synced-across-instances = ซิงค์ข้ามชุดเซิร์ฟเวอร์แล้ว
 app-settings-synced-options-game-settings-value-mixed = แตกต่างกันในแต่ละโลกม็อดแพ็ค
 app-settings-synced-options-multiplayer-servers-description = ใช้เซิร์ฟเวอร์แบบผู้เล่นหลายคนเดียวกันกับทุกชุดเซิร์ฟเวอร์ของคุณ
