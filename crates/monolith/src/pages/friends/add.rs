@@ -392,7 +392,7 @@ impl Render for AddFriendsRow {
         let t = if self.large { cx.theme().clone() } else { sidebar_tokens(cx.theme()) };
         let field = self.field(window, &t, cx);
         let count = self.selected.len();
-        let send_label = if count == 1 { "Send friend request" } else { "Send friend requests" };
+        let send_label = if count == 1 { fl!("monolith-friends-add-send-friend-request") } else { fl!("monolith-friends-add-send-friend-requests") };
         let send = if self.large {
             Button::new("add-friend-send").label(fl!("friends-add-friend-inline-send-short")).icon("send")
         } else {

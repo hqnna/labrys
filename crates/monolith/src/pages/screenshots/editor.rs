@@ -67,20 +67,22 @@ pub enum Tool {
 }
 
 /// `toolGroups` in `toolbar.vue`: (tool, label, icon, shortcut).
-const TOOL_GROUPS: &[&[(Tool, &str, &str, &str)]] = &[
-    &[(Tool::Select, "Select", "mouse-pointer-2", "V"), (Tool::Crop, "Crop", "crop", "K")],
-    &[
-        (Tool::Pen, "Pen", "pencil", "P"),
-        (Tool::Highlight, "Highlight", "highlighter", "H"),
-        (Tool::Eraser, "Eraser", "eraser", "E"),
-    ],
-    &[
-        (Tool::Arrow, "Arrow", "move-up-right", "A"),
-        (Tool::Rectangle, "Rectangle", "square", "R"),
-        (Tool::Ellipse, "Ellipse", "circle", "O"),
-    ],
-    &[(Tool::Text, "Text", "type", "T"), (Tool::Censor, "Censor", "eye-off", "C")],
-];
+fn tool_groups() -> Vec<Vec<(Tool, String, &'static str, &'static str)>> {
+        vec![
+        vec![(Tool::Select, fl!("image-viewer-editor-tool-select"), "mouse-pointer-2", "V"), (Tool::Crop, fl!("image-viewer-editor-tool-crop"), "crop", "K")],
+        vec![
+            (Tool::Pen, fl!("image-viewer-editor-tool-pen"), "pencil", "P"),
+            (Tool::Highlight, fl!("image-viewer-editor-tool-highlight"), "highlighter", "H"),
+            (Tool::Eraser, fl!("image-viewer-editor-tool-eraser"), "eraser", "E"),
+        ],
+        vec![
+            (Tool::Arrow, fl!("image-viewer-editor-tool-arrow"), "move-up-right", "A"),
+            (Tool::Rectangle, fl!("image-viewer-editor-tool-rectangle"), "square", "R"),
+            (Tool::Ellipse, fl!("image-viewer-editor-tool-ellipse"), "circle", "O"),
+        ],
+        vec![(Tool::Text, fl!("image-viewer-editor-tool-text"), "type", "T"), (Tool::Censor, fl!("image-viewer-editor-tool-censor"), "eye-off", "C")],
+    ]
+}
 
 #[derive(Clone, Copy, PartialEq, Debug, Default)]
 struct Rect {
@@ -1567,12 +1569,12 @@ impl ImageEditor {
                 }
             }
             _ if !modifier && !keystroke.modifiers.alt => {
-                let tool = TOOL_GROUPS
-                    .iter()
-                    .flat_map(|g| g.iter())
+                let tool = tool_groups()
+                    .into_iter()
+                    .flatten()
                     .find(|(_, _, _, shortcut)| shortcut.eq_ignore_ascii_case(key));
                 match tool {
-                    Some((tool, ..)) => self.set_tool(*tool, cx),
+                    Some((tool, ..)) => self.set_tool(tool, cx),
                     None => return,
                 }
             }
@@ -2309,11 +2311,11 @@ impl ImageEditor {
     fn toolbar(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let t = cx.theme().clone();
         let mut bar = panel().flex_col().items_center().px(px(12.)).py(px(10.)).bg(t.surface_3);
-        for (gi, group) in TOOL_GROUPS.iter().enumerate() {
+        for (gi, group) in tool_groups().iter().enumerate() {
             if gi > 0 {
                 bar = bar.child(div().w(px(24.)).h(px(1.)).bg(gpui::hsla(0., 0., 1., 0.1)));
             }
-            for &(tool, label, icon, shortcut) in group.iter() {
+            for (tool, label, icon, shortcut) in group.iter().cloned() {
                 let active = self.tool == tool;
                 let button = Button::icon_button(SharedString::from(format!("tool-{label}")), icon, &format!("{label} ({shortcut})"))
                     .kind(ButtonKind::Quiet(active.then_some(ButtonColor::Green)))

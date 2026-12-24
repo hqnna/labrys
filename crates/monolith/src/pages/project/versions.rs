@@ -526,8 +526,8 @@ pub fn render(page: &mut ProjectPage, data: &Rc<Data>, _window: &mut Window, cx:
         .child(header_cell(&fl!("version-content-version"), None))
         .child(header_cell(&fl!("app-library-sort-game-version"), Some(W_GAME)))
         .child(header_cell(&fl!("label-platform"), Some(W_PLATFORM)))
-        .child(header_cell("Published", Some(W_PUBLISHED)))
-        .child(header_cell("Downloads", Some(W_DOWNLOADS)))
+        .child(header_cell(&fl!("monolith-project-versions-published"), Some(W_PUBLISHED)))
+        .child(header_cell(&fl!("project-versions-sort-downloads"), Some(W_DOWNLOADS)))
         .child(div().flex_none().w(px(W_ACTIONS - 16.)));
 
     let body: Vec<AnyElement> = if visible.is_empty() {

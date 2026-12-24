@@ -142,7 +142,7 @@ pub fn environment_sections<'a>(items: &[&'a ContentItem]) -> Vec<Section<'a>> {
             Some(Section {
                 id: environment_section_id(env),
                 group_id: None,
-                name: env.map(Env::label).unwrap_or_else(|| "Unknown environment".to_string()),
+                name: env.map(Env::label).unwrap_or_else(|| fl!("project-environment-unknown-title").to_string()),
                 items,
             })
         })

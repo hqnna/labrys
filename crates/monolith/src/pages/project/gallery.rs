@@ -182,15 +182,15 @@ impl Render for GalleryViewer {
                             .gap(px(8.))
                             .child(Button::icon_button("viewer-close", "x", &fl!("image-viewer-close")).circular(true).on_click(|_, _, cx| close_modal(cx)))
                             .child(
-                                Button::icon_button("viewer-open", "external", "Open image in new tab")
+                                Button::icon_button("viewer-open", "external", fl!("monolith-project-gallery-open-image-in-new-tab"))
                                     .circular(true)
                                     .on_click(move |_, _, _| {
                                         let _ = open::that_detached(&raw);
                                     }),
                             )
                             .when(count > 1, |el| {
-                                el.child(nav("viewer-prev", "left-arrow", "Previous", -1, cx).kind(ButtonKind::Base))
-                                    .child(nav("viewer-next", "right-arrow", "Next", 1, cx).kind(ButtonKind::Base))
+                                el.child(nav("viewer-prev", "left-arrow", &fl!("monolith-project-gallery-previous"), -1, cx).kind(ButtonKind::Base))
+                                    .child(nav("viewer-next", "right-arrow", &fl!("button-next"), 1, cx).kind(ButtonKind::Base))
                             }),
                     ),
             )

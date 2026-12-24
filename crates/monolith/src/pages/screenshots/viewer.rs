@@ -303,7 +303,7 @@ impl Render for Viewer {
                         .on_click(|_, _, cx| cx.stop_propagation())
                         .when(count > 1, |el| {
                             el.child(
-                                Button::icon_button("viewer-prev", "left-arrow", "Previous")
+                                Button::icon_button("viewer-prev", "left-arrow", fl!("monolith-screenshots-viewer-previous"))
                                     .kind(ButtonKind::Quiet(None))
                                     .on_click(cx.listener(|this, _, _, cx| this.step(-1, cx))),
                             )

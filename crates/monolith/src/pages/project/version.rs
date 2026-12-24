@@ -135,7 +135,7 @@ fn file_type_label(file_type: Option<FileType>) -> String {
         Some(FileType::SourcesJar) => fl!("version-file-type-sources-jar"),
         Some(FileType::DevJar) => fl!("version-file-type-dev-jar"),
         Some(FileType::JavadocJar) => fl!("version-file-type-javadoc-jar"),
-        Some(FileType::Signature) => "Signature".to_string(),
+        Some(FileType::Signature) => fl!("monolith-project-version-signature").to_string(),
         Some(FileType::Unknown) | None => fl!("content-diff-modal-unknown-project"),
     }
 }
@@ -329,7 +329,7 @@ pub fn render(page: &mut ProjectPage, data: &Rc<Data>, id: &str, window: &mut Wi
         let body = if view.enrichment_loading {
             crate::ui::spinner("version-loading", px(32.), t.secondary).into_any_element()
         } else {
-            div().text_color(t.base).child("Version not found.").into_any_element()
+            div().text_color(t.base).child(fl!("monolith-project-version-version-not-found")).into_any_element()
         };
         return div().flex().flex_col().child(back).child(div().py(px(48.)).flex().justify_center().child(body)).into_any_element();
     };

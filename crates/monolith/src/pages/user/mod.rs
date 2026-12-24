@@ -419,7 +419,7 @@ impl UserPage {
         );
         let id = data.id.clone();
         items.push(
-            MenuItem::new("Copy permalink", move |_, cx| {
+            MenuItem::new(fl!("monolith-user-copy-permalink"), move |_, cx| {
                 cx.write_to_clipboard(ClipboardItem::new_string(format!("{SITE_URL}/user/{id}")))
             })
             .icon("clipboard-copy"),
@@ -894,11 +894,11 @@ fn earned_badges(data: &Data) -> Vec<Badge> {
             badges.push(Badge { file: file.into(), name: name.into(), about, link });
         }
     };
-    push(role == "admin" || role == "moderator", "staff", "Modrinth Team", vec![fl!("user-profile-badge-staff-about-1")], None);
+    push(role == "admin" || role == "moderator", "staff", &fl!("user-profile-badge-staff-name"), vec![fl!("user-profile-badge-staff-about-1")], None);
     push(
         role == "moderator",
         "moderator",
-        "Content Moderator",
+        &fl!("user-profile-badge-moderator-name"),
         vec![
             fl!("user-profile-badge-moderator-about-1"),
             fl!("user-profile-badge-moderator-about-2"),
@@ -908,64 +908,64 @@ fn earned_badges(data: &Data) -> Vec<Badge> {
     push(
         bits & ALPHA_TESTER != 0 || before("2020-11-30T08:00:00Z"),
         "alpha",
-        "Alpha Tester",
+        &fl!("user-profile-badge-alpha-name"),
         vec![fl!("user-profile-badge-alpha-about-1")],
         None,
     );
     push(
         before("2022-02-27T08:00:00Z"),
         "beta",
-        "Beta Tester",
+        &fl!("user-profile-badge-beta-name"),
         vec![fl!("user-profile-badge-beta-about-1")],
         Some(("https://modrinth.com/news/article/modrinth-beta/", fl!("user-profile-badge-beta-link"))),
     );
     push(
         pride,
         "pride",
-        "Pride Fundraiser Supporter",
+        &fl!("user-profile-badge-pride-name"),
         vec![fl!("user-profile-badge-pride-about-1")],
         Some(("https://modrinth.com/pride?from=badge", fl!("user-profile-badge-pride-link"))),
     );
     push(
         earliest("modpack", "2022-05-23T00:57:00Z") || bits & EARLY_MODPACK != 0,
         "early-modpack",
-        "Early Modpack Adopter",
+        &fl!("user-profile-badge-early-modpack-adopter-name"),
         vec![fl!("user-profile-badge-early-modpack-adopter-about-1")],
         None,
     );
     push(
         earliest("resourcepack", "2022-08-27T23:03:00Z") || bits & EARLY_RESPACK != 0,
         "early-resourcepack",
-        "Early Resource Pack Adopter",
+        &fl!("user-profile-badge-early-resourcepack-adopter-name"),
         vec![fl!("user-profile-badge-early-resourcepack-adopter-about-1")],
         None,
     );
     push(
         earliest("plugin", "2022-08-27T23:03:00Z") || bits & EARLY_PLUGIN != 0,
         "early-plugin",
-        "Early Plugin Adopter",
+        &fl!("user-profile-badge-early-plugin-adopter-name"),
         vec![fl!("user-profile-badge-early-plugin-adopter-about-1")],
         None,
     );
     push(
         earliest("datapack", "2023-01-08T02:00:00Z"),
         "early-datapack",
-        "Early Data Pack Adopter",
+        &fl!("user-profile-badge-early-datapack-adopter-name"),
         vec![fl!("user-profile-badge-early-datapack-adopter-about-1")],
         None,
     );
     push(
         earliest("shader", "2023-01-08T02:00:00Z"),
         "early-shaders",
-        "Early Shader Adopter",
+        &fl!("user-profile-badge-early-shader-adopter-name"),
         vec![fl!("user-profile-badge-early-shader-adopter-about-1")],
         None,
     );
     push(
         earliest("server", "2026-03-04T01:33:00Z"),
         "early-servers",
-        "Early Server Adopter",
-        vec!["This user helped us test Server projects on Modrinth before we launched them in March 2026.".to_string()],
+        &fl!("user-profile-badge-early-server-adopter-name"),
+        vec![fl!("user-profile-badge-early-server-adopter-about-1").to_string()],
         None,
     );
     let downloads = data.downloads();

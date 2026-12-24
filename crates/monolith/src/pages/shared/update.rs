@@ -65,7 +65,7 @@ impl UpdateModal {
         div()
             .flex()
             .flex_wrap()
-            .children(words("An update is required to play "))
+            .children(words(&fl!("monolith-shared-update-an-update-is-required-to-play")))
             .children(words(name).into_iter().map(|word| div().font_weight(FontWeight::MEDIUM).child(word)))
             .children(words(". Please update to the latest version to launch the game."))
             .into_any_element()
@@ -109,7 +109,7 @@ impl Render for UpdateModal {
             .when(config_files > 0, |el| {
                 el.child(stat(
                     "file-cog",
-                    format!("{config_files} {}", if config_files == 1 { "config file" } else { "config files" }),
+                    format!("{config_files} {}", if config_files == 1 { fl!("monolith-shared-update-config-file") } else { fl!("monolith-shared-update-config-files") }),
                 ))
             });
 
@@ -117,7 +117,7 @@ impl Render for UpdateModal {
             Some((name, _)) => Self::member_description(name),
             None => div()
                 .child(
-                    "These changes were pushed from another Monolith installation. Unpushed changes to shared content on this installation will be replaced.",
+                    fl!("app-modal-update-to-play-owner-description"),
                 )
                 .into_any_element(),
         };
@@ -125,13 +125,13 @@ impl Render for UpdateModal {
         header = if has_external {
             header.px(px(24.)).py(px(16.)).child(div().text_color(t.base).child(description)).child(
                 Admonition::new(AdmonitionKind::Warning).header("Unknown files warning").child(
-                    "This shared instance update contains files that aren’t published on Modrinth. We strongly recommend only installing files from sources you trust.",
+                    fl!("app-modal-update-to-play-shared-instance-unknown-files-description"),
                 ),
             )
         } else {
             header.p(px(16.)).child(
                 Admonition::new(AdmonitionKind::Info)
-                    .header(if member.is_some() { "Update required" } else { "Pushed from another installation" })
+                    .header(if member.is_some() { fl!("app-modal-update-to-play-update-required") } else { fl!("app-modal-update-to-play-owner-admonition-header") })
                     .child(description),
             )
         };
@@ -147,7 +147,7 @@ impl Render for UpdateModal {
         let report = member.as_ref().map(|(_, on_report)| {
             let on_report = on_report.clone();
             Button::new("update-report")
-                .label("Report")
+                .label(fl!("button-report"))
                 .icon("report")
                 .kind(ButtonKind::Quiet(Some(ButtonColor::Red)))
                 .on_click(move |_, _, cx| on_report(cx))
@@ -158,7 +158,7 @@ impl Render for UpdateModal {
                 .flex_col()
                 .gap(px(24.))
                 .p(px(8.))
-                .child(div().text_color(t.base).child("Files that aren't published to Modrinth aren't reviewed."))
+                .child(div().text_color(t.base).child(fl!("app-modal-install-to-play-reviewed-files")))
                 .child(
                     div()
                         .flex()
@@ -171,13 +171,13 @@ impl Render for UpdateModal {
                                 .gap(px(8.))
                                 .child(
                                     Button::new("update-install-anyway")
-                                        .label("Install anyway")
+                                        .label(fl!("app-modal-install-to-play-install-anyway"))
                                         .kind(ButtonKind::Quiet(Some(ButtonColor::Orange)))
                                         .on_click(cx.listener(|this, _, _, cx| this.confirm(cx))),
                                 )
                                 .child(
                                     Button::new("update-dont-install")
-                                        .label("Don't install")
+                                        .label(fl!("app-modal-install-to-play-external-files-dont-install"))
                                         .icon("ban")
                                         .kind(ButtonKind::Colored(ButtonColor::Brand))
                                         .on_click(|_, _, cx| close_modal(cx)),
@@ -197,21 +197,21 @@ impl Render for UpdateModal {
                         .gap(px(8.))
                         .child(
                             Button::new("update-cancel")
-                                .label("Cancel")
+                                .label(fl!("button-cancel"))
                                 .icon("x")
                                 .kind(ButtonKind::Outlined(None))
                                 .on_click(|_, _, cx| close_modal(cx)),
                         )
                         .child(
                             Button::new("update-confirm")
-                                .label("Update")
+                                .label(fl!("button-update"))
                                 .icon("download")
                                 .kind(ButtonKind::Colored(ButtonColor::Brand))
                                 .on_click(cx.listener(|this, _, _, cx| this.confirm(cx))),
                         ),
                 )
         };
-        ModalFrame::new(if member.is_some() { "Update to play" } else { "Update available" })
+        ModalFrame::new(if member.is_some() { fl!("app-modal-update-to-play-header") } else { fl!("app-modal-update-to-play-owner-header") })
             .width(px(544.))
             .flush_scroll()
             .child(div().flex().flex_col().child(header).child(list))

@@ -332,7 +332,7 @@ fn dismiss_button(id: impl Into<gpui::ElementId>, on_click: impl Fn(&mut App) + 
         .flex_none()
         .mt(px(2.))
         .cursor_pointer()
-        .tooltip_text("Dismiss notification")
+        .tooltip_text(fl!("notifications-dismiss"))
         .on_click(move |_, _, cx| on_click(cx))
         .child(icon_sized("x", px(20.), t.base).group_hover("toast-dismiss", move |s| s.text_color(contrast)))
 }
@@ -340,7 +340,7 @@ fn dismiss_button(id: impl Into<gpui::ElementId>, on_click: impl Fn(&mut App) + 
 impl Render for InviteCard {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = cx.theme().clone();
-        let actor = self.invite.invited_by_username.clone().unwrap_or_else(|| "Someone".into());
+        let actor = self.invite.invited_by_username.clone().unwrap_or_else(|| fl!("notifications-actor-unknown").into());
         let entity = self.invite.shared_instance_name.clone();
         let popup = self.popup;
         let username = self.invite.invited_by_username.clone();
@@ -391,7 +391,7 @@ impl Render for InviteCard {
                                         .line_height(px(24.))
                                         .text_color(text_color)
                                         .child(actor_el)
-                                        .child("\u{a0}invited you to\u{a0}")
+                                        .child(fl!("monolith-shared-notifications-invited-you-to"))
                                         .child(
                                             div()
                                                 .flex()
@@ -412,7 +412,7 @@ impl Render for InviteCard {
                         .child(
                             div().flex().items_center().gap(px(8.)).child(
                                 Button::new(("invite-review", popup as usize))
-                                    .label("Review")
+                                    .label(fl!("notifications-invite-review"))
                                     .kind(ButtonKind::Colored(ButtonColor::Brand))
                                     .disabled(reviewing)
                                     .when(reviewing, |b| b.custom(spinner("invite-review-spinner", px(20.), t.accent_contrast)))
@@ -502,7 +502,7 @@ impl Render for LockCard {
             buttons = buttons
                 .child(
                     Button::new(("lock-view", popup as usize))
-                        .label("View")
+                        .label(fl!("label-view"))
                         .icon("eye")
                         .kind(ButtonKind::Colored(ButtonColor::Brand))
                         .on_click(move |_, _, cx| {
@@ -513,7 +513,7 @@ impl Render for LockCard {
                 )
                 .child(
                     Button::new(("lock-delete", popup as usize))
-                        .label("Delete")
+                        .label(fl!("label-delete"))
                         .icon("trash")
                         .kind(ButtonKind::Outlined(None))
                         .on_click(move |_, window, cx| {
@@ -526,7 +526,7 @@ impl Render for LockCard {
             let review = lock.clone();
             buttons = buttons.child(
                 Button::new(("lock-review", popup as usize))
-                    .label("Review")
+                    .label(fl!("notifications-invite-review"))
                     .icon("eye")
                     .kind(ButtonKind::Colored(ButtonColor::Brand))
                     .on_click(move |_, _, cx| {
@@ -537,9 +537,9 @@ impl Render for LockCard {
             );
         }
         let text = if member {
-            ("The shared instance \"", "\" has been locked by the Modrinth moderation team.")
+            (fl!("monolith-shared-notifications-the-shared-instance"), "\" has been locked by the Modrinth moderation team.")
         } else {
-            ("Your shared instance \"", "\" has been locked by the Modrinth moderation team.")
+            (fl!("monolith-shared-notifications-your-shared-instance"), "\" has been locked by the Modrinth moderation team.")
         };
         card_frame(SharedString::from(format!("lock-popup-{popup}")), cx).child(
             div()
@@ -621,15 +621,15 @@ impl Render for LockModal {
                     .line_height(px(32.))
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(t.contrast)
-                    .child("Shared instance locked"),
+                    .child(fl!("app-shared-instance-lock-notice-title")),
             );
         let mut actions = div().flex().justify_end().gap(px(8.)).child(
-            Button::new("lock-close").label("Close").icon("x").kind(ButtonKind::Outlined(None)).on_click(|_, _, cx| close_modal(cx)),
+            Button::new("lock-close").label(fl!("notifications-close")).icon("x").kind(ButtonKind::Outlined(None)).on_click(|_, _, cx| close_modal(cx)),
         );
         if let Some((id, _)) = lock.local.clone() {
             let view_id = id.clone();
             let main = Button::new("lock-modal-view")
-                .label("View")
+                .label(fl!("label-view"))
                 .icon("eye")
                 .kind(ButtonKind::Colored(ButtonColor::Brand))
                 .on_click(move |_, _, cx| {
@@ -637,11 +637,11 @@ impl Render for LockModal {
                     open_instance(&view_id, cx);
                 });
             let menu = div().relative().child(
-                Button::icon_button("lock-modal-more", "chevron-down", "More instance actions")
+                Button::icon_button("lock-modal-more", "chevron-down", fl!("app-shared-instance-lock-notice-more-actions"))
                     .kind(ButtonKind::Colored(ButtonColor::Brand))
                     .on_click(move |event, _, cx| {
                         let id = id.clone();
-                        let item = MenuItem::new("Delete instance", move |window, cx| {
+                        let item = MenuItem::new(fl!("app-shared-instance-lock-notice-delete-instance"), move |window, cx| {
                             close_modal(cx);
                             crate::pages::home::confirm_delete(&id, window, cx);
                         })
@@ -655,7 +655,7 @@ impl Render for LockModal {
             actions = actions.child(div().flex().items_center().gap(px(1.)).child(main.square_right()).child(menu));
         }
         let reason = lock.reason.clone().map(|reason| MarkdownDoc::parse(&reason));
-        ModalFrame::new("Shared instance locked")
+        ModalFrame::new(fl!("app-shared-instance-lock-notice-title"))
             .title_element(title)
             .width(px(544.))
             .child(
@@ -666,7 +666,7 @@ impl Render for LockModal {
                     .child(
                         Admonition::new(AdmonitionKind::Warning)
                             .header("Instance no longer sharable")
-                            .child("The shared instance was locked by the Content Moderation team. You are no longer allowed to push updates or re-share this instance."),
+                            .child(fl!("instance-shared-instance-unavailable-locked-owner-text")),
                     )
                     .when_some(reason, |el, doc| {
                         el.child(
@@ -674,7 +674,7 @@ impl Render for LockModal {
                                 .flex()
                                 .flex_col()
                                 .gap(px(8.))
-                                .child(div().font_weight(FontWeight::SEMIBOLD).text_color(t.contrast).child("Reason"))
+                                .child(div().font_weight(FontWeight::SEMIBOLD).text_color(t.contrast).child(fl!("app-shared-instance-lock-notice-reason")))
                                 .child(
                                     div()
                                         .id("lock-reason")

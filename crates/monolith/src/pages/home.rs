@@ -615,7 +615,7 @@ pub fn confirm_delete(id: &str, _window: &mut Window, cx: &mut App) {
     let id = id.to_string();
     let name = crate::shell::store(cx).read(cx).instance(&id).map(|i| i.instance.name.clone()).unwrap_or_default();
     let view = cx.new(|_| super::placeholder::ConfirmModal {
-        title: "Are you sure you want to delete this instance?".into(),
+        title: fl!("monolith-home-are-you-sure-you-want-to").into(),
         body: format!(
             "If you proceed, all data for \"{name}\" will be permanently erased, including your worlds. You will not be able to recover it."
         )

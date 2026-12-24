@@ -186,13 +186,13 @@ impl WorldsTab {
         .detach();
     }
 
-    fn after<T: Send + 'static>(&self, title: &'static str, fut: impl std::future::Future<Output = anyhow::Result<T>> + Send + 'static, cx: &mut Context<Self>) {
+    fn after<T: Send + 'static>(&self, title: String, fut: impl std::future::Future<Output = anyhow::Result<T>> + Send + 'static, cx: &mut Context<Self>) {
         let task = crate::backend::run(fut);
         cx.spawn(async move |this, cx| {
             let result = task.await;
             this.update(cx, |this, cx| {
                 if let Err(error) = result {
-                    super::show_error(title, &error, cx);
+                    super::show_error(&title, &error, cx);
                 }
                 this.reload(false, cx);
             })
@@ -248,12 +248,12 @@ impl WorldsTab {
                         confirm(
                             fl!("app-instance-worlds-remove-server-modal-remove-button"),
                             format!("Removing {name}"),
-                            "This server will be removed from this instance's server list.".into(),
+                            fl!("monolith-instance-worlds-this-server-will-be-removed-from").into(),
                             fl!("app-instance-worlds-remove-server-modal-remove-button"),
                             move |cx| {
                                 let _ = w.update(cx, |this, cx| {
                                     let id = this.id.clone();
-                                    this.after("Couldn't remove the server", async move {
+                                    this.after(fl!("monolith-instance-worlds-couldnt-remove-the-server"), async move {
                                         theseus::worlds::remove_server_from_instance(&id, index).await
                                     }, cx);
                                 });
@@ -301,7 +301,7 @@ impl WorldsTab {
                                 let p = p.clone();
                                 let _ = w.update(cx, |this, cx| {
                                     let id = this.id.clone();
-                                    this.after("Couldn't delete the world", async move {
+                                    this.after(fl!("monolith-instance-worlds-couldnt-delete-the-world"), async move {
                                         let dir = theseus::instance::get_full_path(&id).await?;
                                         theseus::worlds::delete_world(&dir, &p).await
                                     }, cx);
@@ -637,14 +637,14 @@ impl Render for WorldsTab {
         let active = if self.tab == Tab::Servers { &servers } else { &singles };
         let query = self.search.read(cx).text().to_lowercase();
 
-        let mut filter_options: Vec<(&'static str, &'static str)> = Vec::new();
+        let mut filter_options: Vec<(&'static str, String)> = Vec::new();
         let online = |w: &World| match &w.details {
             WorldDetails::Server { address, .. } => matches!(self.statuses.get(address), Some(Status::Online(_))),
             _ => false,
         };
         if self.tab == Tab::Servers && servers.iter().any(|w| online(w)) && servers.iter().any(|w| !online(w)) {
-            filter_options.push(("online", "Online"));
-            filter_options.push(("offline", "Offline"));
+            filter_options.push(("online", fl!("app-instance-worlds-filter-online")));
+            filter_options.push(("offline", fl!("app-world-world-item-offline")));
         }
         let shown: Vec<&World> = active
             .iter()
@@ -736,7 +736,7 @@ impl Render for WorldsTab {
                             let on = self.filters.contains(fid);
                             let fid = *fid;
                             Button::new(SharedString::from(format!("qf-{fid}")))
-                                .label(*label)
+                                .label(label.clone())
                                 .size(ButtonSize::Sm)
                                 .kind(if on { ButtonKind::Base } else { ButtonKind::Outlined(None) })
                                 .on_click(cx.listener(move |this, _, _, cx| {
@@ -843,7 +843,7 @@ impl ServerForm {
             let id = tab.id.clone();
             let addr = address.clone();
             tab.after(
-                if editing.is_some() { "Couldn't edit the server" } else { "Couldn't add the server" },
+                if editing.is_some() { fl!("monolith-instance-worlds-couldnt-edit-the-server") } else { fl!("monolith-instance-worlds-couldnt-add-the-server") },
                 async move {
                     match editing {
                         Some((index, _)) => {
@@ -871,7 +871,7 @@ impl ServerForm {
 impl Render for ServerForm {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = cx.theme().clone();
-        let label = |text: &'static str| {
+        let label = |text: String| {
             div().text_lg_tw().font_weight(FontWeight::SEMIBOLD).text_color(t.contrast).child(text)
         };
         let packs = [ServerPackStatus::Enabled, ServerPackStatus::Disabled, ServerPackStatus::Prompt];
@@ -885,10 +885,10 @@ impl Render for ServerForm {
                     .flex()
                     .flex_col()
                     .gap(px(24.))
-                    .child(div().flex().flex_col().gap(px(8.)).child(label("Name")).child(InputFrame::new(&self.name)))
-                    .child(div().flex().flex_col().gap(px(8.)).child(label("Address")).child(InputFrame::new(&self.address)))
+                    .child(div().flex().flex_col().gap(px(8.)).child(label(fl!("instance-edit-world-name"))).child(InputFrame::new(&self.name)))
+                    .child(div().flex().flex_col().gap(px(8.)).child(label(fl!("instance-server-modal-address"))).child(InputFrame::new(&self.address)))
                     .child(
-                        div().flex().flex_col().gap(px(8.)).child(label("Resource pack")).child(
+                        div().flex().flex_col().gap(px(8.)).child(label(fl!("instance-server-modal-resource-pack"))).child(
                             Dropdown::new(
                                 "server-pack",
                                 vec![fl!("instance-add-server-resource-pack-enabled").into(), fl!("instance-add-server-resource-pack-disabled").into(), fl!("instance-add-server-resource-pack-prompt").into()],
@@ -989,7 +989,7 @@ impl Render for WorldForm {
                                     let path = this.path();
                                     let _ = this.tab.update(cx, |tab, cx| {
                                         let id = tab.id.clone();
-                                        tab.after("Couldn't reset the icon", async move {
+                                        tab.after(fl!("monolith-instance-worlds-couldnt-reset-the-icon"), async move {
                                             let dir = theseus::instance::get_full_path(&id).await?;
                                             theseus::worlds::reset_world_icon(&dir, &path).await
                                         }, cx);
@@ -1035,7 +1035,7 @@ impl Render for WorldForm {
                                 close_modal(cx);
                                 let _ = this.tab.update(cx, |tab, cx| {
                                     let id = tab.id.clone();
-                                    tab.after("Couldn't save the world", async move {
+                                    tab.after(fl!("monolith-instance-worlds-couldnt-save-the-world"), async move {
                                         let dir = theseus::instance::get_full_path(&id).await?;
                                         if !name.is_empty() {
                                             theseus::worlds::rename_world(&dir, &path, &name).await?;

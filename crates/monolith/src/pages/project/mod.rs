@@ -108,7 +108,7 @@ impl ProjectPage {
             Route::Project { id, tab, instance } => (id.clone(), tab.clone(), instance.clone()),
             _ => (SharedString::default(), ProjectTab::Description, None),
         };
-        let version_search = cx.new(|cx| TextInput::new("Search versions...", cx));
+        let version_search = cx.new(|cx| TextInput::new(fl!("monolith-project-search-versions"), cx));
         cx.subscribe(&version_search, |this, _, event: &InputEvent, cx| {
             if matches!(event, InputEvent::Changed) {
                 this.version_page = 1;
@@ -268,7 +268,7 @@ impl ProjectPage {
             this.update(cx, |this, cx| {
                 install::set_installing(&project, Some(&instance), false, cx);
                 if let Err(error) = result {
-                    crate::pages::instance::show_error("Couldn't switch the version", &error, cx);
+                    crate::pages::instance::show_error(&fl!("monolith-project-couldnt-switch-the-version"), &error, cx);
                 }
                 this.load_installed(cx);
             })

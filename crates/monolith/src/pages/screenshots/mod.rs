@@ -1014,7 +1014,7 @@ impl ScreenshotsPage {
 impl ScreenshotsPage {
     fn sort_menu(&self, event: &ClickEvent, cx: &mut Context<Self>) {
         let weak = cx.weak_entity();
-        let field_item = |label: &'static str, field: SortField| {
+        let field_item = |label: String, field: SortField| {
             let weak = weak.clone();
             MenuItem::new(label, move |_, cx| {
                 let _ = weak.update(cx, |this, cx| {
@@ -1031,7 +1031,7 @@ impl ScreenshotsPage {
             })
             .checked(self.prefs.sort == field)
         };
-        let mut items = vec![field_item("Date taken", SortField::Date), field_item("Name", SortField::Name), MenuItem::Divider];
+        let mut items = vec![field_item(fl!("app-screenshots-sort-date"), SortField::Date), field_item(fl!("files-table-header-name"), SortField::Name), MenuItem::Divider];
         let (first, second) = match self.prefs.sort {
             SortField::Name => (("A-Z".to_string(), true), ("Z-A".to_string(), false)),
             SortField::Date => ((fl!("content-page-layout-sort-direction-date-descending"), false), (fl!("content-page-layout-sort-direction-date-ascending"), true)),
@@ -1288,7 +1288,7 @@ impl ScreenshotsPage {
                     .pt(px(16.))
                     .flex()
                     .justify_center()
-                    .tooltip_text(format!("{} {}", if selected { "Deselect".to_string() } else { fl!("app-java-detection-select") }, shot.file_name))
+                    .tooltip_text(format!("{} {}", if selected { fl!("monolith-screenshots-deselect").to_string() } else { fl!("app-java-detection-select") }, shot.file_name))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         cx.stop_propagation();
                         this.toggle_selected(&s5, cx);

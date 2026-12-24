@@ -44,33 +44,21 @@ fn tag_row(tags: Vec<AnyElement>) -> impl IntoElement {
 
 /// `EnvironmentTags.vue`: labels for v3 environment values.
 fn environment_tags(environments: &[String]) -> Vec<(&'static str, String)> {
-    const TAGS: [(&str, &str, &[&str]); 6] = [
-        ("client", "Client-side", &["client_only", "client_only_server_optional", "client_or_server", "client_or_server_prefers_both"]),
-        ("server", "Server-side", &["server_only", "server_only_client_optional", "client_or_server", "client_or_server_prefers_both"]),
-        ("server", "Dedicated servers only", &["dedicated_server_only"]),
-        ("user", "Singleplayer only", &["singleplayer_only"]),
-        ("user", "Singleplayer", &["server_only"]),
+    let tags: [(&str, String, &[&str]); 6] = [
+        ("client", fl!("project-about-compatibility-environments-client-side"), &["client_only", "client_only_server_optional", "client_or_server", "client_or_server_prefers_both"]),
+        ("server", fl!("project-about-compatibility-environments-server-side"), &["server_only", "server_only_client_optional", "client_or_server", "client_or_server_prefers_both"]),
+        ("server", fl!("project-about-compatibility-environments-dedicated-servers-only"), &["dedicated_server_only"]),
+        ("user", fl!("project-about-compatibility-environments-singleplayer-only"), &["singleplayer_only"]),
+        ("user", fl!("project-about-compatibility-environments-singleplayer"), &["server_only"]),
         (
             "monitor-smartphone",
-            "Client and server",
+            fl!("project-about-compatibility-environments-client-and-server"),
             &["client_and_server", "client_only_server_optional", "server_only_client_optional", "client_or_server_prefers_both"],
         ),
     ];
-    TAGS.iter()
+    tags.into_iter()
         .filter(|(_, _, envs)| environments.iter().any(|e| envs.contains(&e.as_str())))
-        .map(|(icon, label, _)| {
-            let label = match *label {
-                "Client-side" => fl!("project-about-compatibility-environments-client-side"),
-                "Server-side" => fl!("project-about-compatibility-environments-server-side"),
-                "Dedicated servers only" => {
-                    fl!("project-about-compatibility-environments-dedicated-servers-only")
-                }
-                "Singleplayer only" => fl!("project-about-compatibility-environments-singleplayer-only"),
-                "Singleplayer" => fl!("project-about-compatibility-environments-singleplayer"),
-                _ => fl!("project-about-compatibility-environments-client-and-server"),
-            };
-            (*icon, label)
-        })
+        .map(|(icon, label, _)| (icon, label))
         .collect()
 }
 
@@ -184,7 +172,7 @@ fn links(d: &Data, t: &Theme) -> Option<AnyElement> {
             "patreon" => ("external/patreon", fl!("project-about-links-donate-patreon")),
             "ko-fi" => ("external/kofi", fl!("project-about-links-donate-kofi")),
             "paypal" => ("external/paypal", fl!("project-about-links-donate-paypal")),
-            "open-collective" => ("external/opencollective", "Donate on Open Collective".to_string()),
+            "open-collective" => ("external/opencollective", fl!("monolith-project-sidebar-donate-on-open-collective").to_string()),
             "github" => ("heart", fl!("project-about-links-donate-github")),
             _ => ("currency", fl!("project-about-links-donate-generic")),
         };

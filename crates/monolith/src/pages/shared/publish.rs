@@ -274,7 +274,7 @@ impl PublishModal {
                     }))
                     .child(div().size(px(20.)))
                     .child(icon_sized("undo", px(20.), t.secondary))
-                    .child(div().flex_1().text_color(t.base).child("Parent folder"))
+                    .child(div().flex_1().text_color(t.base).child(fl!("files-row-parent-folder")))
                     .into_any_element(),
             );
         }
@@ -288,7 +288,7 @@ impl PublishModal {
                     .py(px(10.))
                     .text_color(t.base)
                     .child(icon_sized("file", px(20.), t.base))
-                    .child("This folder is empty")
+                    .child(fl!("files-layout-empty-folder-title"))
                     .into_any_element(),
             );
         }
@@ -308,7 +308,7 @@ impl PublishModal {
                 .border_b_1()
                 .border_color(t.surface_4)
                 .when(blocked, |el| el.opacity(0.5))
-                .when(blocked && !is_dir, |el| el.tooltip_text("You're not allowed to push this file type."))
+                .when(blocked && !is_dir, |el| el.tooltip_text(fl!("instance-shared-instance-publish-review-file-type-not-allowed")))
                 .when(!blocked || is_dir, |el| el.cursor_pointer().hover(|s| s.bg(t.surface_2_5)))
                 .on_click(cx.listener(move |this, _, _, cx| {
                     if is_dir {
@@ -366,7 +366,7 @@ impl PublishModal {
                     .items_baseline()
                     .justify_between()
                     .font_weight(FontWeight::SEMIBOLD)
-                    .child(div().text_color(t.contrast).child("Storage allowance"))
+                    .child(div().text_color(t.contrast).child(fl!("instance-shared-instance-publish-review-storage-title")))
                     .child(div().text_color(if over { t.red } else { t.contrast }).child(format!(
                         "{} of {}",
                         format_bytes_precision(used, 1),
@@ -401,9 +401,9 @@ impl Render for PublishModal {
         let t = cx.theme().clone();
         let tab = self.tab;
         let description = if tab == 0 {
-            "Review the changes we've detected since your last update. These will automatically be included when you push."
+            fl!("instance-shared-instance-publish-review-changes-description")
         } else {
-            "You can also include individual files alongside the detected changes. Select any additional files you'd like to publish."
+            fl!("instance-shared-instance-publish-review-files-description")
         };
         let weak = cx.weak_entity();
         let body = div()
@@ -417,7 +417,7 @@ impl Render for PublishModal {
                     .px(px(24.))
                     .py(px(16.))
                     .child(
-                        Tabs::new("publish-tabs", tab).tab("Changes", None).tab("Files", None).on_select(move |i, _, _, cx| {
+                        Tabs::new("publish-tabs", tab).tab(fl!("instance-shared-instance-publish-review-changes-tab"), None).tab(fl!("instance-shared-instance-publish-review-files-tab"), None).on_select(move |i, _, _, cx| {
                             let _ = weak.update(cx, |this, cx| {
                                 this.tab = i;
                                 cx.notify();
@@ -432,17 +432,17 @@ impl Render for PublishModal {
                 div().flex().flex_col().child(self.file_tree(cx)).child(self.storage_meter(cx)).into_any_element()
             });
         let disabled = self.confirm_disabled();
-        ModalFrame::new("Push update").width(px(544.)).flush_scroll().child(body).actions(
+        ModalFrame::new(fl!("instance-shared-instance-publish-review-header")).width(px(544.)).flush_scroll().child(body).actions(
             div().flex().justify_end().gap(px(8.)).p(px(8.)).child(
                 Button::new("publish-cancel")
-                    .label("Cancel")
+                    .label(fl!("button-cancel"))
                     .icon("x")
                     .kind(ButtonKind::Outlined(None))
                     .on_click(|_, _, cx| close_modal(cx)),
             )
             .child(
                 Button::new("publish-confirm")
-                    .label("Push update")
+                    .label(fl!("instance-shared-instance-publish-review-header"))
                     .icon("upload")
                     .kind(ButtonKind::Colored(ButtonColor::Brand))
                     .disabled(disabled)
@@ -493,7 +493,7 @@ pub(super) fn diff_list<V: 'static>(
                         .text_size(px(14.))
                         .font_weight(FontWeight::MEDIUM)
                         .text_color(t.contrast)
-                        .child("No content changes"),
+                        .child(fl!("content-diff-modal-no-content-changes")),
                 ),
         );
     }
@@ -551,7 +551,7 @@ pub(super) fn diff_list<V: 'static>(
                     .child(div().flex_none().text_color(t.base).child(diff_type_label(diff)))
                     .when(external, |el| {
                         el.child(icon_sized("circle-alert", px(16.), t.orange))
-                            .child(div().truncate().font_weight(FontWeight::MEDIUM).text_color(t.orange).child("Unknown"))
+                            .child(div().truncate().font_weight(FontWeight::MEDIUM).text_color(t.orange).child(fl!("content-diff-modal-unknown-project")))
                     })
                     .when_some(name.filter(|_| !external), |el, name| {
                         el.child(div().truncate().font_weight(FontWeight::MEDIUM).text_color(t.contrast).child(name))
@@ -613,7 +613,7 @@ pub(super) fn diff_list<V: 'static>(
                                 .truncate()
                                 .text_size(px(14.))
                                 .text_color(t.base)
-                                .child(if path.is_empty() { "Instance folder".to_string() } else { path.clone() }),
+                                .child(if path.is_empty() { fl!("content-diff-modal-instance-folder").to_string() } else { path.clone() }),
                         )
                         .child(div().flex_none().text_size(px(12.)).text_color(t.secondary).child(file_count(*files))),
                 );
@@ -650,17 +650,17 @@ fn is_configuration(kind: Kind) -> bool {
 }
 
 /// `getDiffTypeLabel` with the publish review's "Added" / "Removed" labels.
-fn diff_type_label(diff: &SharedInstanceUpdateDiff) -> &'static str {
+fn diff_type_label(diff: &SharedInstanceUpdateDiff) -> String {
     match kind(diff) {
-        Kind::ModpackUpdated | Kind::Updated => "Updated",
-        Kind::ModpackLinked => "Linked modpack",
-        Kind::ModpackUnlinked => "Unlinked modpack",
-        Kind::GameVersionUpdated => "Game version",
-        Kind::LoaderUpdated => "Loader",
-        Kind::ConfigFilesUpdated => "Config files",
-        Kind::Removed if diff.disabled => "Removed (disabled)",
-        Kind::Removed => "Removed",
-        Kind::Added => "Added",
+        Kind::ModpackUpdated | Kind::Updated => fl!("content-diff-modal-diff-type-updated"),
+        Kind::ModpackLinked => fl!("content-diff-modal-modpack-linked"),
+        Kind::ModpackUnlinked => fl!("content-diff-modal-modpack-unlinked"),
+        Kind::GameVersionUpdated => fl!("content-diff-modal-game-version-updated"),
+        Kind::LoaderUpdated => fl!("content-diff-modal-loader-updated"),
+        Kind::ConfigFilesUpdated => fl!("content-diff-modal-config-files-updated"),
+        Kind::Removed if diff.disabled => fl!("content-diff-modal-diff-type-removed-disabled"),
+        Kind::Removed => fl!("instance-shared-instance-publish-review-removed-label"),
+        Kind::Added => fl!("instance-shared-instance-publish-review-added-label"),
     }
 }
 

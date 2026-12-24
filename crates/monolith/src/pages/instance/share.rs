@@ -119,7 +119,7 @@ fn current_user(cx: &App) -> Option<String> {
 
 impl ShareTab {
     pub fn new(id: String, cx: &mut Context<Self>) -> Self {
-        let search = cx.new(|cx| TextInput::new("Search 0 users...", cx));
+        let search = cx.new(|cx| TextInput::new(fl!("monolith-instance-share-search-0-users"), cx));
         cx.subscribe(&search, |_, _, event: &InputEvent, cx| {
             if matches!(event, InputEvent::Changed) {
                 cx.notify();
@@ -814,7 +814,7 @@ impl ShareTab {
                 .items_center()
                 .gap(px(6.))
                 .child(icon_sized("filter", px(20.), t.secondary))
-                .child(self.filter_chip("share-filter-all", "All".to_string(), self.method_filter.is_none(), None, cx))
+                .child(self.filter_chip("share-filter-all", fl!("servers-play-players-all").to_string(), self.method_filter.is_none(), None, cx))
                 .child(self.filter_chip(
                     "share-filter-direct",
                     Method::Direct.label(),
@@ -1589,14 +1589,16 @@ impl Render for InviteModal {
 }
 
 /// `EXPIRY_PRESET_DURATIONS`, in minutes.
-const EXPIRY_PRESETS: [(&str, i64); 6] = [
-    ("In 1 hour", 60),
-    ("In 6 hours", 6 * 60),
-    ("In 12 hours", 12 * 60),
-    ("In 1 day", 24 * 60),
-    ("In 3 days", 3 * 24 * 60),
-    ("In 7 days", 7 * 24 * 60),
-];
+fn expiry_presets() -> [(String, i64); 6] {
+    [
+        (fl!("sharing-invite-players-modal-expiry-in-one-hour"), 60),
+        (fl!("sharing-invite-players-modal-expiry-in-six-hours"), 6 * 60),
+        (fl!("sharing-invite-players-modal-expiry-in-twelve-hours"), 12 * 60),
+        (fl!("sharing-invite-players-modal-expiry-in-one-day"), 24 * 60),
+        (fl!("sharing-invite-players-modal-expiry-in-three-days"), 3 * 24 * 60),
+        (fl!("sharing-invite-players-modal-expiry-in-seven-days"), 7 * 24 * 60),
+    ]
+}
 
 fn round_down_minute(time: NaiveDateTime) -> NaiveDateTime {
     time.with_second(0).and_then(|t| t.with_nanosecond(0)).unwrap_or(time)
@@ -1649,7 +1651,7 @@ impl LinkEditorModal {
             let max = round_down_minute(reference + chrono::Duration::days(7));
             let current = round_down_minute(link.expires_at.with_timezone(&Local).naive_local()).clamp(min, max);
             let duration = (current - reference).num_milliseconds();
-            let mode = EXPIRY_PRESETS
+            let mode = expiry_presets()
                 .iter()
                 .enumerate()
                 .min_by_key(|(_, (_, minutes))| (duration - minutes * 60_000).abs())
@@ -1730,7 +1732,7 @@ impl LinkEditorModal {
 
     fn select_preset(&mut self, index: usize, cx: &mut Context<Self>) {
         self.mode = ExpiryMode::Preset(index);
-        let time = round_down_minute(self.reference + chrono::Duration::minutes(EXPIRY_PRESETS[index].1));
+        let time = round_down_minute(self.reference + chrono::Duration::minutes(expiry_presets()[index].1));
         self.expiry = time.clamp(self.min, self.max);
         self.picker_open = false;
         cx.notify();
@@ -1779,7 +1781,7 @@ impl LinkEditorModal {
 
     fn picker_label(&self) -> String {
         match self.mode {
-            ExpiryMode::Preset(i) => EXPIRY_PRESETS[i].0.to_string(),
+            ExpiryMode::Preset(i) => expiry_presets()[i].0.to_string(),
             ExpiryMode::Custom => format!("Custom: {}", format_date_time(to_utc(self.expiry))),
         }
     }
@@ -1812,7 +1814,7 @@ impl LinkEditorModal {
                 .child(icon_sized(icon, px(20.), t.base))
         };
         let mut grid = div().flex().flex_col().gap(px(2.));
-        grid = grid.child(div().flex().children(["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map(|day| {
+        grid = grid.child(div().flex().children([fl!("monolith-instance-share-sun"), fl!("monolith-instance-share-mon"), fl!("monolith-instance-share-tue"), fl!("monolith-instance-share-wed"), fl!("monolith-instance-share-thu"), fl!("monolith-instance-share-fri"), fl!("monolith-instance-share-sat")].map(|day| {
             div().w(px(40.)).h(px(28.)).flex().items_center().justify_center().text_size(px(12.)).text_color(t.secondary).child(day)
         })));
         let today = Local::now().date_naive();
@@ -1939,7 +1941,7 @@ impl LinkEditorModal {
                 .shadow(vec![
                     gpui::BoxShadow::new(px(0.), px(25.), gpui::hsla(0., 0., 0., 0.25)).blur_radius(px(50.)).spread_radius(px(-12.)),
                 ])
-                .children(EXPIRY_PRESETS.iter().enumerate().map(|(i, (label, _))| {
+                .children(expiry_presets().iter().enumerate().map(|(i, (label, _))| {
                     let chosen = selected == Some(i);
                     div()
                         .id(("link-preset", i))
@@ -1952,7 +1954,7 @@ impl LinkEditorModal {
                         .when(chosen, |el| el.bg(t.green_highlight).text_color(t.green))
                         .when(!chosen, |el| el.text_color(t.base).hover(|s| s.bg(t.hover(t.surface_4))))
                         .on_click(cx.listener(move |this, _, _, cx| this.select_preset(i, cx)))
-                        .child(*label)
+                        .child(label.clone())
                 }))
                 .child(
                     div()
@@ -2272,7 +2274,7 @@ impl UnlinkModal {
             .line_height(gpui::relative(1.15))
             .when(available, |el| {
                 el.child(div().text_color(t.base).child(
-                    "We recommend creating a backup before proceeding so you can restore your instance if anything breaks.",
+                    fl!("monolith-instance-share-we-recommend-creating-a-backup-before"),
                 ))
                 .child(div().flex().items_center().gap(px(8.)).child(match self.backup {
                     Backup::Idle | Backup::BackingUp => Button::new("unlink-backup")

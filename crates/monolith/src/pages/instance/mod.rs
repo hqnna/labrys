@@ -288,7 +288,7 @@ impl InstancePage {
             this.update(cx, |this, cx| {
                 if let Err(error) = result {
                     this.stopping = false;
-                    show_error("Couldn't stop the instance", &error, cx);
+                    show_error(&fl!("monolith-instance-couldnt-stop-the-instance"), &error, cx);
                 }
                 cx.notify();
             })
@@ -301,7 +301,7 @@ impl InstancePage {
         let task = crate::backend::run(async move { theseus::install::install_existing_instance(id, true).await });
         cx.spawn(async move |_, cx| {
             if let Err(error) = task.await {
-                cx.update(|cx| show_error("Couldn't repair the instance", &error, cx));
+                cx.update(|cx| show_error(&fl!("monolith-instance-couldnt-repair-the-instance"), &error, cx));
             }
         })
         .detach();

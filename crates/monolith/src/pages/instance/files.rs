@@ -491,7 +491,7 @@ impl FilesTab {
                 theseus::instance::write_instance_file(&id, &path, &[], true).await
             }
         });
-        self.run(task, "Create failed", cx);
+        self.run(task, fl!("label-create-failed"), cx);
     }
 
     fn rename(&mut self, item: FileItem, name: String, cx: &mut Context<Self>) {
@@ -499,7 +499,7 @@ impl FilesTab {
         let (id, destination) = (self.id.clone(), join(&parent, &name));
         let task =
             crate::backend::run(async move { theseus::instance::rename_instance_file(&id, &item.path, &destination).await });
-        self.run(task, "Rename failed", cx);
+        self.run(task, fl!("label-rename-failed"), cx);
     }
 
     fn move_item(&mut self, item: FileItem, destination: String, cx: &mut Context<Self>) {
@@ -507,7 +507,7 @@ impl FilesTab {
         let id = self.id.clone();
         let task =
             crate::backend::run(async move { theseus::instance::rename_instance_file(&id, &item.path, &destination).await });
-        self.run(task, "Move failed", cx);
+        self.run(task, fl!("label-move-failed"), cx);
     }
 
     fn delete(&mut self, items: Vec<FileItem>, cx: &mut Context<Self>) {
@@ -519,15 +519,15 @@ impl FilesTab {
             Ok(())
         });
         self.selected.clear();
-        self.run(task, "Delete failed", cx);
+        self.run(task, fl!("label-delete-failed"), cx);
     }
 
-    fn run(&mut self, task: impl std::future::Future<Output = anyhow::Result<()>> + 'static, failed: &'static str, cx: &mut Context<Self>) {
+    fn run(&mut self, task: impl std::future::Future<Output = anyhow::Result<()>> + 'static, failed: String, cx: &mut Context<Self>) {
         cx.spawn(async move |this, cx| {
             let result = task.await;
             this.update(cx, |this, cx| {
                 if let Err(error) = result {
-                    super::show_error(failed, &error, cx);
+                    super::show_error(&failed, &error, cx);
                 }
                 this.reload(cx);
             })
@@ -633,7 +633,7 @@ impl FilesTab {
     fn extract_confirmed(&mut self, path: String, cx: &mut Context<Self>) {
         let id = self.id.clone();
         let task = crate::backend::run(async move { extract_zip(&id, &path, true, false).await.map(|_| ()) });
-        self.run(task, "Extract failed", cx);
+        self.run(task, fl!("label-extract-failed"), cx);
     }
 
     fn row_menu(&self, item: &FileItem, cx: &mut Context<Self>) -> Vec<MenuItem> {
@@ -821,7 +821,7 @@ impl FilesTab {
                         .gap(px(8.))
                         .child(div().flex_1().child(InputFrame::new(&self.search).icon("search").medium()))
                         .child(
-                            Button::icon_button("files-refresh", "refresh-cw", &if self.refreshing { "Refreshing".to_string() } else { fl!("button-refresh") })
+                            Button::icon_button("files-refresh", "refresh-cw", &if self.refreshing { fl!("monolith-instance-files-refreshing").to_string() } else { fl!("button-refresh") })
                                 .kind(ButtonKind::Outlined(None))
                                 .size(ButtonSize::Lg)
                                 .circular(true)
@@ -854,7 +854,7 @@ impl FilesTab {
             el.style().flex_shrink = Some(1.);
             el
         };
-        let header_button = |id: &'static str, label: &'static str, field: SortField, cx: &mut Context<Self>| {
+        let header_button = |id: &'static str, label: String, field: SortField, cx: &mut Context<Self>| {
             let active = self.sort == field;
             div()
                 .id(id)
@@ -891,16 +891,16 @@ impl FilesTab {
                             cx.notify();
                         },
                     )))
-                    .child(header_button("sort-name", "Name", SortField::Name, cx)),
+                    .child(header_button("sort-name", fl!("files-validation-name-label"), SortField::Name, cx)),
             )
-            .when(show_size, |el| el.child(grow(div(), 0.5, 100.).child(header_button("sort-size", "Size", SortField::Size, cx))))
+            .when(show_size, |el| el.child(grow(div(), 0.5, 100.).child(header_button("sort-size", fl!("image-viewer-editor-size"), SortField::Size, cx))))
             .when(show_created, |el| {
-                el.child(grow(div().ml(px(32.)), 0.6, 160.).child(header_button("sort-created", "Created", SortField::Created, cx)))
+                el.child(grow(div().ml(px(32.)), 0.6, 160.).child(header_button("sort-created", fl!("servers-backups-history-column-created"), SortField::Created, cx)))
             })
             .when(show_modified, |el| {
                 el.child(
                     grow(div().when(wide, |el| el.ml(px(32.))), 0.6, 160.)
-                        .child(header_button("sort-modified", "Modified", SortField::Modified, cx)),
+                        .child(header_button("sort-modified", fl!("files-table-header-modified"), SortField::Modified, cx)),
                 )
             })
             .child(
@@ -1049,7 +1049,7 @@ impl FilesTab {
                         .child(Button::new("files-retry").label(fl!("app-settings-synced-options-game-settings-retry")).icon("refresh-cw").on_click(cx.listener(|this, _, _, cx| this.reload(cx))))
                         .child(
                             Button::new("files-go-home")
-                                .label("Go home")
+                                .label(fl!("monolith-instance-files-go-home"))
                                 .icon("home")
                                 .on_click(cx.listener(|this, _, window, cx| this.navigate(String::new(), window, cx))),
                         ),
@@ -1369,7 +1369,7 @@ async fn extract_zip(id: &str, path: &str, overwrite: bool, dry_run: bool) -> an
 /// `FileCreateItemModal` and `FileRenameItemModal`: one name field with validation.
 struct NameModal {
     title: String,
-    label: &'static str,
+    label: String,
     button: (String, &'static str),
     dir: bool,
     input: Entity<TextInput>,
@@ -1381,7 +1381,7 @@ struct NameModal {
 impl NameModal {
     fn open(
         title: String,
-        label: &'static str,
+        label: String,
         placeholder: &str,
         initial: &str,
         button: (String, &'static str),
@@ -1411,7 +1411,7 @@ impl NameModal {
         let kind = if dir { "folder" } else { "file" };
         Self::open(
             format!("Create a {kind}"),
-            "Name",
+            fl!("files-validation-name-label"),
             &if dir { fl!("files-create-modal-placeholder-directory") } else { fl!("files-create-modal-placeholder-file") },
             "",
             (format!("Create {kind}"), "plus"),
@@ -1427,7 +1427,7 @@ impl NameModal {
         let dir = item.is_dir;
         Self::open(
             format!("Rename {}", item.name),
-            "New name",
+            fl!("files-rename-modal-new-name-label"),
             "",
             &item.name.clone(),
             (fl!("servers-backups-history-rename").into(), "edit"),
@@ -1484,7 +1484,7 @@ impl Render for NameModal {
                     .flex_col()
                     .gap(px(8.))
                     .min_w(px(400.))
-                    .child(div().font_weight(FontWeight::SEMIBOLD).text_color(t.contrast).child(self.label))
+                    .child(div().font_weight(FontWeight::SEMIBOLD).text_color(t.contrast).child(self.label.clone()))
                     .child(InputFrame::new(&self.input))
                     .when_some(error.clone(), |el, e| el.child(div().text_size(px(14.)).text_color(t.red).child(e))),
             )
@@ -1552,7 +1552,7 @@ impl Render for MoveModal {
         }
         let t = cx.theme().clone();
         let location = format!("/{}", join(&self.current, &self.item.name));
-        ModalFrame::new(if self.item.is_dir { "Move folder" } else { "Move file" })
+        ModalFrame::new(if self.item.is_dir { fl!("monolith-instance-files-move-folder") } else { fl!("monolith-instance-files-move-file") })
             .width(px(500.))
             .child(
                 div()
@@ -1629,7 +1629,7 @@ impl Render for DeleteModal {
             ),
             items => (
                 format!("Deleting {} items", items.len()),
-                "These items will be permanently deleted. This action cannot be undone.".to_string(),
+                fl!("monolith-instance-files-these-items-will-be-permanently-deleted").to_string(),
             ),
         };
         ModalFrame::new(fl!("files-delete-modal-header"))
@@ -1686,7 +1686,7 @@ impl Render for UnsavedChangesModal {
         let t = cx.theme().clone();
         ModalFrame::new(fl!("files-unsaved-changes-modal-header"))
             .width(px(500.))
-            .child(div().text_color(t.secondary).child("You have unsaved changes. Do you want to save them before leaving?"))
+            .child(div().text_color(t.secondary).child(fl!("monolith-instance-files-you-have-unsaved-changes-do-you")))
             .actions(
                 div()
                     .flex()
@@ -1776,7 +1776,7 @@ impl Render for ExtractConflictModal {
                     )
                     .child(
                         Button::new("extract-proceed")
-                            .label("Proceed")
+                            .label(fl!("monolith-instance-files-proceed"))
                             .icon("package-open")
                             .kind(ButtonKind::Colored(ButtonColor::Orange))
                             .on_click(cx.listener(|this, _, _, cx| {

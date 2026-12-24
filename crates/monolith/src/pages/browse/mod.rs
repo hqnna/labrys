@@ -27,24 +27,32 @@ use crate::ui::{
     icon_sized, loader_label, open_menu, relative_time, sort_tags_for_display, spinner,
 };
 
-const SORTS: [(&str, &str); 5] = [
-    ("relevance", "Relevance"),
-    ("downloads", "Downloads"),
-    ("follows", "Followers"),
-    ("newest", "Date published"),
-    ("updated", "Date updated"),
-];
+fn sorts() -> [(&'static str, String); 5] {
+
+    [
+        ("relevance", fl!("monolith-browse-relevance")),
+        ("downloads", fl!("app-action-bar-downloads")),
+        ("follows", fl!("monolith-browse-followers")),
+        ("newest", fl!("project-versions-sort-published")),
+        ("updated", fl!("monolith-browse-date-updated")),
+    ]
+
+}
 
 const PAGE_SIZES: [u32; 6] = [5, 10, 15, 20, 50, 100];
 
-const PROJECT_TYPES: [(&str, &str); 6] = [
-    ("modpack", "Modpacks"),
-    ("mod", "Mods"),
-    ("resourcepack", "Resource Packs"),
-    ("datapack", "Data Packs"),
-    ("shader", "Shaders"),
-    ("server", "Servers"),
-];
+fn project_types() -> [(&'static str, String); 6] {
+
+    [
+        ("modpack", fl!("app-browse-project-type-modpacks")),
+        ("mod", fl!("app-browse-project-type-mods")),
+        ("resourcepack", fl!("app-browse-project-type-resource-packs")),
+        ("datapack", fl!("app-browse-project-type-data-packs")),
+        ("shader", fl!("app-browse-project-type-shaders")),
+        ("server", fl!("app-browse-project-type-servers")),
+    ]
+
+}
 
 fn sentence_plural(project_type: &str) -> String {
     crate::i18n::project_type_sentence(project_type, 2)
@@ -228,7 +236,7 @@ impl BrowsePage {
         };
         match self.instance.as_ref().and_then(|id| self.store.read(cx).instance(id).cloned()) {
             Some(meta) => vec![
-                Crumb::new("Home").icon("play").to(Route::Home),
+                Crumb::new(fl!("app-nav-home")).icon("play").to(Route::Home),
                 Crumb::new(meta.instance.name.clone())
                     .avatar(AvatarSource::from_icon(meta.instance.icon_path.as_deref()))
                     .to(Route::Instance { id: meta.instance.id.clone(), tab: Default::default() }),
@@ -423,7 +431,7 @@ impl BrowsePage {
         let types = filters::filter_types(&self.project_type, &tags);
         let values = self.effective_filters(cx);
         let expression = filters::new_filters(&self.project_type, &types, &values, &self.hidden_ids(cx));
-        let mut params = vec![format!("limit={}", self.limit), format!("index={}", SORTS[self.sort].0)];
+        let mut params = vec![format!("limit={}", self.limit), format!("index={}", sorts()[self.sort].0)];
         let query = self.search.read(cx).text().trim().to_string();
         if !query.is_empty() {
             params.push(format!("query={}", filters::encode(&query)));
@@ -512,9 +520,9 @@ impl BrowsePage {
         self.total.div_ceil(self.limit.max(1))
     }
 
-    fn visible_tabs(&self, cx: &App) -> Vec<(&'static str, &'static str)> {
+    fn visible_tabs(&self, cx: &App) -> Vec<(&'static str, String)> {
         let meta = self.instance.as_ref().and_then(|id| self.store.read(cx).instance(id));
-        PROJECT_TYPES
+        project_types()
             .into_iter()
             .filter(|(id, _)| match meta {
                 None => true,
@@ -610,14 +618,14 @@ impl BrowsePage {
                             )
                             .child(
                                 Button::new("sort")
-                                    .label(SORTS[sort].1)
+                                    .label(sorts()[sort].1.clone())
                                     .icon("arrow-up-down")
                                     .trailing_icon("chevrons-up-down")
                                     .size(ButtonSize::Lg)
                                     .on_click({
                                         let weak = weak.clone();
                                         move |event, _, cx| {
-                                            let items = SORTS
+                                            let items = sorts()
                                                 .into_iter()
                                                 .enumerate()
                                                 .map(|(i, (_, label))| {
@@ -774,9 +782,9 @@ impl BrowsePage {
 
         let author = hit.organization.clone().unwrap_or_else(|| hit.author.clone());
         let org_link = hit.organization_id.clone().map(|id| format!("https://modrinth.com/organization/{id}"));
-        let date = if SORTS[self.sort].0 == "newest" { hit.date_created } else { hit.date_modified };
+        let date = if sorts()[self.sort].0 == "newest" { hit.date_created } else { hit.date_modified };
         let date_label = date.map(|d| crate::ui::capitalize(&relative_time(d, false)));
-        let date_icon = if SORTS[self.sort].0 == "newest" { "calendar" } else { "history" };
+        let date_icon = if sorts()[self.sort].0 == "newest" { "calendar" } else { "history" };
 
         let stat = |icon: &str, value: u64, tooltip: String| {
             div()

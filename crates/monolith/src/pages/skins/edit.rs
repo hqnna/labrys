@@ -220,7 +220,7 @@ impl SkinEditModal {
     }
 }
 
-fn section_title(text: &'static str, cx: &gpui::App) -> impl IntoElement {
+fn section_title(text: String, cx: &gpui::App) -> impl IntoElement {
     div().mb(px(8.)).text_base_tw().font_weight(FontWeight::SEMIBOLD).text_color(cx.theme().contrast).child(text)
 }
 
@@ -230,7 +230,7 @@ impl Render for SkinEditModal {
         let editing = self.skin.is_some();
         let can_edit_model = !self.skin.as_ref().is_some_and(|s| matches!(s.source, SkinSource::Default));
 
-        let radio = |id: &'static str, label: &'static str, value: MinecraftSkinVariant, cx: &mut Context<Self>| {
+        let radio = |id: &'static str, label: String, value: MinecraftSkinVariant, cx: &mut Context<Self>| {
             let on = self.variant == value;
             div()
                 .id(id)
@@ -319,7 +319,7 @@ impl Render for SkinEditModal {
                             .w(px(208.))
                             .when(editing && can_edit_model, |el| {
                                 el.child(
-                                    div().child(section_title("Texture", cx)).child(
+                                    div().child(section_title(fl!("app-skins-modal-texture-section"), cx)).child(
                                         Button::new("replace-texture")
                                             .label(fl!("app-skins-modal-replace-texture-button"))
                                             .icon("upload")
@@ -329,16 +329,16 @@ impl Render for SkinEditModal {
                             })
                             .when(can_edit_model, |el| {
                                 el.child(
-                                    div().child(section_title("Arm style", cx)).child(
+                                    div().child(section_title(fl!("app-skins-modal-arm-style-section"), cx)).child(
                                         div()
                                             .flex()
                                             .gap(px(4.))
-                                            .child(radio("arm-wide", "Wide", MinecraftSkinVariant::Classic, cx))
-                                            .child(radio("arm-slim", "Slim", MinecraftSkinVariant::Slim, cx)),
+                                            .child(radio("arm-wide", fl!("app-skins-modal-arm-style-wide"), MinecraftSkinVariant::Classic, cx))
+                                            .child(radio("arm-slim", fl!("app-skins-modal-arm-style-slim"), MinecraftSkinVariant::Slim, cx)),
                                     ),
                                 )
                             })
-                            .child(div().child(section_title("Cape", cx)).child(div().flex().flex_wrap().gap(px(8.)).children(capes))),
+                            .child(div().child(section_title(fl!("app-skins-modal-cape-section"), cx)).child(div().flex().flex_wrap().gap(px(8.)).children(capes))),
                     ),
             )
             .actions(

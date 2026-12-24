@@ -793,7 +793,7 @@ impl Render for SkinPreview {
             .font_weight(FontWeight::MEDIUM)
             .text_color(t.base)
             .child(icon_sized("unfold-horizontal", px(20.), t.base))
-            .child("Drag to rotate");
+            .child(fl!("monolith-skins-preview-drag-to-rotate"));
 
         div()
             .id("skin-preview")

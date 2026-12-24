@@ -20,13 +20,13 @@ impl PlaceholderPage {
 
     fn title(&self) -> String {
         match self.route {
-            Route::Home => "Home".to_string(),
-            Route::Browse { .. } => "Discover content".to_string(),
-            Route::Project { .. } => "Project".to_string(),
-            Route::Instance { .. } => "Instance".to_string(),
-            Route::Skins => "Skins".to_string(),
-            Route::Screenshots => "Screenshots".to_string(),
-            Route::User { .. } => "User".to_string(),
+            Route::Home => fl!("app-nav-home").to_string(),
+            Route::Browse { .. } => fl!("label-discover-content").to_string(),
+            Route::Project { .. } => fl!("label-project").to_string(),
+            Route::Instance { .. } => fl!("app-screenshots-group-instance").to_string(),
+            Route::Skins => fl!("monolith-placeholder-skins").to_string(),
+            Route::Screenshots => fl!("app-nav-screenshots").to_string(),
+            Route::User { .. } => fl!("servers-audit-log-column-user").to_string(),
         }
     }
 

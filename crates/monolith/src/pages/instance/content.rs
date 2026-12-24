@@ -196,13 +196,8 @@ pub fn type_label(t: ProjectType) -> String {
 }
 
 /// The lowercase plural used in copy ("No mods installed").
-pub(super) fn type_noun(t: ProjectType) -> &'static str {
-    match t {
-        ProjectType::Mod => "mods",
-        ProjectType::ResourcePack => "resource packs",
-        ProjectType::DataPack => "data packs",
-        ProjectType::ShaderPack => "shaders",
-    }
+pub(super) fn type_noun(t: ProjectType) -> String {
+    crate::i18n::project_type_sentence(browse_type(t), 2)
 }
 
 /// The Browse route's project type for a content type.
@@ -757,7 +752,7 @@ impl ContentTab {
                         this.update(cx, |this, cx| {
                             this.updating_pack = false;
                             if let Err(error) = result {
-                                super::show_error("Couldn't switch the modpack version", &error, cx);
+                                super::show_error(&fl!("monolith-instance-content-couldnt-switch-the-modpack-version"), &error, cx);
                             }
                             this.reload(cx);
                         })
@@ -809,7 +804,7 @@ impl ContentTab {
     }
 
     /// Runs a per-item backend call, marking the row busy until it finishes.
-    fn run_item<F, Fut>(&mut self, path: String, label: &'static str, f: F, cx: &mut Context<Self>)
+    fn run_item<F, Fut>(&mut self, path: String, label: String, f: F, cx: &mut Context<Self>)
     where
         F: FnOnce(String, String) -> Fut,
         Fut: std::future::Future<Output = anyhow::Result<()>> + Send + 'static,
@@ -822,7 +817,7 @@ impl ContentTab {
             this.update(cx, |this, cx| {
                 this.busy.remove(&path);
                 if let Err(error) = result {
-                    super::show_error(label, &error, cx);
+                    super::show_error(&label, &error, cx);
                 }
                 this.reload(cx);
             })
@@ -833,7 +828,7 @@ impl ContentTab {
     fn toggle(&mut self, path: String, enable: bool, cx: &mut Context<Self>) {
         self.run_item(
             path,
-            "Couldn't change the project",
+            fl!("monolith-instance-content-couldnt-change-the-project"),
             move |id, path| async move {
                 theseus::instance::toggle_disable_project(&id, &path, Some(enable)).await.map(|_| ())
             },
@@ -845,7 +840,7 @@ impl ContentTab {
         self.selected.remove(&path);
         self.run_item(
             path,
-            "Couldn't delete the project",
+            fl!("monolith-instance-content-couldnt-delete-the-project"),
             |id, path| async move { theseus::instance::remove_project(&id, &path).await },
             cx,
         );
@@ -854,7 +849,7 @@ impl ContentTab {
     fn update_item(&mut self, path: String, cx: &mut Context<Self>) {
         self.run_item(
             path,
-            "Couldn't update the project",
+            fl!("monolith-instance-content-couldnt-update-the-project"),
             |id, path| async move { theseus::instance::update_project(&id, &path, None).await.map(|_| ()) },
             cx,
         );
@@ -863,14 +858,14 @@ impl ContentTab {
     fn set_locked(&mut self, path: String, locked: bool, cx: &mut Context<Self>) {
         self.run_item(
             path,
-            "Couldn't change the project",
+            fl!("monolith-instance-content-couldnt-change-the-project"),
             move |id, path| async move { theseus::instance::set_project_locked(&id, &path, locked).await },
             cx,
         );
     }
 
     /// Runs `op` over several rows one at a time, showing progress in the selection bar.
-    fn bulk<F, Fut>(&mut self, verb: &'static str, paths: Vec<String>, op: F, cx: &mut Context<Self>)
+    fn bulk<F, Fut>(&mut self, verb: String, paths: Vec<String>, op: F, cx: &mut Context<Self>)
     where
         F: Fn(String, String) -> Fut + Send + Sync + 'static,
         Fut: std::future::Future<Output = anyhow::Result<()>> + Send + 'static,
@@ -895,7 +890,7 @@ impl ContentTab {
                         }
                         cx.notify();
                         if let Err(error) = &result {
-                            super::show_error("Couldn't finish the bulk action", error, cx);
+                            super::show_error(&fl!("monolith-instance-content-couldnt-finish-the-bulk-action"), error, cx);
                         }
                         result.is_err()
                     })
@@ -926,7 +921,7 @@ impl ContentTab {
             let paths = match receiver.await {
                 Ok(Ok(Some(paths))) => paths,
                 Ok(Err(error)) => {
-                    cx.update(|cx| super::show_error("Couldn't open the file picker", &error, cx));
+                    cx.update(|cx| super::show_error(&fl!("monolith-instance-content-couldnt-open-the-file-picker"), &error, cx));
                     return;
                 }
                 _ => return,
@@ -935,7 +930,7 @@ impl ContentTab {
             let result = add_files(id, paths, kind).await;
             let _ = this.update(cx, |this, cx| {
                 if let Err(error) = result {
-                    super::show_error("Couldn't add the file", &error, cx);
+                    super::show_error(&fl!("monolith-instance-content-couldnt-add-the-file"), &error, cx);
                 }
                 this.reload(cx);
             });
@@ -1107,7 +1102,7 @@ impl ContentTab {
                                                         .collect()
                                                 })
                                                 .unwrap_or_default();
-                                            this.bulk("Updating", paths, |id, path| async move {
+                                            this.bulk(fl!("monolith-instance-content-updating"), paths, |id, path| async move {
                                                 theseus::instance::update_project(&id, &path, None).await.map(|_| ())
                                             }, cx);
                                         })),
@@ -1814,7 +1809,7 @@ impl ContentTab {
         let count = targets.len();
         let noun = if count == 1 { targets[0].1.clone() } else { format!("{count} {}", type_noun(self.active)) };
         let view = cx.new(|_| crate::pages::placeholder::ConfirmModal {
-            title: if count == 1 { "Delete project?".into() } else { format!("Delete {count} projects?").into() },
+            title: if count == 1 { fl!("monolith-instance-content-delete-project").into() } else { format!("Delete {count} projects?").into() },
             body: format!("{noun} will be permanently deleted from this instance. This action cannot be undone.").into(),
             confirm: fl!("app-library-instance-action-delete").into(),
             on_confirm: Box::new(move |_, cx| {
@@ -1823,7 +1818,7 @@ impl ContentTab {
                     if paths.len() == 1 {
                         this.remove(paths[0].clone(), cx);
                     } else {
-                        this.bulk("Deleting", paths, |id, path| async move {
+                        this.bulk(fl!("content-dependency-warning-deleting-label"), paths, |id, path| async move {
                             theseus::instance::remove_project(&id, &path).await
                         }, cx);
                     }
@@ -1900,7 +1895,7 @@ impl ContentTab {
                         .disabled(all_enabled)
                         .tooltip(if all_enabled { fl!("content-selection-bar-all-already-enabled") } else { fl!("button-enable") })
                         .on_click(cx.listener(move |this, _, _, cx| {
-                            this.bulk("Enabling", enable_paths.clone(), |id, path| async move {
+                            this.bulk(fl!("monolith-instance-content-enabling"), enable_paths.clone(), |id, path| async move {
                                 theseus::instance::toggle_disable_project(&id, &path, Some(true)).await.map(|_| ())
                             }, cx)
                         })),
@@ -1913,7 +1908,7 @@ impl ContentTab {
                         .disabled(all_disabled)
                         .tooltip(if all_disabled { fl!("content-selection-bar-all-already-disabled") } else { fl!("button-disable") })
                         .on_click(cx.listener(move |this, _, _, cx| {
-                            this.bulk("Disabling", disable_paths.clone(), |id, path| async move {
+                            this.bulk(fl!("monolith-instance-content-disabling"), disable_paths.clone(), |id, path| async move {
                                 theseus::instance::toggle_disable_project(&id, &path, Some(false)).await.map(|_| ())
                             }, cx)
                         })),
@@ -1923,7 +1918,7 @@ impl ContentTab {
                         Button::icon_button("bar-update", "download", &fl!("app-action-bar-update"))
                             .kind(ButtonKind::QuietFilled(ButtonColor::Green))
                             .on_click(cx.listener(move |this, _, _, cx| {
-                                this.bulk("Updating", updatable.clone(), |id, path| async move {
+                                this.bulk(fl!("monolith-instance-content-updating"), updatable.clone(), |id, path| async move {
                                     theseus::instance::update_project(&id, &path, None).await.map(|_| ())
                                 }, cx)
                             })),
@@ -2323,7 +2318,7 @@ pub(super) fn open_switch_version(
             });
             cx.spawn(async move |cx| {
                 if let Err(error) = task.await {
-                    cx.update(|cx| super::show_error("Couldn't switch the version", &error, cx));
+                    cx.update(|cx| super::show_error(&fl!("monolith-instance-content-couldnt-switch-the-version"), &error, cx));
                 }
             })
             .detach();

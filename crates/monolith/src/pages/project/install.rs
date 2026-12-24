@@ -187,7 +187,7 @@ fn show_incompatibility_warning(target: InstallTarget, instance_id: String, reso
                 let result = task.await;
                 cx.update(|cx| {
                     if let Err(error) = &result {
-                        crate::pages::instance::show_error("Couldn't install the project", error, cx);
+                        crate::pages::instance::show_error(&fl!("monolith-project-install-couldnt-install-the-project"), error, cx);
                     }
                     set_state(&project, Some(&instance_id), false, result.is_ok(), cx);
                 })
@@ -226,7 +226,7 @@ pub fn install_to_instance(
                 if resolution.version.is_some() {
                     show_incompatibility_warning(target, instance_id, resolution, cx);
                 } else {
-                    crate::pages::instance::show_error("Couldn't install the project", &anyhow::anyhow!("No version found"), cx);
+                    crate::pages::instance::show_error(&fl!("monolith-project-install-couldnt-install-the-project"), &anyhow::anyhow!("No version found"), cx);
                 }
                 done(false, cx);
             }
@@ -237,7 +237,7 @@ pub fn install_to_instance(
             Err(error) => {
                 tracing::error!("install failed: {error:#}");
                 set_state(&target.project_id, Some(&instance_id), false, false, cx);
-                crate::pages::instance::show_error("Couldn't install the project", &error, cx);
+                crate::pages::instance::show_error(&fl!("monolith-project-install-couldnt-install-the-project"), &error, cx);
                 done(false, cx);
             }
         })
@@ -298,8 +298,8 @@ pub fn install_modpack_matching(target: InstallTarget, game_versions: Vec<String
         match versions.iter().find(matches) {
             Some(version) => Ok(version.id.clone()),
             None => {
-                let versions_label = if game_versions.is_empty() { "any game version".into() } else { game_versions.join(", ") };
-                let loaders_label = if loaders.is_empty() { "any loader".into() } else { loaders.join(", ") };
+                let versions_label = if game_versions.is_empty() { fl!("monolith-project-install-any-game-version").into() } else { game_versions.join(", ") };
+                let loaders_label = if loaders.is_empty() { fl!("monolith-project-install-any-loader").into() } else { loaders.join(", ") };
                 anyhow::bail!("No compatible version found for {versions_label} / {loaders_label}.")
             }
         }
@@ -364,7 +364,7 @@ impl Render for ModpackAlreadyInstalledModal {
         let t = cx.theme();
         let instance_id = self.instance_id.clone();
         let (target, version_id, navigate) = (self.target.clone(), self.version_id.clone(), self.navigate);
-        let start = "This modpack is already installed in the ".len();
+        let start = fl!("monolith-project-install-this-modpack-is-already-installed-in").len();
         let highlight = gpui::HighlightStyle { font_weight: Some(FontWeight::MEDIUM), color: Some(t.contrast), ..Default::default() };
         ModalFrame::new(fl!("app-instance-modpack-already-installed-header"))
             .width(px(500.))
@@ -497,7 +497,7 @@ pub fn install_from_link(project: theseus::data::Project, version_id: Option<Str
 impl ContentInstallModal {
     fn new(target: InstallTarget, _window: &mut Window, cx: &mut Context<Self>) -> Self {
         let search = cx.new(|cx| TextInput::new(fl!("instances-content-install-search-placeholder"), cx));
-        let name = cx.new(|cx| TextInput::new("New instance (1)", cx));
+        let name = cx.new(|cx| TextInput::new(fl!("monolith-project-install-new-instance-1"), cx));
         for input in [&search, &name] {
             cx.subscribe(input, |_, _, event: &InputEvent, cx| {
                 if matches!(event, InputEvent::Changed) {
@@ -694,7 +694,7 @@ impl ContentInstallModal {
     fn create_and_install(&mut self, cx: &mut Context<Self>) {
         let (Some(loader), Some(game_version)) = (self.loader, self.game_version.clone()) else { return };
         let name = match self.name.read(cx).text().trim() {
-            "" => "New instance (1)".to_string(),
+            "" => fl!("monolith-project-install-new-instance-1").to_string(),
             n => n.to_string(),
         };
         let accepted = self.version_loaders(loader);

@@ -50,15 +50,14 @@ fn type_icon(t: ProjectType) -> &'static str {
 
 /// `formatProjectTypeSentence`: "41 mods", "1 resource pack".
 fn count_label(t: ProjectType, n: u32, title: bool) -> String {
-    let (one, many) = match t {
-        ProjectType::Mod => ("mod", "mods".to_string()),
-        ProjectType::ResourcePack => ("resource pack", fl!("instance-settings-tabs-synced-options-list-resource-packs")),
-        ProjectType::DataPack => ("data pack", fl!("instance-settings-tabs-synced-options-list-data-packs")),
-        ProjectType::ShaderPack => ("shader", "shaders".to_string()),
+    let kind = match t {
+        ProjectType::Mod => "mod",
+        ProjectType::ResourcePack => "resourcepack",
+        ProjectType::DataPack => "datapack",
+        ProjectType::ShaderPack => "shader",
     };
-    let word = if n == 1 { one.to_string() } else { many };
-    let word = if title { word.split(' ').map(crate::ui::capitalize).collect::<Vec<_>>().join(" ") } else { word.to_string() };
-    format!("{n} {word}")
+    let word = if title { crate::i18n::project_type_title(kind, n) } else { crate::i18n::project_type_sentence(kind, n) };
+    format!("{} {word}", crate::i18n::format_number(n))
 }
 
 /// The counts row ("41 mods • 3 resource packs").
@@ -313,12 +312,14 @@ const OPEN_SOURCE_LICENSES: &[&str] = &[
 ];
 
 /// `environmentFilterMessages`, in `ENVIRONMENT_FILTER_VALUES` order.
-const ENVIRONMENT_OPTIONS: [(&str, &str); 4] = [
-    ("client", "Client-side only"),
-    ("server", "Server-side only"),
-    ("client_and_server", "Client and server"),
-    ("singleplayer", "Singleplayer only"),
-];
+fn environment_options() -> [(&'static str, String); 4] {
+    [
+        ("client", fl!("project-environment-client-only-title")),
+        ("server", fl!("project-environment-dedicated-server-only-title")),
+        ("client_and_server", fl!("project-card-environment-client-and-server")),
+        ("singleplayer", fl!("project-environment-singleplayer-only-title")),
+    ]
+}
 
 impl FilterKey {
     fn label(self) -> String {
@@ -355,8 +356,8 @@ impl FilterKey {
                     Some(E::SingleplayerOnly) => "singleplayer",
                     _ => return Vec::new(),
                 };
-                let label = ENVIRONMENT_OPTIONS.iter().find(|(v, _)| *v == value).map_or("", |(_, l)| *l);
-                one(value, label)
+                let label = environment_options().into_iter().find(|(v, _)| *v == value).map(|(_, l)| l).unwrap_or_default();
+                one(value, &label)
             }
             Self::Category => {
                 let Some(project) = &item.project else { return Vec::new() };
@@ -393,7 +394,7 @@ impl FilterKey {
     /// item shares, sorted by label.
     fn options(self, items: &[&ContentItem]) -> Vec<(String, String)> {
         if self == Self::Environment {
-            return ENVIRONMENT_OPTIONS.iter().map(|(v, l)| (v.to_string(), l.to_string())).collect();
+            return environment_options().iter().map(|(v, l)| (v.to_string(), l.to_string())).collect();
         }
         let mut options: Vec<(String, String)> = Vec::new();
         let mut counts: HashMap<String, usize> = HashMap::new();
@@ -504,7 +505,7 @@ impl ManagedContentModal {
             this.update(cx, |this, cx| {
                 this.busy.remove(&path);
                 if let Err(error) = result {
-                    super::show_error("Couldn't change the project", &error, cx);
+                    super::show_error(&fl!("monolith-instance-managed-couldnt-change-the-project"), &error, cx);
                 }
                 this.reload(cx);
             })
@@ -529,7 +530,7 @@ impl ManagedContentModal {
             return;
         }
         let total = paths.len();
-        let verb = if enable { "Enabling" } else { "Disabling" };
+        let verb = if enable { fl!("monolith-instance-managed-enabling") } else { fl!("monolith-instance-managed-disabling") };
         self.bulk = Some((format!("{verb} {{}}/{total} {}...", if total == 1 { "project" } else { "projects" }), 0, total));
         cx.notify();
         let id = self.instance_id.clone();
@@ -547,7 +548,7 @@ impl ManagedContentModal {
                         }
                         cx.notify();
                         if let Err(error) = &result {
-                            super::show_error("Couldn't finish the bulk action", error, cx);
+                            super::show_error(&fl!("monolith-instance-managed-couldnt-finish-the-bulk-action"), error, cx);
                         }
                         result.is_err()
                     })
@@ -571,7 +572,7 @@ impl ManagedContentModal {
             let result = task.await;
             this.update(cx, |this, cx| {
                 if let Err(error) = result {
-                    super::show_error("Couldn't change the project", &error, cx);
+                    super::show_error(&fl!("monolith-instance-managed-couldnt-change-the-project"), &error, cx);
                 }
                 this.reload(cx);
             })
@@ -707,7 +708,7 @@ impl ManagedContentModal {
                     .child(clear)
             } else {
                 let summary = if selected.len() == 1 {
-                    options.iter().find(|(v, _)| *v == selected[0]).map_or("1 selected".to_string(), |(_, l)| l.clone())
+                    options.iter().find(|(v, _)| *v == selected[0]).map_or(fl!("monolith-instance-managed-1-selected").to_string(), |(_, l)| l.clone())
                 } else {
                     format!("{} selected", selected.len())
                 };

@@ -718,7 +718,7 @@ pub fn render(page: &mut BrowsePage, window: &mut Window, cx: &mut Context<Brows
     let advanced: Vec<&FilterType> = types.iter().filter(|k| k.advanced).collect();
 
     let toggle_label = if page.instance().is_some() {
-        Some("Hide installed content".to_string())
+        Some(fl!("monolith-browse-sidebar-hide-installed-content").to_string())
     } else if page.project_type() == "modpack" {
         Some(fl!("app-browse-hide-installed-modpacks"))
     } else {

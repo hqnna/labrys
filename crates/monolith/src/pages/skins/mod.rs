@@ -296,7 +296,7 @@ impl SkinsPage {
                     Err(error) if is_rate_limited(&error) => crate::pages::instance::show_error(
                         &fl!("app-skins-rate-limit-title"),
                         &anyhow::anyhow!(
-                            "You're changing your skin too frequently. Mojang's servers have temporarily blocked further requests. Please wait a moment before trying again."
+                            fl!("app-skins-rate-limit-text")
                         ),
                         cx,
                     ),

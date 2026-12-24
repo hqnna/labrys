@@ -58,7 +58,7 @@ pub fn pick_icon(id: &str, cx: &mut App) {
         let result =
             crate::backend::run(async move { theseus::instance::edit_icon(&id, Some(&path)).await }).await;
         if let Err(error) = result {
-            cx.update(|cx| super::show_error("Couldn't change the icon", &error, cx));
+            cx.update(|cx| super::show_error(&fl!("monolith-instance-settings-couldnt-change-the-icon"), &error, cx));
         }
     })
     .detach();
@@ -69,7 +69,7 @@ pub fn randomize_icon(id: &str, cx: &mut App) {
     let (id, config) = (id.to_string(), crate::pages::icon_editor::random_config(None));
     cx.spawn(async move |cx| {
         if let Err(error) = crate::pages::icon_editor::apply_to_instance(id, config).await {
-            cx.update(|cx| super::show_error("Couldn't change the icon", &error, cx));
+            cx.update(|cx| super::show_error(&fl!("monolith-instance-settings-couldnt-change-the-icon"), &error, cx));
         }
     })
     .detach();
@@ -85,7 +85,7 @@ pub fn customize_icon(id: &str, cx: &mut App) {
                 let id = id.clone();
                 cx.spawn(async move |cx| {
                     if let Err(error) = crate::pages::icon_editor::apply_to_instance(id, config).await {
-                        cx.update(|cx| super::show_error("Couldn't change the icon", &error, cx));
+                        cx.update(|cx| super::show_error(&fl!("monolith-instance-settings-couldnt-change-the-icon"), &error, cx));
                     }
                 })
                 .detach();
@@ -108,7 +108,7 @@ pub fn duplicate(id: &str, cx: &mut App) {
     let task = crate::backend::run(async move { theseus::install::duplicate_instance(id, None, None).await });
     cx.spawn(async move |cx| {
         if let Err(error) = task.await {
-            cx.update(|cx| super::show_error("Couldn't duplicate the instance", &error, cx));
+            cx.update(|cx| super::show_error(&fl!("monolith-instance-settings-couldnt-duplicate-the-instance"), &error, cx));
         }
     })
     .detach();
@@ -154,10 +154,14 @@ impl Tab {
     }
 }
 
-const CATEGORIES: [(&str, &[Tab]); 2] = [
-    ("Instance", &[Tab::General, Tab::Installation, Tab::Troubleshooting]),
-    ("Game", &[Tab::Sandboxing, Tab::Java, Tab::Window, Tab::Hooks, Tab::Syncing]),
-];
+fn categories() -> [(String, &'static [Tab]); 2] {
+
+    [
+        (fl!("instance-settings-sidebar-label-instance"), &[Tab::General, Tab::Installation, Tab::Troubleshooting]),
+        (fl!("instance-settings-sidebar-label-game"), &[Tab::Sandboxing, Tab::Java, Tab::Window, Tab::Hooks, Tab::Syncing]),
+    ]
+
+}
 
 /// A group of fields saved together, with its own "app defaults vs custom" source.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -303,7 +307,7 @@ impl InstanceSettings {
         let sandbox = lo.map(|l| l.sandbox.apply(sandbox_defaults.clone())).unwrap_or(sandbox_defaults);
 
         let this = Self {
-            name: input("Enter name...", name, cx),
+            name: input(&fl!("monolith-instance-settings-enter-name"), name, cx),
             java_path: input(
                 "/path/to/java",
                 lo.and_then(|l| l.java_path.clone()).unwrap_or_default(),
@@ -531,7 +535,7 @@ impl InstanceSettings {
         let task = crate::backend::run(async move { theseus::instance::edit(&id, patch).await });
         cx.spawn(async move |_, cx| {
             if let Err(error) = task.await {
-                cx.update(|cx| super::show_error("Couldn't save the instance settings", &error, cx));
+                cx.update(|cx| super::show_error(&fl!("monolith-instance-settings-couldnt-save-the-instance-settings"), &error, cx));
             }
         })
         .detach();
@@ -828,7 +832,7 @@ impl InstanceSettings {
             .overflow_y_scroll()
             .border_r_1()
             .border_color(t.surface_5);
-        for (index, (category, tabs)) in CATEGORIES.into_iter().enumerate() {
+        for (index, (category, tabs)) in categories().into_iter().enumerate() {
             nav = nav.child(
                 div()
                     .flex_none()
@@ -1099,7 +1103,7 @@ impl InstanceSettings {
             .child(div().flex().child(div().w_full().max_w(px(448.)).child(InputFrame::new(&self.name))));
         if !groups.is_empty() {
             col = col.child(section(vec![
-                title("Groups", cx).into_any_element(),
+                title(&fl!("monolith-instance-settings-groups"), cx).into_any_element(),
                 div().flex().flex_col().gap(px(8.)).children(groups).into_any_element(),
             ]));
         }
@@ -1127,7 +1131,7 @@ impl InstanceSettings {
                         this.update(cx, |this, cx| {
                             this.duplicating = false;
                             if let Err(error) = result {
-                                super::show_error("Couldn't duplicate the instance", &error, cx);
+                                super::show_error(&fl!("monolith-instance-settings-couldnt-duplicate-the-instance"), &error, cx);
                             }
                             cx.notify();
                         })
@@ -1304,7 +1308,7 @@ impl InstanceSettings {
                         if let Some(edit) = this.install_edit.as_mut() {
                             edit.saving = false;
                         }
-                        super::show_error("Couldn't change the installation", &error, cx);
+                        super::show_error(&fl!("monolith-instance-settings-couldnt-change-the-installation"), &error, cx);
                     }
                 }
                 cx.notify();
@@ -1538,7 +1542,7 @@ impl InstanceSettings {
                                 });
                                 cx.spawn(async move |cx| {
                                     if let Err(error) = task.await {
-                                        cx.update(|cx| super::show_error("Couldn't repair the instance", &error, cx));
+                                        cx.update(|cx| super::show_error(&fl!("monolith-instance-settings-couldnt-repair-the-instance"), &error, cx));
                                     }
                                 })
                                 .detach();
@@ -1570,7 +1574,7 @@ impl InstanceSettings {
                         cx.write_to_clipboard(ClipboardItem::new_string(text));
                         this.copied_list = true;
                     }
-                    Err(error) => super::show_error("Couldn't copy the content list", &error, cx),
+                    Err(error) => super::show_error(&fl!("monolith-instance-settings-couldnt-copy-the-content-list"), &error, cx),
                 }
                 cx.notify();
             })
@@ -1602,7 +1606,7 @@ impl InstanceSettings {
             this.update(cx, |this, cx| {
                 this.exporting_debug = false;
                 if let Err(error) = result {
-                    super::show_error("Couldn't export debug info", &error, cx);
+                    super::show_error(&fl!("monolith-instance-settings-couldnt-export-debug-info"), &error, cx);
                 }
                 cx.notify();
             })
@@ -1731,7 +1735,7 @@ impl InstanceSettings {
                     .line_height(px(24.))
                     .text_color(t.contrast)
                     .child(
-                        "The sandbox isolates Minecraft, limiting mods to your system files, .minecraft, and anything we allow or you allow below. Some mods may not work if the sandbox blocks access they need. ",
+                        fl!("monolith-instance-settings-the-sandbox-isolates-minecraft-limiting-mods"),
                     )
                     .child(
                         div()
@@ -1975,7 +1979,7 @@ impl InstanceSettings {
             .flex()
             .items_center()
             .gap(px(16.))
-            .child(div().flex_none().text_color(t.secondary).child("512 MB"))
+            .child(div().flex_none().text_color(t.secondary).child(fl!("monolith-instance-settings-512-mb")))
             .child(track)
             .child(
                 div()
@@ -2034,7 +2038,7 @@ impl InstanceSettings {
                     })
                     .collect();
                 if items.is_empty() {
-                    items.push(MenuItem::new("No Java installations found", |_, _| {}).disabled(true));
+                    items.push(MenuItem::new(fl!("monolith-instance-settings-no-java-installations-found"), |_, _| {}).disabled(true));
                 }
                 open_menu(position, gpui::Anchor::TopRight, items, cx);
             })
@@ -2051,7 +2055,7 @@ impl InstanceSettings {
                     files: true,
                     directories: false,
                     multiple: false,
-                    prompt: Some("Select Java".into()),
+                    prompt: Some(fl!("monolith-instance-settings-select-java").into()),
                 });
                 let weak = weak.clone();
                 cx.spawn(async move |cx| {
@@ -2072,7 +2076,7 @@ impl InstanceSettings {
                         Ok(path) => {
                             let _ = weak.update(cx, |this, cx| this.set_java_path(path.to_string_lossy().to_string(), cx));
                         }
-                        Err(error) => cx.update(|cx| super::show_error("Couldn't install Java", &error, cx)),
+                        Err(error) => cx.update(|cx| super::show_error(&fl!("monolith-instance-settings-couldnt-install-java"), &error, cx)),
                     })
                     .detach();
                 })
@@ -2304,7 +2308,7 @@ fn set_synced(
     });
     cx.spawn(async move |cx| {
         if let Err(error) = task.await {
-            cx.update(|cx| super::show_error("Couldn't change syncing", &error, cx));
+            cx.update(|cx| super::show_error(&fl!("monolith-instance-settings-couldnt-change-syncing"), &error, cx));
         }
     })
     .detach();
@@ -2331,32 +2335,22 @@ fn check_hotbars(instance_id: String, name: String, resync: Option<Vec<InstanceS
                 }
                 None => set_synced(instance_id, vec![InstanceSyncedOption::CreativeHotbars], true, None, cx),
             },
-            Err(error) => super::show_error("Couldn't change syncing", &error, cx),
+            Err(error) => super::show_error(&fl!("monolith-instance-settings-couldnt-change-syncing"), &error, cx),
         })
     })
     .detach();
 }
 
 /// The list name of a synced option, for the resync warning.
-fn sync_list_name(option: InstanceSyncedOption) -> &'static str {
+fn sync_list_name(option: InstanceSyncedOption) -> String {
     match option {
-        InstanceSyncedOption::GameOptions => "game settings",
-        InstanceSyncedOption::MultiplayerServers => "multiplayer servers",
-        InstanceSyncedOption::ResourcePacks => "resource packs",
-        InstanceSyncedOption::DataPacks => "data packs",
-        InstanceSyncedOption::CommandHistory => "command history",
-        InstanceSyncedOption::CreativeHotbars => "saved creative hotbars",
-        InstanceSyncedOption::Screenshots => "screenshots",
-    }
-}
-
-/// `Intl.ListFormat` (long, conjunction): "a, b, and c".
-fn join_list(items: &[&str]) -> String {
-    match items {
-        [] => String::new(),
-        [a] => a.to_string(),
-        [a, b] => format!("{a} and {b}"),
-        [rest @ .., last] => format!("{}, and {last}", rest.join(", ")),
+        InstanceSyncedOption::GameOptions => fl!("instance-settings-tabs-synced-options-list-game-settings"),
+        InstanceSyncedOption::MultiplayerServers => fl!("instance-settings-tabs-synced-options-list-multiplayer-servers"),
+        InstanceSyncedOption::ResourcePacks => fl!("instance-settings-tabs-synced-options-list-resource-packs"),
+        InstanceSyncedOption::DataPacks => fl!("instance-settings-tabs-synced-options-list-data-packs"),
+        InstanceSyncedOption::CommandHistory => fl!("instance-settings-tabs-synced-options-list-command-history"),
+        InstanceSyncedOption::CreativeHotbars => fl!("instance-settings-tabs-synced-options-list-creative-hotbars"),
+        InstanceSyncedOption::Screenshots => "screenshots".to_string(),
     }
 }
 
@@ -2368,17 +2362,14 @@ struct ResyncModal {
 
 impl Render for ResyncModal {
     fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
-        let names: Vec<&str> = self.options.iter().map(|o| sync_list_name(*o)).collect();
+        let names: Vec<String> = self.options.iter().map(|o| sync_list_name(*o)).collect();
         let (id, options) = (self.instance_id.clone(), self.options.clone());
         crate::ui::ModalFrame::new(fl!("instance-settings-tabs-synced-options-resync-title"))
             .width(px(500.))
             .child(
                 crate::ui::Admonition::new(crate::ui::AdmonitionKind::Warning)
                     .header(fl!("instance-settings-tabs-synced-options-resync-warning-header"))
-                    .child(format!(
-                        "It will go back to using your synced {}, and any changes made in this instance since it stopped syncing will be overwritten.",
-                        join_list(&names)
-                    )),
+                    .child(fl!("instance-settings-tabs-synced-options-resync-warning-body", list = crate::i18n::format_list(&names))),
             )
             .actions(
                 div()
@@ -2490,15 +2481,15 @@ struct DisableSandboxModal {
 impl Render for DisableSandboxModal {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = cx.theme().clone();
-        const RISKS: [(&str, &str); 3] = [
-            ("Read, change, or delete your files", "Your documents, photos, and other files could be stolen or erased."),
-            ("Steal your passwords and logins", "Your Discord, browser passwords, and banking credentials could be stolen."),
-            ("Take over your Minecraft account", "Someone could gain access to your account, impersonate you, or lock you out."),
+        let risk_items: [(String, String); 3] = [
+            (fl!("app-settings-sandbox-disable-risk-files-title"), fl!("app-settings-sandbox-disable-risk-files-description")),
+            (fl!("app-settings-sandbox-disable-risk-passwords-title"), fl!("app-settings-sandbox-disable-risk-passwords-description")),
+            (fl!("app-settings-sandbox-disable-risk-account-title"), fl!("app-settings-sandbox-disable-risk-account-description")),
         ];
         let mut risks = div().flex().flex_col().gap(px(10.)).child(
             div().font_weight(FontWeight::SEMIBOLD).line_height(px(24.)).text_color(t.contrast).child(fl!("app-settings-sandbox-disable-risks-title")),
         );
-        for (i, (title, desc)) in RISKS.into_iter().enumerate() {
+        for (i, (title, desc)) in risk_items.into_iter().enumerate() {
             let checked = self.acknowledged[i];
             risks = risks.child(
                 div()
@@ -2537,7 +2528,7 @@ impl Render for DisableSandboxModal {
                     ),
             );
         }
-        let link = |id: &'static str, label: &'static str, url: &'static str| {
+        let link = |id: &'static str, label: String, url: &'static str| {
             div()
                 .id(id)
                 .font_weight(FontWeight::MEDIUM)
@@ -2568,15 +2559,15 @@ impl Render for DisableSandboxModal {
                             .flex_wrap()
                             .line_height(px(24.))
                             .text_color(t.base)
-                            .child("If you have any questions,\u{a0}")
-                            .child(link("sandbox-support", "contact support", "https://support.modrinth.com"))
-                            .child("\u{a0}or read our\u{a0}")
+                            .child(fl!("monolith-instance-settings-if-you-have-any-questions"))
+                            .child(link("sandbox-support", fl!("monolith-instance-settings-contact-support"), "https://support.modrinth.com"))
+                            .child(fl!("monolith-instance-settings-or-read-our"))
                             .child(link(
                                 "sandbox-article",
-                                "help article",
+                                fl!("monolith-instance-settings-help-article"),
                                 "https://support.modrinth.com/en/articles/18689688-understanding-sandboxing",
                             ))
-                            .child("\u{a0}before continuing."),
+                            .child(fl!("monolith-instance-settings-before-continuing")),
                     ),
             )
             .actions(

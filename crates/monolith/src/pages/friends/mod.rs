@@ -564,7 +564,7 @@ fn status_line(friend: &Friend, incoming: bool, show_last_seen: bool, t: &Theme)
         fl!("friends-friend-request-sent").to_string()
     } else if let Some(instance) = &friend.status {
         let text = format!("Playing {instance}");
-        let start = "Playing ".len();
+        let start = fl!("monolith-friends-playing").len();
         return div()
             .truncate()
             .child(StyledText::new(text.clone()).with_highlights([(
@@ -657,9 +657,9 @@ impl FriendsList {
     /// The signed-out and no-friends prompts, with an inline brand link.
     fn empty_state(&self, signed_in: bool, t: &Theme, cx: &mut Context<Self>) -> AnyElement {
         let (link, rest) = if signed_in {
-            ("Add friends".to_string(), " to see what they're playing!")
+            (fl!("monolith-friends-add-friends").to_string(), fl!("monolith-friends-to-see-what-theyre-playing"))
         } else {
-            (fl!("modal-modrinth-account-required-sign-in-heading"), " to add friends and see what they're playing!")
+            (fl!("modal-modrinth-account-required-sign-in-heading"), fl!("monolith-friends-to-add-friends-and-see-what"))
         };
         let text = format!("{link}{rest}");
         let weak = cx.weak_entity();

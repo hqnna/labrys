@@ -210,8 +210,8 @@ impl Render for SignInModal {
 /// Shows a sign-in failure in the general error modal, with a friendlier message.
 fn show_error(provider: Provider, error: &anyhow::Error, cx: &mut App) {
     let title = match provider {
-        Provider::Minecraft => "Unable to sign in to Minecraft",
-        Provider::Modrinth { .. } => "Unable to sign in to Modrinth",
+        Provider::Minecraft => fl!("monolith-ui-error-modal-unable-to-sign-in-to-minecraft"),
+        Provider::Modrinth { .. } => fl!("monolith-accounts-unable-to-sign-in-to-modrinth"),
     };
     let retry: Option<std::rc::Rc<dyn Fn(&mut Window, &mut App)>> = match provider {
         Provider::Minecraft => Some(std::rc::Rc::new(move |_, cx: &mut App| start_sign_in(provider, cx))),
@@ -225,23 +225,23 @@ fn error_message(error: &anyhow::Error) -> String {
     match theseus::error_code(error) {
         "minecraft_auth_no_client_id" => detail,
         "minecraft_auth_no_xbox_profile" => {
-            "This Microsoft account has no Xbox profile. Sign in at xbox.com once to create one, then try again.".into()
+            fl!("monolith-accounts-this-microsoft-account-has-no-xbox").into()
         }
         "minecraft_auth_underage" | "minecraft_auth_adult_verification" | "minecraft_auth_age_verification" => {
-            "This Microsoft account needs an adult to add it to a Microsoft family before it can play.".into()
+            fl!("monolith-accounts-this-microsoft-account-needs-an-adult").into()
         }
-        "minecraft_auth_region_unavailable" => "Xbox Live isn't available in this account's region.".into(),
-        "minecraft_auth_banned" | "minecraft_auth_restricted" => "This Xbox account is banned or restricted.".into(),
+        "minecraft_auth_region_unavailable" => fl!("monolith-accounts-xbox-live-isnt-available-in-this").into(),
+        "minecraft_auth_banned" | "minecraft_auth_restricted" => fl!("monolith-accounts-this-xbox-account-is-banned-or").into(),
         "minecraft_auth_terms_not_accepted" => {
-            "This Microsoft account hasn't accepted the Xbox terms. Sign in at xbox.com to accept them, then try again.".into()
+            fl!("monolith-accounts-this-microsoft-account-hasnt-accepted-the").into()
         }
         "minecraft_auth_no_profile" => {
-            "This Microsoft account doesn't own Minecraft: Java Edition, or hasn't created a player profile yet.".into()
+            fl!("monolith-accounts-this-microsoft-account-doesnt-own-minecraft").into()
         }
-        "minecraft_auth_rate_limited" => "Minecraft's servers are rate limiting sign-ins. Wait a few minutes and try again.".into(),
-        "minecraft_auth_service_unavailable" => "Minecraft's sign-in service is unavailable. Try again later.".into(),
+        "minecraft_auth_rate_limited" => fl!("monolith-accounts-minecrafts-servers-are-rate-limiting-sign").into(),
+        "minecraft_auth_service_unavailable" => fl!("monolith-accounts-minecrafts-sign-in-service-is-unavailable").into(),
         "minecraft_auth_network" | "minecraft_auth_connection_refused" | "network_error" => {
-            "Monolith couldn't reach the sign-in servers. Check your internet connection and try again.".into()
+            fl!("monolith-accounts-monolith-couldnt-reach-the-sign-in").into()
         }
         _ => detail,
     }

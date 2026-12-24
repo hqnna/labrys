@@ -281,7 +281,7 @@ pub fn filter_types(project_type: &str, tags: &Tags) -> Vec<FilterType> {
             ("sources-jar", &fl!("version-file-type-sources-jar"), &["mod", "plugin"]),
             ("dev-jar", &fl!("version-file-type-dev-jar"), &["mod", "plugin"]),
             ("javadoc-jar", &fl!("version-file-type-javadoc-jar"), &["mod", "plugin"]),
-            ("signature", "Signature", &["mod", "resourcepack", "datapack", "shader", "modpack", "plugin", "server"]),
+            ("signature", &fl!("monolith-browse-filters-signature"), &["mod", "resourcepack", "datapack", "shader", "modpack", "plugin", "server"]),
         ];
         types.push(FilterType {
             id: "license".into(),
@@ -319,7 +319,7 @@ pub fn filter_types(project_type: &str, tags: &Tags) -> Vec<FilterType> {
             .collect()
     };
     let mut disclosures = vec![
-        disclosure("ai_content", &fl!("search-filter_type-advanced-disclosure-ai_content"), "sparkles", sub("ai_content", &[("code", "AI Code"), ("assets", "AI Assets"), ("text", "AI Text")])),
+        disclosure("ai_content", &fl!("search-filter_type-advanced-disclosure-ai_content"), "sparkles", sub("ai_content", &[("code", &fl!("monolith-browse-filters-ai-code")), ("assets", &fl!("monolith-browse-filters-ai-assets")), ("text", &fl!("monolith-browse-filters-ai-text"))])),
         disclosure("ai_functionality", &fl!("search-filter_type-advanced-disclosure-ai_functionality"), "brain-cog", vec![]),
         disclosure("advertisements", &fl!("search-filter_type-advanced-disclosure-advertisements"), "megaphone", vec![]),
         disclosure("epilepsy_triggers", &fl!("search-filter_type-advanced-disclosure-epilepsy_triggers"), "eye", vec![]),

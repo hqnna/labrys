@@ -42,13 +42,15 @@ enum Stage {
 }
 
 /// Loader chips in display order, with their manifest key and theseus loader.
-const LOADERS: [(&str, Option<&str>, ModLoader); 5] = [
-    ("Vanilla", None, ModLoader::Vanilla),
-    ("Fabric", Some("fabric"), ModLoader::Fabric),
-    ("NeoForge", Some("neo"), ModLoader::NeoForge),
-    ("Forge", Some("forge"), ModLoader::Forge),
-    ("Quilt", Some("quilt"), ModLoader::Quilt),
-];
+fn loaders() -> [(String, Option<&'static str>, ModLoader); 5] {
+    [
+        (fl!("app-instance-worlds-filter-vanilla"), None, ModLoader::Vanilla),
+        (fl!("instance-icon-editor-symbol-fabric"), Some("fabric"), ModLoader::Fabric),
+        (fl!("instance-icon-editor-symbol-neoforge"), Some("neo"), ModLoader::NeoForge),
+        (fl!("instance-icon-editor-symbol-forge"), Some("forge"), ModLoader::Forge),
+        (fl!("instance-icon-editor-symbol-quilt"), Some("quilt"), ModLoader::Quilt),
+    ]
+}
 
 const PLACEHOLDER_VERSION: &str = "${modrinth.gameVersion}";
 
@@ -123,9 +125,9 @@ impl CreateInstanceModal {
         let project_search =
             cx.new(|cx| Combobox::new("", fl!("creation-flow-modal-project-search-placeholder"), cx).search_field());
         let name = cx.new(|cx| TextInput::new(fl!("creation-flow-modal-custom-setup-name-placeholder"), cx));
-        let game_version_combo = cx.new(|cx| Combobox::new("Select game version", fl!("input-search-game-version-placeholder"), cx));
+        let game_version_combo = cx.new(|cx| Combobox::new(fl!("creation-flow-modal-custom-setup-game-version-placeholder"), fl!("input-search-game-version-placeholder"), cx));
         let loader_version_combo =
-            cx.new(|cx| Combobox::new("Select loader version", fl!("creation-flow-modal-custom-setup-loader-version-search-placeholder"), cx));
+            cx.new(|cx| Combobox::new(fl!("creation-flow-modal-custom-setup-loader-version-placeholder"), fl!("creation-flow-modal-custom-setup-loader-version-search-placeholder"), cx));
         let import_search = cx.new(|cx| TextInput::new(fl!("creation-flow-modal-import-instance-search-placeholder"), cx));
         let launcher_path = cx.new(|cx| TextInput::new(fl!("creation-flow-modal-import-instance-launcher-path-placeholder"), cx));
 
@@ -330,7 +332,7 @@ impl CreateInstanceModal {
             files: true,
             directories: false,
             multiple: false,
-            prompt: Some("Select modpack".into()),
+            prompt: Some(fl!("monolith-create-instance-select-modpack").into()),
         });
         let warn = crate::shell::store(cx).read(cx).settings.as_ref().is_none_or(|s| s.warn_on_unknown_modpacks);
         cx.spawn_in(window, async move |this, cx| {
@@ -443,7 +445,7 @@ impl CreateInstanceModal {
     }
 
     fn load_manifest(&mut self, cx: &mut Context<Self>) {
-        let Some(key) = LOADERS[self.loader].1 else {
+        let Some(key) = loaders()[self.loader].1 else {
             self.refresh_game_versions(cx);
             return;
         };
@@ -471,7 +473,7 @@ impl CreateInstanceModal {
     fn refresh_game_versions(&mut self, cx: &mut Context<Self>) {
         let options: Option<Vec<String>> = self.game_versions.as_ref().and_then(|versions| {
             let versions = versions.iter().filter(|(_, release)| self.show_snapshots || *release).map(|(id, _)| id);
-            match LOADERS[self.loader].1 {
+            match loaders()[self.loader].1 {
                 None => Some(versions.cloned().collect()),
                 Some(key) => {
                     let manifest = self.manifests.get(key)?;
@@ -507,7 +509,7 @@ impl CreateInstanceModal {
 
     /// `getLoaderVersionsForGameVersion` and `autoSelectLoaderVersion`.
     fn resolve_loader_versions(&mut self, cx: &mut Context<Self>) {
-        self.loader_versions = match (LOADERS[self.loader].1, &self.game_version) {
+        self.loader_versions = match (loaders()[self.loader].1, &self.game_version) {
             (Some(key), Some(gv)) => self
                 .manifests
                 .get(key)
@@ -582,7 +584,7 @@ impl CreateInstanceModal {
 
     fn auto_name(&self, cx: &App) -> String {
         let Some(version) = &self.game_version else { return String::new() };
-        let base = format!("{} {}", LOADERS[self.loader].0, version);
+        let base = format!("{} {}", loaders()[self.loader].0, version);
         let store = crate::shell::store(cx);
         let names: HashSet<&str> = store.read(cx).instances.iter().map(|i| i.instance.name.as_str()).collect();
         if !names.contains(base.as_str()) {
@@ -597,7 +599,7 @@ impl CreateInstanceModal {
 
     fn create(&mut self, cx: &mut Context<Self>) {
         let Some(game_version) = self.game_version.clone() else { return };
-        let loader = LOADERS[self.loader].2;
+        let loader = loaders()[self.loader].2;
         let loader_version = if loader == ModLoader::Vanilla { None } else { self.loader_version.clone() };
         if loader != ModLoader::Vanilla && loader_version.is_none() {
             return;
@@ -689,7 +691,7 @@ impl CreateInstanceModal {
                     }
                     _ => {
                         this.import_error =
-                            Some("No instances found: No importable instances were found at the specified path.".into());
+                            Some(fl!("monolith-create-instance-no-instances-found-no-importable-instances").into());
                     }
                 }
                 cx.notify();
@@ -890,7 +892,7 @@ impl CreateInstanceModal {
                     ),
             );
 
-        let loaders: Vec<SharedString> = LOADERS.iter().map(|(name, ..)| SharedString::from(*name)).collect();
+        let loaders: Vec<SharedString> = loaders().into_iter().map(|(name, ..)| SharedString::from(name)).collect();
         let show_loader_version = self.loader != 0 && self.game_version.is_some();
         let no_stable = !self.loader_versions.iter().any(|v| v.stable);
         let weak = cx.entity().downgrade();
@@ -936,7 +938,7 @@ impl CreateInstanceModal {
                                 vec![fl!("creation-flow-modal-custom-setup-loader-version-type-stable").into(), fl!("creation-flow-modal-custom-setup-loader-version-type-latest").into(), fl!("creation-flow-modal-custom-setup-loader-version-type-other").into()],
                                 Some(self.loader_version_type),
                             )
-                            .disabled_items(if no_stable { vec![0] } else { Vec::new() }, "No such versions available")
+                            .disabled_items(if no_stable { vec![0] } else { Vec::new() }, fl!("monolith-create-instance-no-such-versions-available"))
                             .on_select(move |index, _, cx| {
                                 let _ = weak2.update(cx, |this, cx| {
                                     this.loader_version_type = index;
@@ -1111,7 +1113,7 @@ impl CreateInstanceModal {
                     .items_center()
                     .gap(px(8.))
                     .child(
-                        Button::icon_button("browse-launcher", "folder-search", "Browse for launcher path")
+                        Button::icon_button("browse-launcher", "folder-search", fl!("monolith-create-instance-browse-for-launcher-path"))
                             .on_click(cx.listener(|this, _, window, cx| this.browse_launcher_path(window, cx))),
                     )
                     .child(div().flex_1().child(InputFrame::new(&self.launcher_path)))
@@ -1167,7 +1169,7 @@ impl CreateInstanceModal {
                 let count = self.selected_count();
                 let label = match count {
                     0 => fl!("creation-flow-button-import").to_string(),
-                    1 => "Import 1 instance".to_string(),
+                    1 => fl!("monolith-create-instance-import-1-instance").to_string(),
                     n => format!("Import {n} instances"),
                 };
                 Some(

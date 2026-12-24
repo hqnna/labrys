@@ -187,7 +187,7 @@ impl ExportModal {
                     let view = cx.new(|_| ExportCompleteModal { path: destination });
                     open_modal(view, cx);
                 }
-                Err(error) => super::show_error("Export failed", &error, cx),
+                Err(error) => super::show_error(&fl!("monolith-instance-export-export-failed"), &error, cx),
             });
         })
         .detach();
@@ -407,7 +407,7 @@ impl ExportModal {
 impl Render for ExportModal {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = cx.theme().clone();
-        let label = |text: &'static str| div().font_weight(FontWeight::SEMIBOLD).text_color(t.contrast).child(text);
+        let label = |text: String| div().font_weight(FontWeight::SEMIBOLD).text_color(t.contrast).child(text);
         let tree = self.tree(cx);
         ModalFrame::new(fl!("app-export-modal-header"))
             .width(px(736.))
@@ -420,11 +420,11 @@ impl Render for ExportModal {
                         div()
                             .flex()
                             .gap(px(16.))
-                            .child(div().flex_1().flex().flex_col().gap(px(8.)).child(label("Modpack name")).child(InputFrame::new(&self.name)))
-                            .child(div().flex_1().flex().flex_col().gap(px(8.)).child(label("Version number")).child(InputFrame::new(&self.version))),
+                            .child(div().flex_1().flex().flex_col().gap(px(8.)).child(label(fl!("app-export-modal-modpack-name-label"))).child(InputFrame::new(&self.name)))
+                            .child(div().flex_1().flex().flex_col().gap(px(8.)).child(label(fl!("label-version-number"))).child(InputFrame::new(&self.version))),
                     )
                     .child(
-                        div().flex().flex_col().gap(px(8.)).child(label("Description")).child(
+                        div().flex().flex_col().gap(px(8.)).child(label(fl!("label-description"))).child(
                             div()
                                 .h(px(96.))
                                 .px(px(12.))
