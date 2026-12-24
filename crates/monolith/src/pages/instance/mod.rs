@@ -1,5 +1,6 @@
 //! The Instance page (`pages/instance/layout.vue`): header, tabs, and the tab pages.
 
+mod admonitions;
 mod content;
 mod export;
 mod files;
@@ -34,6 +35,7 @@ pub struct InstancePage {
     id: String,
     tab: InstanceTab,
     content: Entity<content::ContentTab>,
+    admonitions: Entity<admonitions::InstanceAdmonitions>,
     files: Option<Entity<files::FilesTab>>,
     screenshots: Option<Entity<crate::pages::screenshots::ScreenshotsPage>>,
     worlds: Option<Entity<worlds::WorldsTab>>,
@@ -58,11 +60,13 @@ impl InstancePage {
         })
         .detach();
         let content = cx.new(|cx| content::ContentTab::new(id.clone(), cx));
+        let admonitions = cx.new(|cx| admonitions::InstanceAdmonitions::new(id.clone(), store.clone(), cx));
         let mut page = Self {
             store,
             id,
             tab,
             content,
+            admonitions,
             files: None,
             screenshots: None,
             worlds: None,
@@ -298,6 +302,7 @@ impl Render for InstancePage {
                     .min_h_full()
                     .child(header)
                     .child(div().px(px(24.)).pb(px(16.)).flex().child(nav))
+                    .child(div().px(px(24.)).child(self.admonitions.clone()))
                     .child(
                         div()
                             .px(px(24.))

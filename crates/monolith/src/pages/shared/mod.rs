@@ -5,6 +5,7 @@
 pub mod install;
 pub mod notifications;
 pub mod publish;
+pub mod update;
 
 use std::cell::RefCell;
 
@@ -50,7 +51,7 @@ pub fn error_message(error: &anyhow::Error) -> String {
     if message.is_empty() { "Unknown error".into() } else { message }
 }
 
-fn unavailable_title(reason: Option<Unavailable>, role: Option<SharedInstanceRole>) -> &'static str {
+pub fn unavailable_title(reason: Option<Unavailable>, role: Option<SharedInstanceRole>) -> &'static str {
     match reason {
         Some(Unavailable::Deleted) => "Shared instance unavailable",
         Some(Unavailable::Quarantined) if role == Some(SharedInstanceRole::Owner) => "Instance no longer sharable",
@@ -59,7 +60,7 @@ fn unavailable_title(reason: Option<Unavailable>, role: Option<SharedInstanceRol
     }
 }
 
-fn unavailable_text(reason: Option<Unavailable>, role: Option<SharedInstanceRole>) -> &'static str {
+pub fn unavailable_text(reason: Option<Unavailable>, role: Option<SharedInstanceRole>) -> &'static str {
     match reason {
         Some(Unavailable::Deleted) => {
             "We couldn’t find this shared instance. Your installed content is still on this device."

@@ -35,6 +35,8 @@ impl ButtonColor {
     fn stroke(self, t: &Theme) -> Hsla {
         match self {
             Self::Red => t.red_stroke,
+            Self::Orange => t.orange_stroke,
+            Self::Blue => t.blue_stroke,
             _ => t.brand_stroke,
         }
     }
