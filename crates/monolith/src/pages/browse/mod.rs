@@ -738,6 +738,19 @@ impl BrowsePage {
         } else {
             "Add to an instance"
         };
+        let modpack_filters = (self.project_type == "modpack" && instance.is_none()).then(|| {
+            let filters: Vec<FilterValue> = self.effective_filters(cx).into_iter().filter(|f| !f.negative).collect();
+            let pick = |kind: &str| -> Vec<String> {
+                let mut values: Vec<String> = Vec::new();
+                for f in filters.iter().filter(|f| f.kind == kind) {
+                    if !values.contains(&f.option) {
+                        values.push(f.option.clone());
+                    }
+                }
+                values
+            };
+            (pick("game_version"), pick("modpack_loader"))
+        });
         let action = (!is_server).then(|| {
             let target = target.clone();
             let instance = instance.clone();
@@ -746,7 +759,12 @@ impl BrowsePage {
                 .icon(if installed && instance.is_some() { "check" } else if installing { "spinner" } else { "plus" })
                 .kind(ButtonKind::Outlined(Some(ButtonColor::Brand)))
                 .disabled(installing || (installed && instance.is_some()))
-                .on_click(move |_, window, cx| install::install(target.clone(), instance.clone(), None, false, window, cx))
+                .on_click(move |_, window, cx| match &modpack_filters {
+                    Some((game_versions, loaders)) => {
+                        install::install_modpack_matching(target.clone(), game_versions.clone(), loaders.clone(), window, cx)
+                    }
+                    None => install::install(target.clone(), instance.clone(), None, false, window, cx),
+                })
         });
 
         let author = hit.organization.clone().unwrap_or_else(|| hit.author.clone());

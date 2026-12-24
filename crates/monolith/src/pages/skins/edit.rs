@@ -24,15 +24,18 @@ fn data_url(bytes: &[u8]) -> Url {
 }
 
 /// The front of a cape texture (`magical-cape-transform`): the 10×16 area at (1, 1), as BGRA.
+/// GPUI scales images smoothly, so the texels are enlarged here with nearest-neighbor to 120×192,
+/// sharp at the 60×96 thumbnail on 2× displays, like the original's `image-rendering: pixelated`.
 fn cape_front(png: &[u8]) -> anyhow::Result<RenderImage> {
+    const OUT_W: u32 = 120;
     let texture = Texture::from_png(png)?;
-    let scale = texture.width() / 64;
-    let scale = scale.max(1);
-    let (w, h) = (10 * scale, 16 * scale);
+    let scale = (texture.width() / 64).max(1);
+    let zoom = OUT_W.div_ceil(10 * scale).max(1);
+    let (w, h) = (10 * scale * zoom, 16 * scale * zoom);
     let mut bytes = Vec::with_capacity((w * h * 4) as usize);
     for y in 0..h {
         for x in 0..w {
-            let [r, g, b, a] = texture.get(scale + x, scale + y);
+            let [r, g, b, a] = texture.get(scale + x / zoom, scale + y / zoom);
             bytes.extend_from_slice(&[b, g, r, a]);
         }
     }

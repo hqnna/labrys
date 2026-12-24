@@ -283,6 +283,40 @@ fn create_modpack_instance(target: InstallTarget, version_id: Option<String>, na
     .detach();
 }
 
+/// Installs a modpack from Browse (`chooseModpackVersion` + `installToInstance`): the newest version
+/// matching the selected game version and loader filters, then the instance opens.
+pub fn install_modpack_matching(target: InstallTarget, game_versions: Vec<String>, loaders: Vec<String>, window: &mut Window, cx: &mut App) {
+    set_state(&target.project_id, None, true, false, cx);
+    let project_id = target.project_id.clone();
+    let task = crate::backend::run(async move {
+        let versions = sorted_versions(&project_id).await?;
+        let matches = |v: &&Version| {
+            (game_versions.is_empty() || v.game_versions.iter().any(|g| game_versions.contains(g)))
+                && (loaders.is_empty() || v.loaders.iter().any(|l| loaders.iter().any(|w| w.eq_ignore_ascii_case(l))))
+        };
+        match versions.iter().find(matches) {
+            Some(version) => Ok(version.id.clone()),
+            None => {
+                let versions_label = if game_versions.is_empty() { "any game version".into() } else { game_versions.join(", ") };
+                let loaders_label = if loaders.is_empty() { "any loader".into() } else { loaders.join(", ") };
+                anyhow::bail!("No compatible version found for {versions_label} / {loaders_label}.")
+            }
+        }
+    });
+    window
+        .spawn(cx, async move |cx| {
+            let result = task.await;
+            let _ = cx.update(|window, cx| {
+                set_state(&target.project_id, None, false, false, cx);
+                match result {
+                    Ok(version_id) => install(target, None, Some(version_id), true, window, cx),
+                    Err(error) => crate::ui::notify_error(cx, &error),
+                }
+            });
+        })
+        .detach();
+}
+
 /// `contentInstall.install`: modpacks become a new instance, other projects go into `instance`
 /// or open the "Install project" modal.
 pub fn install(target: InstallTarget, instance: Option<String>, version_id: Option<String>, navigate: bool, window: &mut Window, cx: &mut App) {
