@@ -316,15 +316,17 @@ impl RenderOnce for Button {
             el = el.opacity(0.5).cursor_not_allowed();
         } else {
             el = el.cursor_pointer();
-            if let Some(ix) = &ix {
-                el = ix.listen(el);
-            }
             el = el.on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation());
             if let Some(on_click) = self.on_click {
                 el = el.on_click(move |event, window, cx| {
                     cx.stop_propagation();
                     on_click(event, window, cx)
                 });
+            }
+            // Listeners run last-registered first and stop at `stop_propagation`, so these
+            // go last to see every press.
+            if let Some(ix) = &ix {
+                el = ix.listen(el);
             }
         }
         if let Some(tooltip) = self.tooltip {
