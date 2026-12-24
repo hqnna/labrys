@@ -36,6 +36,8 @@ struct ModalAnim {
     presence: Presence,
     /// `--modal-mouse-*-offset`: where the container starts, nudged toward the pointer.
     offset: Option<Point<Pixels>>,
+    /// How many frames have drawn it.
+    frames: u8,
 }
 
 /// Everything drawn above the page: stacked modals and at most one open menu or popover.
@@ -69,7 +71,7 @@ pub fn open_modal(view: impl Into<AnyView>, cx: &mut App) {
     super::dismiss_tooltip(cx);
     overlay(cx).update(cx, |layer, cx| {
         layer.close_floating(cx);
-        layer.modal_anims.insert(view.entity_id(), ModalAnim { presence: Presence::enter(), offset: None });
+        layer.modal_anims.insert(view.entity_id(), ModalAnim { presence: Presence::enter(), offset: None, frames: 0 });
         layer.modals.push(view);
         cx.notify();
     });
@@ -163,7 +165,7 @@ impl OverlayLayer {
         let Some(view) = self.modals.pop() else { return };
         let id = view.entity_id();
         self.locked.retain(|locked| *locked != id);
-        let anim = self.modal_anims.entry(id).or_insert_with(|| ModalAnim { presence: Presence::shown(), offset: None });
+        let anim = self.modal_anims.entry(id).or_insert_with(|| ModalAnim { presence: Presence::shown(), offset: None, frames: 2 });
         anim.presence.set(false, MODAL_FADE, MODAL_SHOW_DELAY);
         let remaining = anim.presence.remaining(MODAL_FADE, Duration::ZERO);
         self.leaving_modals.push(view);
@@ -201,12 +203,16 @@ impl OverlayLayer {
         let anim = self
             .modal_anims
             .entry(view.entity_id())
-            .or_insert_with(|| ModalAnim { presence: Presence::shown(), offset: None });
-        // The clock starts with the first frame that draws the modal, which can come well after
-        // `open_modal` while a heavy modal builds.
-        if anim.offset.is_none() && anim.presence.is_shown() {
-            anim.presence = Presence::enter();
+            .or_insert_with(|| ModalAnim { presence: Presence::shown(), offset: None, frames: 2 });
+        // The clock starts once the first frame with the modal is on screen: building and laying
+        // out a heavy modal can take longer than the whole transition.
+        let first_frame = anim.frames == 0;
+        match anim.frames {
+            0 => window.request_animation_frame(),
+            1 if anim.presence.is_shown() => anim.presence = Presence::enter(),
+            _ => {}
         }
+        anim.frames = anim.frames.saturating_add(1);
         let offset = *anim.offset.get_or_insert_with(|| {
             point((mouse.x - viewport.width / 2.) / 16., (mouse.y - viewport.height / 2.) / 16.)
         });
@@ -215,8 +221,8 @@ impl OverlayLayer {
         let delay = if shown { MODAL_SHOW_DELAY } else { Duration::ZERO };
         presence.tick(MODAL_FADE, delay, window);
         // `.modal-overlay`: `all 0.2s ease-out`. `.modal-body`: opacity `0.2s ease-in-out`.
-        let backdrop = presence.eased(MODAL_FADE, delay, anim::ease_out);
-        let body_opacity = presence.eased(MODAL_FADE, delay, anim::ease_in_out);
+        let backdrop = if first_frame { 0. } else { presence.eased(MODAL_FADE, delay, anim::ease_out) };
+        let body_opacity = if first_frame { 0. } else { presence.eased(MODAL_FADE, delay, anim::ease_in_out) };
         // `.modal-container` only transitions while shown; on hide the offset resets at once.
         let shift = if shown { 1. - backdrop } else { 0. };
         let locked = self.locked.contains(&view.entity_id());
