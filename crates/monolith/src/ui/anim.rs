@@ -187,6 +187,64 @@ pub fn track(id: impl Into<ElementId>, shown: bool, duration: Duration, window: 
     *state.read(cx)
 }
 
+/// `Collapsible.vue`: the content's height runs between 0 and its natural height over
+/// `duration` (`grid-template-rows` 0fr ↔ 1fr, `ease-in-out`), clipped while it moves.
+pub fn collapsible(
+    id: impl Into<ElementId>,
+    open: bool,
+    duration: Duration,
+    content: impl IntoElement,
+    window: &mut Window,
+    cx: &mut App,
+) -> AnyElement {
+    let id: ElementId = id.into();
+    let presence = {
+        let state = window.use_keyed_state((id.clone(), "collapse"), cx, move |_, _| {
+            if open { Presence::shown() } else { Presence::hidden() }
+        });
+        state.update(cx, |p, _| p.set(open, duration, Duration::ZERO));
+        *state.read(cx)
+    };
+    let settled = presence.settled(duration, Duration::ZERO);
+    if settled && !open {
+        return div().into_any_element();
+    }
+    presence.tick(duration, Duration::ZERO, window);
+    // Measured while open too, so a collapse starts from the right height.
+    let measured = window.use_keyed_state((id, "collapse-height"), cx, |_, _| None::<Pixels>);
+    let height = *measured.read(cx);
+    let factor = presence.eased(duration, Duration::ZERO, ease_in_out);
+    let content = div()
+        .flex_none()
+        .relative()
+        .child(content)
+        .child(
+            gpui::canvas(
+                move |bounds, _, cx| {
+                    measured.update(cx, |h, cx| {
+                        if *h != Some(bounds.size.height) {
+                            *h = Some(bounds.size.height);
+                            cx.notify();
+                        }
+                    })
+                },
+                |_, _, _, _| {},
+            )
+            .absolute()
+            .size_full(),
+        );
+    if settled {
+        return content.into_any_element();
+    }
+    div()
+        .flex()
+        .flex_col()
+        .overflow_hidden()
+        .h(height.map_or(Pixels::ZERO, |h| h * factor))
+        .child(content)
+        .into_any_element()
+}
+
 thread_local! {
     static REDUCE_MOTION: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
@@ -213,6 +271,103 @@ pub fn expand(child: impl IntoElement, eased: f32, origin: impl Into<Origin>, ho
     div()
         .opacity(eased)
         .child(Scaled { child: child.into_any_element(), scale: (lerp(sx, 1., eased), lerp(sy, 1., eased)), origin })
+}
+
+/// A list item of a Vue `<TransitionGroup>`: when its laid-out position changes it glides from
+/// the old one over `duration` (the `-move` class, FLIP), and `shift` adds a `translate` in
+/// fractions of its own size for its enter or leave transition.
+pub fn glide(id: impl Into<ElementId>, child: impl IntoElement, duration: Duration, ease: fn(f32) -> f32, shift: (f32, f32)) -> Glide {
+    Glide { id: id.into(), child: child.into_any_element(), duration, ease, shift }
+}
+
+pub struct Glide {
+    id: ElementId,
+    child: AnyElement,
+    duration: Duration,
+    ease: fn(f32) -> f32,
+    shift: (f32, f32),
+}
+
+#[derive(Default)]
+struct GlideState {
+    origin: Option<Point<Pixels>>,
+    /// The offset the current move started from, and when.
+    from: Point<Pixels>,
+    since: Option<Instant>,
+}
+
+impl Element for Glide {
+    type RequestLayoutState = ();
+    type PrepaintState = ();
+
+    fn id(&self) -> Option<ElementId> {
+        Some(self.id.clone())
+    }
+
+    fn source_location(&self) -> Option<&'static core::panic::Location<'static>> {
+        None
+    }
+
+    fn request_layout(
+        &mut self,
+        _id: Option<&GlobalElementId>,
+        _inspector_id: Option<&InspectorElementId>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> (LayoutId, ()) {
+        (self.child.request_layout(window, cx), ())
+    }
+
+    fn prepaint(
+        &mut self,
+        id: Option<&GlobalElementId>,
+        _inspector_id: Option<&InspectorElementId>,
+        bounds: Bounds<Pixels>,
+        _: &mut (),
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        let (duration, ease) = (self.duration, self.ease);
+        let offset = window.with_element_state::<GlideState, _>(id.expect("glide has an id"), |state, window| {
+            let mut state = state.unwrap_or_default();
+            let progress = |since: Option<Instant>| match since {
+                Some(at) if !reduce_motion() => (at.elapsed().as_secs_f32() / duration.as_secs_f32()).min(1.),
+                _ => 1.,
+            };
+            let current = |state: &GlideState| {
+                let left = 1. - ease(progress(state.since));
+                point(state.from.x * left, state.from.y * left)
+            };
+            if let Some(old) = state.origin
+                && old != bounds.origin
+            {
+                let now = current(&state);
+                state.from = point(now.x + old.x - bounds.origin.x, now.y + old.y - bounds.origin.y);
+                state.since = Some(Instant::now());
+            }
+            state.origin = Some(bounds.origin);
+            let offset = current(&state);
+            if progress(state.since) < 1. {
+                window.request_animation_frame();
+            }
+            (offset, state)
+        });
+        let shift = point(bounds.size.width * self.shift.0, bounds.size.height * self.shift.1);
+        window.with_element_offset(offset + shift, |window| self.child.prepaint(window, cx));
+    }
+
+    fn paint(
+        &mut self,
+        _id: Option<&GlobalElementId>,
+        _inspector_id: Option<&InspectorElementId>,
+        _bounds: Bounds<Pixels>,
+        _: &mut (),
+        _: &mut (),
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        self.child.paint(window, cx);
+    }
 }
 
 /// `floating-expand`: 125ms `--ease-out-expo` both ways.

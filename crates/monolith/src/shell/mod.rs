@@ -242,7 +242,7 @@ impl Render for Shell {
                 el.child(ui::popup_layer(items, sidebar, cx))
             })
             .child(ui::overlay(cx))
-            .child(ui::toast_layer(sidebar_visible.then_some(SIDEBAR_WIDTH), cx))
+            .child(ui::toast_layer(sidebar_visible.then_some(SIDEBAR_WIDTH), window, cx))
             .when(matches!(decorations, Decorations::Client { .. }), |el| {
                 el.child(resize_handles(window))
             })

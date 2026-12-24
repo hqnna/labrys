@@ -412,8 +412,9 @@ struct RunningMenu {
 }
 
 impl Render for RunningMenu {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = cx.theme().clone();
+        let (expand, live) = ui::floating_state(cx.entity_id(), window, cx);
         let shell = self.shell.read(cx);
         let store = shell.store.read(cx);
         let processes: Vec<_> = store.processes.iter().filter(|p| store.instance(&p.instance_id).is_some()).collect();
@@ -487,9 +488,8 @@ impl Render for RunningMenu {
                 .anchor(Anchor::TopLeft)
                 .snap_to_window_with_margin(px(8.))
                 .child(
-                    div()
+                    ui::anim::expand(div()
                         .id("running-menu")
-                        .occlude()
                         .ml(px(-169.))
                         .p(px(8.))
                         .rounded(px(12.))
@@ -497,12 +497,16 @@ impl Render for RunningMenu {
                         .border_color(t.surface_5)
                         .bg(t.surface_3)
                         .shadow(vec![gpui::BoxShadow::new(px(3.), px(3.), gpui::hsla(0., 0., 0., 0.3)).blur_radius(px(12.8))])
-                        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                        .on_mouse_down_out(move |event, _, cx| {
-                            if !trigger.contains(&event.position) {
-                                RUNNING_MENU_OPEN.set(false);
-                                ui::close_menu(cx);
-                            }
+                        // While collapsing after being closed, the menu ignores the pointer.
+                        .when(live, |el| {
+                            el.occlude()
+                                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                                .on_mouse_down_out(move |event, _, cx| {
+                                    if !trigger.contains(&event.position) {
+                                        RUNNING_MENU_OPEN.set(false);
+                                        ui::close_menu(cx);
+                                    }
+                                })
                         })
                         .child(
                             div()
@@ -514,7 +518,7 @@ impl Render for RunningMenu {
                                 .flex_col()
                                 .gap(px(8.))
                                 .children(rows),
-                        ),
+                        ), expand, trigger.center(), false),
                 ),
         )
         .with_priority(1)

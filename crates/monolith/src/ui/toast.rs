@@ -8,9 +8,9 @@ use std::collections::HashSet;
 use std::time::Duration;
 
 use gpui::{
-    Animation, AnimationExt as _, AnyView, App, AppContext as _, ClipboardItem, Entity, FontWeight, Global,
+    Animation, AnimationExt as _, AnyView, App, Window, AppContext as _, ClipboardItem, Entity, FontWeight, Global,
     Hsla, InteractiveElement, IntoElement, ParentElement, Pixels, SharedString,
-    StatefulInteractiveElement, Styled, div, ease_in_out, prelude::FluentBuilder as _, px, relative,
+    StatefulInteractiveElement, Styled, div, prelude::FluentBuilder as _, px, relative,
 };
 
 use super::{Avatar, AvatarSource, Button, ButtonSize, TooltipExt as _, icon_sized};
@@ -73,7 +73,12 @@ struct Entry {
     count: u32,
     /// Bumped whenever the auto-dismiss timer restarts or stops; a pending timer only fires if it still matches.
     timer: u64,
+    /// Its `notifs` enter or leave transition; a dismissed toast stays until it has slid out.
+    presence: super::anim::Presence,
 }
+
+/// `.notifs-enter-active, .notifs-leave-active, .notifs-move`: `all 0.25s ease-in-out`.
+const TOAST_TRANSITION: Duration = Duration::from_millis(250);
 
 /// The app-wide notification state.
 #[derive(Default)]
@@ -107,14 +112,16 @@ pub fn notify(cx: &mut App, toast: Toast) {
         let id = if let Some(entry) = state
             .entries
             .iter_mut()
-            .find(|e| e.toast.title == toast.title && e.toast.text == toast.text && e.toast.kind == toast.kind)
+            .find(|e| {
+                e.presence.is_shown() && e.toast.title == toast.title && e.toast.text == toast.text && e.toast.kind == toast.kind
+            })
         {
             entry.count += 1;
             entry.id
         } else {
             state.next_id += 1;
             let id = state.next_id;
-            state.entries.push(Entry { id, toast, count: 1, timer: 0 });
+            state.entries.push(Entry { id, toast, count: 1, timer: 0, presence: super::anim::Presence::enter() });
             id
         };
         state.start_timer(id, cx);
@@ -157,9 +164,20 @@ impl Notifications {
     }
 
     fn remove(&mut self, id: u64, cx: &mut gpui::Context<Self>) {
-        self.entries.retain(|e| e.id != id);
-        self.copied.remove(&id);
+        let Some(entry) = self.entries.iter_mut().find(|e| e.id == id && e.presence.is_shown()) else { return };
+        entry.timer += 1;
+        entry.presence.set(false, TOAST_TRANSITION, Duration::ZERO);
+        let remaining = entry.presence.remaining(TOAST_TRANSITION, Duration::ZERO);
         cx.notify();
+        cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(remaining).await;
+            let _ = this.update(cx, |state, cx| {
+                state.entries.retain(|e| e.id != id);
+                state.copied.remove(&id);
+                cx.notify();
+            });
+        })
+        .detach();
     }
 
     fn copy(&mut self, id: u64, cx: &mut gpui::Context<Self>) {
@@ -245,7 +263,7 @@ fn kind_icon(kind: ToastKind) -> &'static str {
 
 /// The bottom-right toast stack: 460px wide, 24px from the bottom and from the right
 /// edge, or from the sidebar when it's visible and no modal is open.
-pub fn toast_layer(sidebar_width: Option<Pixels>, cx: &mut App) -> impl IntoElement {
+pub fn toast_layer(sidebar_width: Option<Pixels>, window: &Window, cx: &mut App) -> impl IntoElement {
     let t = cx.theme().clone();
     let state = notifications(cx);
     let modal_open = !super::overlay(cx).read(cx).modals.is_empty();
@@ -259,6 +277,7 @@ pub fn toast_layer(sidebar_width: Option<Pixels>, cx: &mut App) -> impl IntoElem
         .iter()
         .map(|entry| {
             let copied = entries.copied.contains(&entry.id);
+            entry.presence.tick(TOAST_TRANSITION, Duration::ZERO, window);
             toast_card(entry, copied, &state, &t)
         })
         .collect();
@@ -364,7 +383,7 @@ fn toast_card(entry: &Entry, copied: bool, state: &Entity<Notifications>, t: &Th
             )
         });
 
-    div()
+    let card = div()
         .id(("toast", id as usize))
         .w_full()
         .flex()
@@ -389,12 +408,13 @@ fn toast_card(entry: &Entry, copied: bool, state: &Entity<Notifications>, t: &Th
                 )),
             ),
         )
-        .child(body)
-        .with_animation(
-            ("toast-enter", id as usize),
-            Animation::new(Duration::from_millis(250)).with_easing(ease_in_out),
-            |el, delta| el.opacity(delta).relative().top(px(24. * (1. - delta))),
-        )
+        .child(body);
+    // Enter from `translateY(100%)`, leave to `translateX(100%)`, both fading; `scale(.8)` is
+    // left out (GPUI can't scale elements).
+    let presence = entry.presence;
+    let amount = presence.eased(TOAST_TRANSITION, Duration::ZERO, super::anim::ease_in_out);
+    let shift = if presence.is_shown() { (0., 1. - amount) } else { (1. - amount, 0.) };
+    super::anim::glide(("toast-glide", id as usize), card.opacity(amount), TOAST_TRANSITION, super::anim::ease_in_out, shift)
 }
 
 /// One card of the "Downloads" popup (`NotificationToast` with `type="instance-download"`).

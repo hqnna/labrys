@@ -1088,6 +1088,7 @@ struct TasksPanel {
 impl Render for TasksPanel {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = cx.theme().clone();
+        let (expand, live) = ui::floating_state(cx.entity_id(), window, cx);
         let tracker = self.tracker.clone();
         let this = tracker.read(cx);
         let store = this.store.read(cx);
@@ -1190,7 +1191,6 @@ impl Render for TasksPanel {
         let trigger = self.trigger;
         let panel = div()
             .id("tasks-panel")
-            .occlude()
             .w(px(360.))
             .flex()
             .flex_col()
@@ -1205,12 +1205,16 @@ impl Render for TasksPanel {
                 gpui::BoxShadow::new(px(0.), px(10.), gpui::hsla(0., 0., 0., 0.03)).blur_radius(px(18.)),
                 gpui::BoxShadow::new(px(0.), px(24.), gpui::hsla(0., 0., 0., 0.03)).blur_radius(px(48.)),
             ])
-            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-            .on_mouse_down_out(move |event, _, cx| {
-                if !trigger.contains(&event.position) {
-                    PANEL_OPEN.set(false);
-                    ui::close_menu(cx);
-                }
+            // While collapsing after being closed, the panel ignores the pointer.
+            .when(live, |el| {
+                el.occlude()
+                    .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                    .on_mouse_down_out(move |event, _, cx| {
+                        if !trigger.contains(&event.position) {
+                            PANEL_OPEN.set(false);
+                            ui::close_menu(cx);
+                        }
+                    })
             })
             .child(
                 div()
@@ -1249,7 +1253,7 @@ impl Render for TasksPanel {
                 .position(point(trigger.right(), trigger.bottom() + px(4.)))
                 .anchor(Anchor::TopRight)
                 .snap_to_window_with_margin(px(8.))
-                .child(panel),
+                .child(ui::anim::expand(panel, expand, trigger.center(), false)),
         )
         .with_priority(1)
     }
