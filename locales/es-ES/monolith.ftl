@@ -1667,7 +1667,6 @@ project-type-server-lowercase =
     }
 project-versions-filter-channel = Canal
 project-versions-filter-toggle-tooltip = Alternar filtro para { $filter }
-project-versions-platform-modloader-short = Cargador de mod
 report-type-inappropriate = Inapropiado
 report-type-malicious = Malicioso
 search-filter-dependent_project-search_placeholder = Buscar por un proyecto...

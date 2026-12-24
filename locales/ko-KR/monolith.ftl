@@ -1607,7 +1607,6 @@ project-type-shader-lowercase =
     }
 project-versions-filter-channel = 채널
 project-versions-filter-toggle-tooltip = { $filter } 필터 전환
-project-versions-platform-modloader-short = 모드로더
 report-type-inappropriate = 부적절함
 report-type-malicious = 악의적
 report-type-spam = 스팸

@@ -1681,7 +1681,6 @@ project-type-shader-lowercase =
     }
 project-versions-filter-channel = 版本频道
 project-versions-filter-toggle-tooltip = 切换 { $filter } 筛选器
-project-versions-platform-modloader-short = 模组加载器
 report-type-inappropriate = 不当内容
 report-type-malicious = 恶意内容
 report-type-spam = 垃圾内容

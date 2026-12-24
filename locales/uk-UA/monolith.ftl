@@ -1687,7 +1687,6 @@ project-type-shader-lowercase =
     }
 project-versions-filter-channel = Канал
 project-versions-filter-toggle-tooltip = Перемкнути фільтр на { $filter }
-project-versions-platform-modloader-short = Завантажувач модів
 report-type-inappropriate = Неналежний вміст
 report-type-malicious = Шкідливий вміст
 report-type-spam = Спам

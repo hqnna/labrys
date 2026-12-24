@@ -1851,7 +1851,6 @@ project-type-shader-lowercase =
     }
 project-versions-filter-channel = Channel
 project-versions-filter-toggle-tooltip = Toggle filter for { $filter }
-project-versions-platform-modloader-short = ModLoader
 project-versions-search-placeholder = Search { $count } versions...
 project-versions-sort-downloads = Downloads
 project-versions-sort-published = Date published

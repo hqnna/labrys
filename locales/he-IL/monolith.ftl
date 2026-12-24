@@ -937,7 +937,6 @@ project-type-shader-lowercase =
         *[other] שיידרים
     }
 project-versions-filter-channel = ערוץ
-project-versions-platform-modloader-short = טוען מוד
 report-type-malicious = זדוני
 report-type-spam = ספאם
 search-filter-locked-instance = מסופק על ידי ההתקנה

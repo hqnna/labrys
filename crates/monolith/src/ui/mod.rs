@@ -222,11 +222,12 @@ pub fn time_ago(time: chrono::DateTime<chrono::Utc>) -> String {
 /// Capitalizes loader names the way the app shows them ("NeoForge", "Fabric").
 pub fn loader_label(loader: &str) -> String {
     match loader.to_ascii_lowercase().as_str() {
-        "neoforge" => fl!("tag-loader-neoforge").into(),
-        "liteloader" => fl!("tag-loader-liteloader").into(),
-        "bungeecord" => fl!("tag-loader-bungeecord").into(),
-        "modloader" => fl!("project-versions-platform-modloader-short").into(),
-        "vanilla" => fl!("app-instance-worlds-filter-vanilla").into(),
+        // Product names, shown untranslated like the original's `capitalizeString(loader)`.
+        "neoforge" => "NeoForge".into(),
+        "liteloader" => "LiteLoader".into(),
+        "bungeecord" => "BungeeCord".into(),
+        "modloader" => "ModLoader".into(),
+        "vanilla" => "Vanilla".into(),
         other => {
             let mut chars = other.chars();
             chars.next().map(|c| c.to_uppercase().chain(chars).collect()).unwrap_or_default()

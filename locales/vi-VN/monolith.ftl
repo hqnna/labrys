@@ -1459,7 +1459,6 @@ project-type-shader-lowercase =
     }
 project-versions-filter-channel = Kênh
 project-versions-filter-toggle-tooltip = Bật/tắt bộ lọc { $filter }
-project-versions-platform-modloader-short = Bộ nạp mod
 report-type-inappropriate = Không phù hợp
 report-type-malicious = Độc hại
 search-filter-dependent_project-search_placeholder = Tìm dự án...

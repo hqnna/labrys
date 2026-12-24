@@ -1729,7 +1729,6 @@ project-type-shader-lowercase =
     }
 project-versions-filter-channel = チャンネル
 project-versions-filter-toggle-tooltip = { $filter }のフィルターを切り替える
-project-versions-platform-modloader-short = Modローダー
 project-versions-sort-downloads = ダウンロード数
 project-versions-sort-published = 公開された日
 report-type-inappropriate = 不適切
