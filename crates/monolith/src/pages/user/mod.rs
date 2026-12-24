@@ -1171,7 +1171,7 @@ impl Render for UserPage {
         }
         if show_collections && !data.collections.is_empty() {
             // `grid-cols-[repeat(auto-fill,minmax(350px,1fr))]` over the main column.
-            let width = window.viewport_size().width - crate::shell::NAV_WIDTH - px(1.) - crate::shell::SIDEBAR_WIDTH - px(48.);
+            let width = window.viewport_size().width - crate::shell::NAV_WIDTH - px(1.) - crate::shell::sidebar_width() - px(48.);
             let columns = ((width + px(12.)) / px(362.)).floor().max(1.) as usize;
             let card_width = (width - px(12.) * (columns as f32 - 1.)) / columns as f32;
             content.push(

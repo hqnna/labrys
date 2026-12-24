@@ -7,7 +7,7 @@ use gpui::{
     linear_gradient, prelude::FluentBuilder as _, px,
 };
 
-use super::{SIDEBAR_WIDTH, Shell};
+use super::{Shell, sidebar_width};
 use crate::theme::{ActiveTheme as _, Theme};
 use crate::ui::{Button, ButtonColor, ButtonKind, icon_sized};
 
@@ -50,7 +50,7 @@ pub fn render(shell: &mut Shell, window: &mut Window, cx: &mut Context<Shell>) -
     let sidebar = div()
         .id("app-sidebar")
         .flex_none()
-        .w(SIDEBAR_WIDTH)
+        .w(sidebar_width())
         .h_full()
         .mt(px(1.))
         .border_l_1()

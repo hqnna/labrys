@@ -346,7 +346,7 @@ fn game_versions(page: &BrowsePage, kind: &FilterType, window: &mut Window, t: &
             .collect()
     };
     let has_more = releases.len() > visible.len() || expanded;
-    let cell_w = (crate::shell::SIDEBAR_WIDTH - px(32.) - px(18.)) / 4.;
+    let cell_w = (crate::shell::sidebar_width() - px(32.) - px(18.)) / 4.;
     let kind_id = kind.id.clone();
     let mut cells: Vec<AnyElement> = visible
         .iter()

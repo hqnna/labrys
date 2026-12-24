@@ -316,7 +316,7 @@ impl HomePage {
 
         // Columns are at least 160px wide (128px under 1280px), with 12px gaps.
         let viewport = window.viewport_size().width;
-        let available = viewport - crate::shell::NAV_WIDTH - crate::shell::SIDEBAR_WIDTH - px(48.) - px(12.);
+        let available = viewport - crate::shell::NAV_WIDTH - crate::shell::sidebar_width() - px(48.) - px(12.);
         let min = if viewport < px(1280.) { px(128.) } else { px(160.) };
         let cols = ((available + px(12.)) / (min + px(12.))).floor().max(1.);
         let card_w = (available - px(12.) * (cols - 1.)) / cols;

@@ -934,7 +934,7 @@ impl Render for SkinsPage {
             self.end_drag(cx);
         }
         let viewport = window.viewport_size();
-        let page_width = viewport.width - crate::shell::NAV_WIDTH - crate::shell::SIDEBAR_WIDTH;
+        let page_width = viewport.width - crate::shell::NAV_WIDTH - crate::shell::sidebar_width();
         let content = page_width - px(48.);
         let left = (content - px(40.)) / 3.5;
         let right = left * 2.5;

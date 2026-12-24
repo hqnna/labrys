@@ -851,7 +851,7 @@ impl FilesTab {
         let t = cx.theme().clone();
         // The table is a container query in the original (`@container`): Size from 640px,
         // Modified from 500px and Created from 900px.
-        let width = window.viewport_size().width - px(65.) - crate::shell::SIDEBAR_WIDTH - px(48.);
+        let width = window.viewport_size().width - px(65.) - crate::shell::sidebar_width() - px(48.);
         let (show_size, show_created, show_modified) = (width >= px(640.), width >= px(900.), width >= px(500.));
         let wide = width >= px(900.);
         let items = self.visible(cx);

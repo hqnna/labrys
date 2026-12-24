@@ -1583,7 +1583,7 @@ impl Render for ScreenshotsPage {
             self.end_drag(cx);
         }
         let viewport = window.viewport_size();
-        let width = viewport.width - crate::shell::NAV_WIDTH - crate::shell::SIDEBAR_WIDTH - px(48.);
+        let width = viewport.width - crate::shell::NAV_WIDTH - crate::shell::sidebar_width() - px(48.);
         let cols = if viewport.width >= px(1536.) {
             4
         } else if viewport.width >= px(640.) {

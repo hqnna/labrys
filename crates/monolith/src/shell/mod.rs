@@ -21,7 +21,33 @@ use crate::ui;
 
 pub const TITLE_BAR_HEIGHT: Pixels = px(48.);
 pub const NAV_WIDTH: Pixels = px(64.);
-pub const SIDEBAR_WIDTH: Pixels = px(300.);
+/// `sidebar-size.ts`: `SIDEBAR_WIDTH`, or `LARGE_SIDEBAR_WIDTH` once the window is at least
+/// `LARGE_SIDEBAR_MIN_WINDOW_WIDTH` wide (for users without Modrinth+).
+const SIDEBAR_WIDTH: f32 = 300.;
+const LARGE_SIDEBAR_WIDTH: f32 = 336.;
+const LARGE_SIDEBAR_MIN_WINDOW_WIDTH: Pixels = px(1136.);
+/// `animate(widthValue, target, { duration: 0.2, ease: 'easeInOut' })`.
+const SIDEBAR_RESIZE: std::time::Duration = std::time::Duration::from_millis(200);
+
+thread_local! {
+    static SIDEBAR: std::cell::Cell<Pixels> = const { std::cell::Cell::new(px(SIDEBAR_WIDTH)) };
+}
+
+/// The right sidebar's current (animated) width, set by the shell before pages render.
+pub fn sidebar_width() -> Pixels {
+    SIDEBAR.get()
+}
+
+/// Steps the sidebar's width toward its size for this window width.
+fn update_sidebar_width(window: &mut Window, cx: &mut App) -> Pixels {
+    let large = window.viewport_size().width >= LARGE_SIDEBAR_MIN_WINDOW_WIDTH;
+    let presence = ui::anim::track("sidebar-size", large, SIDEBAR_RESIZE, window, cx);
+    presence.tick(SIDEBAR_RESIZE, std::time::Duration::ZERO, window);
+    let t = presence.eased(SIDEBAR_RESIZE, std::time::Duration::ZERO, ui::anim::ease_in_out);
+    let width = px(ui::anim::lerp(SIDEBAR_WIDTH, LARGE_SIDEBAR_WIDTH, t));
+    SIDEBAR.set(width);
+    width
+}
 const RESIZE_EDGE: Pixels = px(6.);
 
 pub struct Shell {
@@ -160,6 +186,7 @@ impl Render for Shell {
         let ready = store.ready;
         let init_error = store.init_error.clone();
         let sidebar_visible = self.sidebar_visible();
+        let sidebar_width = update_sidebar_width(window, cx);
         let decorations = window.window_decorations();
         window.set_client_inset(px(0.));
 
@@ -213,7 +240,7 @@ impl Render for Shell {
                                     .absolute()
                                     .top_0()
                                     .left_0()
-                                    .right(if sidebar_visible && ready { SIDEBAR_WIDTH } else { px(0.) })
+                                    .right(if sidebar_visible && ready { sidebar_width } else { px(0.) })
                                     .h(px(32.))
                                     .child(ui::loading_bar(cx)),
                             )
@@ -243,12 +270,12 @@ impl Render for Shell {
                     ),
             )
             .when(ready, |el| {
-                let sidebar = sidebar_visible.then_some(SIDEBAR_WIDTH);
+                let sidebar = sidebar_visible.then_some(sidebar_width);
                 let items = title_bar::download_items(self.store.read(cx));
                 el.child(ui::popup_layer(items, sidebar, window, cx))
             })
             .child(ui::overlay(cx))
-            .child(ui::toast_layer(sidebar_visible.then_some(SIDEBAR_WIDTH), window, cx))
+            .child(ui::toast_layer(sidebar_visible.then_some(sidebar_width), window, cx))
             .when(matches!(decorations, Decorations::Client { .. }), |el| {
                 el.child(resize_handles(window))
             })

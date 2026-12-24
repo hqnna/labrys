@@ -662,7 +662,7 @@ impl ProjectPage {
     fn description(&self, data: &Data, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let t = cx.theme().clone();
         // The main column is the window minus the nav rail, the sidebar, page and card padding.
-        let width = window.viewport_size().width - px(65.) - crate::shell::SIDEBAR_WIDTH - px(48.) - px(34.);
+        let width = window.viewport_size().width - px(65.) - crate::shell::sidebar_width() - px(48.) - px(34.);
         div()
             .p(px(16.))
             .rounded(px(16.))
