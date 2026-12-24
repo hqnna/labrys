@@ -22,6 +22,7 @@ actions!(modal, [Dismiss]);
 /// `NewModal`: shown 50ms after mounting, then every transition runs for 0.2s.
 const MODAL_SHOW_DELAY: Duration = Duration::from_millis(50);
 const MODAL_FADE: Duration = Duration::from_millis(200);
+const MODAL_SCALE: f32 = 0.97;
 
 pub fn init(cx: &mut App) {
     cx.bind_keys([KeyBinding::new("escape", Dismiss, None)]);
@@ -270,7 +271,8 @@ impl OverlayLayer {
                     .top(offset.y * shift)
                     .opacity(body_opacity)
                     .when(top, |el| el.on_click(|_, _, cx| cx.stop_propagation()))
-                    .child(view.clone())
+                    // `.modal-body`'s `scale: 0.97`, on the same 0.2s ease-in-out as its opacity.
+                    .child(anim::scale_scope(anim::lerp(MODAL_SCALE, 1., body_opacity), view.clone()))
                     // `pointer-events: none` on a hidden modal's buttons, but its body still
                     // blocks the page under it until it unmounts.
                     .when(leaving, |el| el.child(div().id("modal-leaving").absolute().inset_0().occlude())),
@@ -408,23 +410,27 @@ impl RenderOnce for ModalFrame {
         let flush_scroll = self.flush_scroll;
         let has_title_element = self.title_element.is_some();
         let divider_color = t.surface_5;
-        div()
+        let chrome = div()
+            .bg(t.surface_3)
+            .rounded(self.radius)
+            .border_1()
+            .border_color(t.surface_5)
+            .shadow(vec![
+                gpui::BoxShadow::new(px(4.), px(4.), gpui::hsla(0., 0., 0., 0.08))
+                    .blur_radius(px(26.))
+                    .spread_radius(px(10.)),
+            ]);
+        let content = div()
             .flex()
             .flex_col()
             .when_some(self.width, |el, w| el.w(w))
             .when_some(self.height, |el, h| el.h(h.min(max_h)))
             .max_w(window.viewport_size().width - px(96.))
             .max_h(max_h)
-            .bg(t.surface_3)
             .rounded(self.radius)
             .border_1()
-            .border_color(t.surface_5)
+            .border_color(gpui::transparent_black())
             .overflow_hidden()
-            .shadow(vec![
-                gpui::BoxShadow::new(px(4.), px(4.), gpui::hsla(0., 0., 0., 0.08))
-                    .blur_radius(px(26.))
-                    .spread_radius(px(10.)),
-            ])
             .child(
                 div()
                     .flex()
@@ -486,6 +492,7 @@ impl RenderOnce for ModalFrame {
                         })
                         .child(actions),
                 )
-            })
+            });
+        anim::scaled_box(chrome, content, anim::scope_scale())
     }
 }
