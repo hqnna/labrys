@@ -76,7 +76,7 @@ impl Shell {
                 && let Some(error) = store.read(cx).init_error.clone()
             {
                 shell.init_error_shown = true;
-                ui::show_state_init_error(error, cx);
+                ui::show_state_init_error(error, store.read(cx).init_error_code, cx);
             }
             cx.notify()
         })
@@ -102,6 +102,12 @@ impl Shell {
         })
         .detach();
         let page = Page::new(&Route::Home, &store, cx);
+        // Startup can fail before this observer exists (a failed app directory move fails fast).
+        let early_error = store.read(cx).init_error.clone();
+        let init_error_shown = early_error.is_some();
+        if let Some(error) = early_error {
+            ui::show_state_init_error(error, store.read(cx).init_error_code, cx);
+        }
         Self {
             store,
             router: Router::new(),
@@ -109,7 +115,7 @@ impl Shell {
             drag_pending: false,
             downloads,
             selected_process: None,
-            init_error_shown: false,
+            init_error_shown,
         }
     }
 

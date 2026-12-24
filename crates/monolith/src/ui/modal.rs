@@ -2,7 +2,7 @@
 
 use gpui::{
     AnyElement, AnyView, App, AppContext as _, Context, Entity, EntityId, FontWeight, Global,
-    InteractiveElement, IntoElement, KeyBinding, ParentElement, Pixels, Render, RenderOnce,
+    Hsla, InteractiveElement, IntoElement, KeyBinding, ParentElement, Pixels, Render, RenderOnce,
     SharedString, StatefulInteractiveElement, Styled, Window, actions, div, linear_color_stop,
     linear_gradient, prelude::FluentBuilder as _, px,
 };
@@ -30,6 +30,8 @@ pub struct OverlayLayer {
     pub popover: Option<AnyView>,
     /// Modals that Escape and backdrop clicks don't close (`closable: false`).
     locked: Vec<EntityId>,
+    /// Backdrop gradients other than the standard one (`fade="warning"` / `"danger"`).
+    backdrops: Vec<(EntityId, (Hsla, Hsla))>,
 }
 
 pub struct Overlay(pub Entity<OverlayLayer>);
@@ -50,6 +52,18 @@ pub fn open_modal(view: impl Into<AnyView>, cx: &mut App) {
     });
 }
 
+/// `fade="danger"`: the red backdrop gradient.
+pub const DANGER_BACKDROP: (u32, u32) = (0x2b121a85, 0x310a0ff2);
+
+/// Opens a modal over a custom backdrop gradient, given as top and bottom RGBA colors.
+pub fn open_modal_with_backdrop(view: impl Into<AnyView>, backdrop: (u32, u32), cx: &mut App) {
+    let view = view.into();
+    let id = view.entity_id();
+    open_modal(view, cx);
+    let colors = (gpui::rgba(backdrop.0).into(), gpui::rgba(backdrop.1).into());
+    overlay(cx).update(cx, |layer, _| layer.backdrops.push((id, colors)));
+}
+
 /// Opens a modal that only its own buttons can close.
 pub fn open_locked_modal(view: impl Into<AnyView>, cx: &mut App) {
     let view = view.into();
@@ -62,6 +76,7 @@ pub fn close_modal(cx: &mut App) {
     overlay(cx).update(cx, |layer, cx| {
         if let Some(view) = layer.modals.pop() {
             layer.locked.retain(|id| *id != view.entity_id());
+            layer.backdrops.retain(|(id, _)| *id != view.entity_id());
         }
         cx.notify();
     });
@@ -98,7 +113,9 @@ impl OverlayLayer {
             return;
         }
         if self.modals.last().is_some_and(|view| !self.locked.contains(&view.entity_id())) {
-            self.modals.pop();
+            if let Some(view) = self.modals.pop() {
+                self.backdrops.retain(|(id, _)| *id != view.entity_id());
+            }
             cx.notify();
         }
     }
@@ -117,6 +134,11 @@ impl Render for OverlayLayer {
             .absolute()
             .inset_0()
             .children(self.modals.iter().enumerate().map(|(i, modal)| {
+                let (top, bottom) = self
+                    .backdrops
+                    .iter()
+                    .find(|(id, _)| *id == modal.entity_id())
+                    .map_or((top, bottom), |(_, colors)| *colors);
                 div()
                     .id(("modal-layer", i))
                     .absolute()
@@ -130,15 +152,15 @@ impl Render for OverlayLayer {
                         linear_color_stop(top, 0.),
                         linear_color_stop(bottom, 1.),
                     ))
-                    .when(i + 1 == count, |el| {
-                        el.when(!top_locked, |el| el.on_click(|_, _, cx| close_modal(cx))).child(
-                            div()
-                                .id("modal-body")
-                                .on_click(|_, _, cx| cx.stop_propagation())
-                                .child(modal.clone()),
-                        )
-                    })
-                    .when(i + 1 != count, |el| el.child(modal.clone()))
+                    .when(i + 1 == count && !top_locked, |el| el.on_click(|_, _, cx| close_modal(cx)))
+                    // Every layer keeps the same element path, so a modal keeps its scroll
+                    // positions and other element state while another opens above it.
+                    .child(
+                        div()
+                            .id("modal-body")
+                            .when(i + 1 == count, |el| el.on_click(|_, _, cx| cx.stop_propagation()))
+                            .child(modal.clone()),
+                    )
             }))
             .when_some(self.menu.clone(), |el, menu| el.child(menu))
             .when_some(self.popover.clone(), |el, popover| el.child(popover))
@@ -243,6 +265,7 @@ impl RenderOnce for ModalFrame {
         let max_h = window.viewport_size().height - px(96.);
         let stage = self.stage;
         let has_actions = self.actions.is_some();
+        let flush_scroll = self.flush_scroll;
         let has_title_element = self.title_element.is_some();
         div()
             .flex()
@@ -299,13 +322,13 @@ impl RenderOnce for ModalFrame {
                             .min_h_0()
                             .overflow_y_scroll()
                             .when(!self.flush_scroll, |el| el.p(px(24.)))
-                            .when(stage && has_actions, |el| el.pb(px(4.)))
+                            .when(has_actions && (stage || !self.flush_scroll), |el| el.pb(px(4.)))
                             .children(self.content), "modal-content-scrollbar", None, crate::ui::ScrollbarStyle::Native, window, cx),
                     )
                 }
             })
             .when_some(self.actions, |el, actions| {
-                el.child(div().p(px(16.)).map(|el| if stage { el.pt(px(28.)) } else { el.pt(px(0.)) }).child(actions))
+                el.child(div().p(px(16.)).map(|el| if stage { el.pt(px(28.)) } else if flush_scroll { el.pt(px(0.)) } else { el.pt(px(12.)) }).child(actions))
             })
     }
 }

@@ -26,8 +26,9 @@ pub struct Creator {
     pub avatar_url: Option<String>,
 }
 
-/// Starts the install once "Install" is chosen. It reports its own errors.
-pub type InstallFn = Rc<dyn Fn(&mut App)>;
+/// Starts the install once "Install" is chosen, with the sandbox turned on for "Sandbox and
+/// install" (`InstallSandboxChoice`). It reports its own errors.
+pub type InstallFn = Rc<dyn Fn(bool, &mut App)>;
 pub type Callback = Rc<dyn Fn(&mut App)>;
 
 /// `installFromInviteId`: a `modrinth://share/{id}` link. Asks for a sign-in first, previews the
@@ -49,7 +50,7 @@ pub fn install_from_invite_id(invite_id: String, cx: &mut App) {
                         username: inviter.name,
                         avatar_url: inviter.avatar,
                     });
-                    let install: InstallFn = Rc::new(move |cx| {
+                    let install: InstallFn = Rc::new(move |sandbox, cx| {
                         let invite = invite.clone();
                         let invite_id = invite_id.clone();
                         let task = crate::backend::run(async move {
@@ -58,7 +59,7 @@ pub fn install_from_invite_id(invite_id: String, cx: &mut App) {
                                 &invite_id,
                             )
                             .await?;
-                            theseus::instance::install_shared_instance(
+                            let job = theseus::instance::install_shared_instance(
                                 &invite.shared_instance_id,
                                 invite.preview.name,
                                 invite.manager_id,
@@ -68,8 +69,9 @@ pub fn install_from_invite_id(invite_id: String, cx: &mut App) {
                                 invite.instance_icon_config,
                             )
                             .await?;
-                            Ok(())
+                            Ok(job)
                         });
+                        let task = with_sandbox(task, sandbox);
                         report_failure(task, None, cx);
                     });
                     show_install_or_already_installed(&shared_id, preview, install, creator, None, cx);
@@ -79,6 +81,20 @@ pub fn install_from_invite_id(invite_id: String, cx: &mut App) {
         })
         .detach();
     });
+}
+
+/// Turns the new instance's sandbox on once its install job starts, when `sandbox` is set.
+pub fn with_sandbox(
+    task: impl std::future::Future<Output = anyhow::Result<theseus::install::InstallJobSnapshot>> + 'static,
+    sandbox: bool,
+) -> impl std::future::Future<Output = anyhow::Result<()>> + 'static {
+    async move {
+        let job = task.await?;
+        if sandbox {
+            crate::pages::unknown_file::enable_install_job_sandbox(&job).await?;
+        }
+        Ok(())
+    }
 }
 
 /// Runs an install started from the modal, toasting its error (`notifySharedInstanceError`) and
@@ -206,22 +222,42 @@ pub struct InstallModal {
     context: Entity<TextArea>,
     block_user: bool,
     submitting: bool,
+    offer_sandbox: bool,
 }
 
 impl InstallModal {
     pub fn open(preview: SharedInstanceInstallPreview, install: InstallFn, creator: Option<Creator>, cx: &mut App) {
-        let modal = cx.new(|cx| {
+        let modal = cx.new(|cx: &mut Context<Self>| {
             let context = cx.new(|cx| TextArea::new("Include links and images if possible and relevant", cx));
             cx.observe(&context, |_, _, cx| cx.notify()).detach();
-            Self { preview, install, creator, report_mode: false, reason: 0, context, block_user: true, submitting: false }
+            let offer = crate::pages::unknown_file::offer_sandbox(None);
+            cx.spawn(async move |this, cx| {
+                let offer = offer.await;
+                let _ = this.update(cx, |this, cx| {
+                    this.offer_sandbox = offer;
+                    cx.notify();
+                });
+            })
+            .detach();
+            Self {
+                preview,
+                install,
+                creator,
+                report_mode: false,
+                reason: 0,
+                context,
+                block_user: true,
+                submitting: false,
+                offer_sandbox: false,
+            }
         });
         open_modal(modal, cx);
     }
 
-    fn accept(&mut self, cx: &mut Context<Self>) {
+    fn accept(&mut self, sandbox: bool, cx: &mut Context<Self>) {
         let install = self.install.clone();
         close_modal(cx);
-        install(cx);
+        install(sandbox, cx);
     }
 
     fn cancel(&mut self, cx: &mut Context<Self>) {
@@ -436,7 +472,11 @@ impl InstallModal {
                             .child(div().truncate().text_color(t.base).child(name))
                     })),
             )
-            .child(div().text_color(t.base).child("Files that aren't published to Modrinth aren't reviewed."))
+            .child(if self.offer_sandbox {
+                crate::pages::unknown_file::sandbox_notice(&t)
+            } else {
+                div().text_color(t.base).child("Files that aren't published to Modrinth aren't reviewed.").into_any_element()
+            })
             .into_any_element()
     }
 
@@ -586,16 +626,22 @@ impl Render for InstallModal {
                 .child(
                     Button::new("install-anyway")
                         .label("Install anyway")
-                        .kind(ButtonKind::Quiet(Some(ButtonColor::Orange)))
-                        .on_click(cx.listener(|this, _, _, cx| this.accept(cx))),
+                        .kind(ButtonKind::Quiet((!self.offer_sandbox).then_some(ButtonColor::Orange)))
+                        .on_click(cx.listener(|this, _, _, cx| this.accept(false, cx))),
                 )
-                .child(
+                .child(if self.offer_sandbox {
+                    Button::new("install-sandbox")
+                        .label("Sandbox and install")
+                        .icon("shield-check")
+                        .kind(ButtonKind::Colored(ButtonColor::Brand))
+                        .on_click(cx.listener(|this, _, _, cx| this.accept(true, cx)))
+                } else {
                     Button::new("install-dont")
                         .label("Don't install")
                         .icon("ban")
                         .kind(ButtonKind::Colored(ButtonColor::Brand))
-                        .on_click(cx.listener(|this, _, _, cx| this.cancel(cx))),
-                )
+                        .on_click(cx.listener(|this, _, _, cx| this.cancel(cx)))
+                })
         } else {
             div()
                 .flex()
@@ -613,7 +659,7 @@ impl Render for InstallModal {
                         .label("Install")
                         .icon("download")
                         .kind(ButtonKind::Colored(ButtonColor::Brand))
-                        .on_click(cx.listener(|this, _, _, cx| this.accept(cx))),
+                        .on_click(cx.listener(|this, _, _, cx| this.accept(false, cx))),
                 )
         };
         let intro = self.intro(cx);
