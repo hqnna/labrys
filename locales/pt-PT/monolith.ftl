@@ -276,6 +276,7 @@ app-nav-home = Início
 app-nav-modrinth-account = Conta Modrinth
 app-nav-screenshots = Capturas de ecrã
 app-nav-sign-in-to-modrinth-account = Inicie sessão no Modrinth
+app-navigation-home = Página inicial
 app-project-install-button-already-installed = Este projeto já está instalado.
 app-project-install-button-switch-version = Mudar Versão
 app-project-version-all-versions = Todas as versões

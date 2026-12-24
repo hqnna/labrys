@@ -817,7 +817,7 @@ impl Render for SkinPreview {
                         .items_center()
                         .justify_center()
                         .text_color(t.base)
-                        .child(fl!("profile-details-label-loading-github-profile")),
+                        .child(fl!("label-loading")),
                 )
             })
             .map(|el| match (controls_top, self.framing) {

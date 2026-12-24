@@ -535,7 +535,7 @@ pub fn rail_visible(cx: &mut App) -> bool {
 }
 
 pub(crate) fn show_error(error: &anyhow::Error, cx: &mut App) {
-    crate::pages::instance::show_error(&fl!("servers-manage-handle-error-title"), error, cx);
+    crate::pages::instance::show_error(&fl!("notification-error-title"), error, cx);
 }
 
 impl ScreenshotsPage {

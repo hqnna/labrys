@@ -300,7 +300,7 @@ impl SkinsPage {
                         ),
                         cx,
                     ),
-                    Err(error) => crate::pages::instance::show_error(&fl!("servers-manage-handle-error-title"), &error, cx),
+                    Err(error) => crate::pages::instance::show_error(&fl!("notification-error-title"), &error, cx),
                 }
                 this.sync_preview(cx);
                 cx.notify();
@@ -338,7 +338,7 @@ impl SkinsPage {
             .await;
             let _ = this.update(cx, |this, cx| {
                 if let Err(error) = result {
-                    crate::pages::instance::show_error(&fl!("servers-manage-handle-error-title"), &error, cx);
+                    crate::pages::instance::show_error(&fl!("notification-error-title"), &error, cx);
                     this.schedule_flush(cx);
                     return;
                 }
@@ -393,7 +393,7 @@ impl SkinsPage {
                     let result = task.await;
                     let _ = page.update(cx, |page, cx| {
                         if let Err(error) = result {
-                            crate::pages::instance::show_error(&fl!("servers-manage-handle-error-title"), &error, cx);
+                            crate::pages::instance::show_error(&fl!("notification-error-title"), &error, cx);
                         }
                         page.reload(cx);
                     });

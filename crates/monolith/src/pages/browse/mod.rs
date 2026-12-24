@@ -236,7 +236,7 @@ impl BrowsePage {
         };
         match self.instance.as_ref().and_then(|id| self.store.read(cx).instance(id).cloned()) {
             Some(meta) => vec![
-                Crumb::new(fl!("app-nav-home")).icon("play").to(Route::Home),
+                Crumb::new(fl!("app-navigation-home")).icon("play").to(Route::Home),
                 Crumb::new(meta.instance.name.clone())
                     .avatar(AvatarSource::from_icon(meta.instance.icon_path.as_deref()))
                     .to(Route::Instance { id: meta.instance.id.clone(), tab: Default::default() }),

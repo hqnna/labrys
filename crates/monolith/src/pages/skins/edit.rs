@@ -143,7 +143,7 @@ impl SkinEditModal {
                     this.sync_preview(cx);
                     cx.notify();
                 }
-                Err(error) => crate::pages::instance::show_error(&fl!("servers-manage-handle-error-title"), &error, cx),
+                Err(error) => crate::pages::instance::show_error(&fl!("notification-error-title"), &error, cx),
             });
         })
         .detach();
@@ -205,7 +205,7 @@ impl SkinEditModal {
                             }
                         });
                     }
-                    Err(error) => crate::pages::instance::show_error(&fl!("servers-manage-handle-error-title"), &error, cx),
+                    Err(error) => crate::pages::instance::show_error(&fl!("notification-error-title"), &error, cx),
                 }
                 cx.notify();
             });

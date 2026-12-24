@@ -148,7 +148,7 @@ impl InstancePage {
                 Crumb::new(meta.instance.name.clone())
                     .avatar(AvatarSource::from_icon(meta.instance.icon_path.as_deref())),
             ],
-            None => vec![Crumb::new(fl!("profile-details-label-loading-github-profile"))],
+            None => vec![Crumb::new(fl!("label-loading"))],
         }
     }
 

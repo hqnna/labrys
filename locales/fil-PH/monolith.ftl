@@ -427,7 +427,6 @@ search-filter-locked-instance-sync = Maki-sync sa instansiya
 search-filter-option-search-placeholder = Maghanap...
 search-filter_type-game_version = Berisyon ng laro
 servers-audit-log-column-user = Tagagamit
-servers-manage-handle-error-title = Isang error na naganap
 servers-notice-heading-info = Impormasyon
 settings-display-theme-dark = madilim
 settings-display-theme-light = Liwanag

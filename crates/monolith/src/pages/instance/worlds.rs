@@ -366,7 +366,7 @@ impl WorldsTab {
                 .items_center()
                 .gap(px(4.))
                 .child(spinner(SharedString::from(format!("ping-{key}")), px(20.), t.secondary))
-                .child(fl!("profile-details-label-loading-github-profile"))
+                .child(fl!("label-loading"))
                 .into_any_element(),
             (WorldDetails::Server { .. }, Some(Status::Online(s))) => div()
                 .flex()
@@ -421,7 +421,7 @@ impl WorldsTab {
                 .items_center()
                 .gap(px(4.))
                 .child(spinner(SharedString::from(format!("motd-{key}")), px(20.), t.secondary))
-                .child(fl!("profile-details-label-loading-github-profile"))
+                .child(fl!("label-loading"))
                 .into_any_element(),
             (WorldDetails::Server { .. }, Some(Status::Online(s))) => div()
                 .font_weight(FontWeight::NORMAL)
