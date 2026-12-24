@@ -6,6 +6,7 @@ app-action-bar-downloads = Downloads
 app-action-bar-hide-downloads = Hide active downloads
 app-action-bar-hide-more-running-instances = Hide more running instances
 app-action-bar-install-copied-details = Copied
+app-action-bar-install-dismiss = Dismiss
 app-action-bar-install-inspect-details = Inspect details
 app-action-bar-install-retry = Retry
 app-action-bar-install-summary-app-closing = Canceled due to app closing
@@ -54,6 +55,12 @@ app-browse-project-type-servers = Servers
 app-browse-project-type-shaders = Shaders
 app-download-manager-active = Active
 app-download-manager-attention = Needs attention
+app-download-manager-bulk-update-content =
+    Updating { $count ->
+         [one] { $count } item
+        *[other] { $count } items
+    }
+app-download-manager-cancel = Cancel installation
 app-download-manager-canceling = Canceling installation…
 app-download-manager-clear-completed = Clear all completed tasks
 app-download-manager-complete = Complete
@@ -65,11 +72,16 @@ app-download-manager-instance-installation = Instance installation
 app-download-manager-modpack = Modpack
 app-download-manager-modpack-installation = Modpack installation
 app-download-manager-no-tasks = No tasks
+app-download-manager-pause = Pause installation
 app-download-manager-paused = Paused
+app-download-manager-remove = Remove from history
+app-download-manager-resume = Resume installation
 app-download-manager-shared-instance = Shared instance
 app-download-manager-shared-instance-update = Shared instance update
 app-download-manager-tasks = Tasks
 app-download-manager-title = Download manager
+app-error-inspect-debug-info = Inspect debug info
+app-error-state-init-open-backups-folder = Open backups folder
 app-export-modal-description-placeholder = Enter modpack description...
 app-export-modal-export-button = Export
 app-export-modal-export-complete = Export complete
@@ -86,6 +98,11 @@ app-install-phase-extracting_overrides = Extracting overrides
 app-install-phase-finalizing = Finalizing
 app-install-phase-preparing_instance = Queued to install
 app-install-phase-preparing_java = Preparing Java
+app-install-phase-preparing_java-downloading = Downloading Java { $version }
+app-install-phase-preparing_java-extracting = Extracting Java { $version }
+app-install-phase-preparing_java-fetching-metadata = Fetching Java { $version }
+app-install-phase-preparing_java-resolving = Preparing Java { $version }
+app-install-phase-preparing_java-validating = Validating Java { $version }
 app-install-phase-reading_pack_manifest = Reading pack manifest
 app-install-phase-resolving_loader = Resolving loader
 app-install-phase-resolving_minecraft = Resolving Minecraft
@@ -182,6 +199,7 @@ app-nav-sign-in-to-modrinth-account = Sign into Modrinth
 app-nav-view-profile = View profile
 app-navigation-go-back = Go back
 app-navigation-go-forward = Go forward
+app-notification-warning = Warning
 app-project-install-button-already-installed = This project is already installed
 app-project-install-button-switch-version = Switch version
 app-project-install-context-back-to-instance = Back to instance
@@ -335,10 +353,10 @@ button-copy-filename = Copy filename
 button-copy-full-path = Copy full path
 button-copy-link = Copy link
 button-disable = Disable
-button-downloading = Downloading
 button-enable = Enable
 button-extract = Extract
 button-follow = Follow
+button-hide-snapshots = Hide snapshots
 button-move = Move
 button-new-instance = New instance
 button-next = Next
@@ -348,6 +366,7 @@ button-open-in-modrinth = Open in Modrinth
 button-refresh = Refresh
 button-repairing = Repairing...
 button-report = Report
+button-show-all-versions = Show all versions
 button-show-file = Show file
 button-show-less = Less
 button-show-more-count = { $count } more
@@ -515,6 +534,15 @@ files-validation-name-required = Name is required.
 files-zip-url-modal-install-button = Install
 filter-bar-clear = Clear
 filter-bar-search-placeholder = Search...
+format-bytes-0 =
+    { $count ->
+         [one] { $count } byte
+        *[other] { $count } bytes
+    }
+format-bytes-1 = { $count } KiB
+format-bytes-2 = { $count } MiB
+format-bytes-3 = { $count } GiB
+format-bytes-4 = { $count } TiB
 friends-action-add-friend = Add a friend
 friends-add-friend-description = See when your friends are online and what they're playing.
 friends-add-friend-heading = Keep up with your friends
@@ -545,6 +573,14 @@ grouping-new-group = New group
 grouping-none = No grouping
 grouping-ungroup = Ungroup
 grouping-ungrouped = Ungrouped
+header-category-category = Category
+header-category-feature = Feature
+header-category-minecraft-server-community = Community
+header-category-minecraft-server-features = Features
+header-category-minecraft-server-gameplay = Gameplay
+header-category-minecraft-server-meta = Meta
+header-category-performance-impact = Performance impact
+header-category-resolutions = Resolution
 hosting-content-managed-content-modpack-header = Modpack content
 hosting-settings-update-channel-alpha = Alpha
 hosting-settings-update-channel-beta = Beta
@@ -743,7 +779,6 @@ label-refreshing = Refreshing...
 label-searching = Searching...
 label-settings = Settings
 label-upload-failed = Upload failed
-label-validating = Validating
 label-version = Version
 locale-cs-CZ = Czech
 locale-da-DK = Danish
@@ -795,7 +830,9 @@ modal-modrinth-account-required-open-browser-again-button = Open browser again
 modal-modrinth-account-required-sign-in-heading = Sign in to a Modrinth account
 modal-modrinth-account-required-signing-in-header = Signing in
 modal-modrinth-account-required-waiting-for-browser = Waiting for browser confirmation...
+notification-error-title = An error occurred
 notifications-close = Close
+notifications-dismiss = Dismiss notification
 omorphia-component-badge-label-listed = Public
 omorphia-component-badge-label-private = Private
 omorphia-component-badge-label-rejected = Rejected
@@ -982,6 +1019,7 @@ project-type-shader-lowercase =
         *[other] shaders
     }
 project-versions-filter-channel = Channel
+project-versions-platform-modloader-short = ModLoader
 project-versions-search-placeholder = Search { $count } versions...
 search-filter-dependent_project-search_placeholder = Search for a project...
 search-filter-locked-instance = Provided by the instance
@@ -1053,7 +1091,57 @@ sharing-invite-players-modal-update-invite-link-failed-title = Failed to update 
 sharing-invite-players-toast-accept = Accept
 sort-menu-direction-numeric-ascending = Lowest first
 sort-menu-direction-numeric-descending = Highest first
+tag-category-512x- = 512x or higher
+tag-category-8x- = 8x or lower
+tag-category-bedwars = Bed Wars
+tag-category-kitpvp = Kit PvP
+tag-category-oneblock = One Block
+tag-category-pokemon = Pokémon
+tag-category-pve = PvE
+tag-category-pvp = PvP
+tag-category-recording-smp = Recording SMP
+tag-category-whitelisted = Whitelisted
+tag-category-world-resets = World Resets
+tag-category-worldgen = World Generation
+tag-loader-babric = Babric
+tag-loader-bta-babric = BTA (Babric)
+tag-loader-bukkit = Bukkit
+tag-loader-bungeecord = BungeeCord
+tag-loader-canvas = Canvas
+tag-loader-datapack = Data Pack
+tag-loader-fabric = Fabric
+tag-loader-folia = Folia
+tag-loader-forge = Forge
+tag-loader-geyser = Geyser Extension
+tag-loader-iris = Iris
+tag-loader-java-agent = Java Agent
+tag-loader-legacy-fabric = Legacy Fabric
+tag-loader-liteloader = LiteLoader
+tag-loader-minecraft = Resource Pack
+tag-loader-modloader = Risugami's ModLoader
+tag-loader-mrpack = Modpack
+tag-loader-neoforge = NeoForge
+tag-loader-nilloader = NilLoader
+tag-loader-optifine = OptiFine
+tag-loader-ornithe = Ornithe
+tag-loader-paper = Paper
+tag-loader-purpur = Purpur
+tag-loader-quilt = Quilt
+tag-loader-rift = Rift
+tag-loader-spigot = Spigot
+tag-loader-sponge = Sponge
+tag-loader-vanilla = Vanilla Shader
+tag-loader-velocity = Velocity
+tag-loader-waterfall = Waterfall
 time-frame-picker-clear-range = Clear
+ui-pagination-next-page = Next page
+ui-pagination-previous-page = Previous page
+ui-stacked-admonitions-alert-count =
+    { $count ->
+         [one] { $count } alert
+        *[other] { $count } alerts
+    }
+ui-stacked-admonitions-dismiss-all = Dismiss all
 unknown-file-sandbox-notice-learn-more = Learn more
 update-all-modal-project = Project
 user-profile-badge-alpha-about-1 = This user has been around since Modrinth Alpha, which ended in November 2020.
@@ -1096,3 +1184,67 @@ version-section-supplementary-resources = Supplementary resources
 version-supplementary-resources-file = File
 version-supplementary-resources-size = Size
 version-supplementary-resources-type = Type
+
+## Messages only Monolith has.
+
+monolith-oauth-sign-in-didnt-complete-return-to = Sign-in didn't complete. Return to Monolith to try again.
+monolith-oauth-sign-in-failed = Sign-in failed
+monolith-oauth-signed-in = Signed in
+monolith-oauth-this-sign-in-link-is-no = This sign-in link is no longer valid. Start signing in again from Monolith.
+monolith-oauth-youre-signed-in-to-monolith-you = You're signed in to Monolith. You can close this tab now.
+monolith-shell-loading = Loading…
+monolith-shell-title-bar-close-window = Close window
+monolith-shell-title-bar-minimize-window = Minimize window
+monolith-shell-title-bar-toggle-maximize-window = Toggle maximize window
+monolith-ui-dropdown-select-an-option = Select an option
+monolith-ui-error-modal-cancel-directory-change = Cancel directory change
+monolith-ui-error-modal-change-directory-permissions-it-looks-like =
+    ### Change directory permissions
+    {""}
+    It looks like Monolith is unable to write to the directory you selected. Please adjust the permissions of the directory and try again or cancel the directory change.
+monolith-ui-error-modal-could-not-change-app-directory = Could not change app directory
+monolith-ui-error-modal-debug-information = Debug information
+monolith-ui-error-modal-error-initializing-monolith = Error initializing Monolith
+monolith-ui-error-modal-monolith-failed-to-find-the-loader =
+    Monolith failed to find the loader version for this instance.
+    {""}
+    To resolve this, you need to repair the instance. Click the button below to do so.
+monolith-ui-error-modal-monolith-failed-to-load-correctly-this =
+    Monolith failed to load correctly. This may be because of a corrupted file, or because the app is missing crucial files.
+    {""}
+    You may be able to fix it through one of the following ways:
+    {""}
+    - Ensuring you are connected to the internet, then try restarting the app.
+    - Redownloading the app.
+monolith-ui-error-modal-monolith-is-unable-to-migrate-to = Monolith is unable to migrate to the new directory you selected. Please try again or cancel the directory change.
+monolith-ui-error-modal-network-issues-it-looks-like-there =
+    ### Network issues
+    {""}
+    It looks like there were issues with Monolith connecting to Microsoft's servers. This is often the result of a poor connection, so we recommend trying again to see if it works.
+monolith-ui-error-modal-network-issues-monolith-tried-to-connect =
+    ### Network issues
+    {""}
+    Monolith tried to connect to Microsoft / Xbox / Minecraft services, but the remote server rejected the connection. This may indicate that these services are blocked by the hosts file.
+monolith-ui-error-modal-no-loader-selected = No loader selected
+monolith-ui-error-modal-not-enough-space-it-looks-like =
+    ### Not enough space
+    {""}
+    It looks like there is not enough space on the disk containing the directory you selected. Please free up some space and try again or cancel the directory change.
+monolith-ui-error-modal-retry-directory-change = Retry directory change
+monolith-ui-error-modal-try-another-account = Try another account
+monolith-ui-error-modal-try-another-microsoft-account-double-check =
+    ### Try another Microsoft account
+    {""}
+    Double check you've signed in with the right account. You may own Minecraft on a different Microsoft account.
+monolith-ui-error-modal-try-signing-in-again = Try signing in again
+monolith-ui-error-modal-unable-to-sign-in-to-minecraft = Unable to sign in to Minecraft
+monolith-ui-error-modal-using-pc-game-pass-coming-from =
+    ### Using PC Game Pass, coming from Bedrock, or just bought the game?
+    {""}
+    Try signing in with the [official Minecraft Launcher](https://www.minecraft.net/en-us/download) first. Once you're done, come back here and sign in!
+monolith-ui-markdown-watch-video = ▶ Watch video
+monolith-ui-tags-all-alpha-and-beta-versions = All alpha and beta versions
+monolith-ui-tags-all-alpha-versions = All alpha versions
+monolith-ui-tags-all-beta-versions = All beta versions
+monolith-ui-tags-all-legacy-versions = All legacy versions
+monolith-ui-toast-copy-to-clipboard = Copy to clipboard

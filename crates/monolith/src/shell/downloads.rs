@@ -577,17 +577,7 @@ fn publish_progress(task: &PublishTask) -> f32 {
 
 /// `useFormatBytes`: bytes, then KiB/MiB/… with up to two decimals.
 fn format_bytes(bytes: u64) -> String {
-    const UNITS: [&str; 5] = ["bytes", "KiB", "MiB", "GiB", "TiB"];
-    if bytes == 1 {
-        return "1 byte".into();
-    }
-    if bytes < 1024 {
-        return format!("{bytes} bytes");
-    }
-    let exponent = ((bytes as f64).ln() / 1024f64.ln()).floor().min(4.) as i32;
-    let value = format!("{:.2}", bytes as f64 / 1024f64.powi(exponent));
-    let value = value.trim_end_matches('0').trim_end_matches('.');
-    format!("{value} {}", UNITS[exponent as usize])
+    crate::i18n::format_bytes(bytes, 2)
 }
 
 fn finished_at(job: &InstallJobSnapshot) -> &str {
@@ -697,8 +687,7 @@ fn task_type(job: &InstallJobSnapshot) -> String {
     match job.kind {
         InstallJobKind::CreateInstance => fl!("instances-content-install-new-tab").into(),
         InstallJobKind::BulkUpdateContent => {
-            let n = job.content_count.unwrap_or(0);
-            format!("Updating {n} {}", if n == 1 { "item" } else { "items" })
+            fl!("app-download-manager-bulk-update-content", count = job.content_count.unwrap_or(0))
         }
         InstallJobKind::CreateModpackInstance => fl!("app-download-manager-modpack").into(),
         InstallJobKind::CreateSharedInstance => fl!("app-download-manager-shared-instance").into(),
@@ -745,14 +734,14 @@ fn job_text(job: &InstallJobSnapshot) -> String {
     if let (InstallPhaseId::PreparingJava, InstallPhaseDetails::Java { major_version, step }) =
         (job.phase, &job.details)
     {
-        let verb = match step {
-            InstallJavaStep::Resolving => "Preparing",
-            InstallJavaStep::FetchingMetadata => "Fetching",
-            InstallJavaStep::Downloading => &fl!("button-downloading"),
-            InstallJavaStep::Extracting => "Extracting",
-            InstallJavaStep::Validating => &fl!("label-validating"),
+        let version = *major_version;
+        return match step {
+            InstallJavaStep::Resolving => fl!("app-install-phase-preparing_java-resolving", version = version),
+            InstallJavaStep::FetchingMetadata => fl!("app-install-phase-preparing_java-fetching-metadata", version = version),
+            InstallJavaStep::Downloading => fl!("app-install-phase-preparing_java-downloading", version = version),
+            InstallJavaStep::Extracting => fl!("app-install-phase-preparing_java-extracting", version = version),
+            InstallJavaStep::Validating => fl!("app-install-phase-preparing_java-validating", version = version),
         };
-        return format!("{verb} Java {major_version}");
     }
     if job.kind == InstallJobKind::UpdateSharedInstance && job.phase == InstallPhaseId::DownloadingContent {
         return fl!("app-action-bar-install-updating-shared-content").into();
@@ -811,8 +800,7 @@ fn unit_index(bytes: f64) -> usize {
 }
 
 fn trim(value: f64) -> String {
-    let s = format!("{value:.1}");
-    s.strip_suffix(".0").map(str::to_string).unwrap_or(s)
+    crate::i18n::format_number((value * 10.).round() / 10.)
 }
 
 fn progress_label(job: &InstallJobSnapshot) -> String {
@@ -1410,7 +1398,7 @@ fn job_row(row: RowData, tracker: &Entity<DownloadTracker>, t: &Theme) -> impl I
             .into_any_element(),
     };
 
-    let action = |label: &'static str, icon: &'static str, suffix: &str, act: JobAction, disabled: bool| {
+    let action = |label: String, icon: &'static str, suffix: &str, act: JobAction, disabled: bool| {
         let tracker = tracker.clone();
         let id = id.clone();
         Button::icon_button(SharedString::from(format!("job-{suffix}-{id}")), icon, label)
@@ -1422,19 +1410,19 @@ fn job_row(row: RowData, tracker: &Entity<DownloadTracker>, t: &Theme) -> impl I
     let mut buttons = div().flex().items_center().gap(px(2.));
     if row.can_pause {
         buttons = buttons.child(if row.paused {
-            action("Resume installation", "play", "resume", JobAction::Resume, busy)
+            action(fl!("app-download-manager-resume"), "play", "resume", JobAction::Resume, busy)
         } else {
-            action("Pause installation", "pause", "pause", JobAction::Pause, busy)
+            action(fl!("app-download-manager-pause"), "pause", "pause", JobAction::Pause, busy)
         });
     }
     if row.can_cancel || row.canceling || needs_attention {
         buttons = buttons.child(if needs_attention {
-            action("Dismiss", "x", "dismiss", JobAction::Dismiss, busy)
+            action(fl!("app-action-bar-install-dismiss"), "x", "dismiss", JobAction::Dismiss, busy)
         } else {
-            action("Cancel installation", "x", "cancel", JobAction::Cancel, busy || row.canceling)
+            action(fl!("app-download-manager-cancel"), "x", "cancel", JobAction::Cancel, busy || row.canceling)
         });
     } else if complete {
-        buttons = buttons.child(action("Remove from history", "trash", "remove", JobAction::Dismiss, busy));
+        buttons = buttons.child(action(fl!("app-download-manager-remove"), "trash", "remove", JobAction::Dismiss, busy));
     }
 
     let finished = complete.then(|| narrow_ago(&row.finished)).filter(|s| !s.is_empty());

@@ -521,17 +521,7 @@ impl SettingsModal {
 const GIB: f64 = 1024. * 1024. * 1024.;
 
 fn format_bytes(bytes: u64) -> String {
-    const UNITS: [&str; 5] = ["bytes", "KiB", "MiB", "GiB", "TiB"];
-    if bytes < 1024 {
-        return format!("{bytes} bytes");
-    }
-    let mut value = bytes as f64;
-    let mut unit = 0;
-    while value >= 1024. && unit < UNITS.len() - 1 {
-        value /= 1024.;
-        unit += 1;
-    }
-    format!("{value:.1} {}", UNITS[unit])
+    crate::i18n::format_bytes(bytes, 1)
 }
 
 trait DetachLogged {

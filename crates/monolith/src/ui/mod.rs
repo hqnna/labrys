@@ -216,17 +216,7 @@ impl<T: Styled> TextSize for T {}
 
 /// Formats a past time relative to now ("2 hours ago", "yesterday").
 pub fn time_ago(time: chrono::DateTime<chrono::Utc>) -> String {
-    let secs = (chrono::Utc::now() - time).num_seconds().max(0);
-    let (value, unit) = match secs {
-        0..60 => return "just now".into(),
-        60..3600 => (secs / 60, "minute"),
-        3600..86400 => (secs / 3600, "hour"),
-        86400..172800 => return "yesterday".into(),
-        172800..2_592_000 => (secs / 86400, "day"),
-        2_592_000..31_536_000 => (secs / 2_592_000, "month"),
-        _ => (secs / 31_536_000, "year"),
-    };
-    format!("{value} {unit}{} ago", if value == 1 { "" } else { "s" })
+    crate::i18n::relative_time(time.min(chrono::Utc::now()), false)
 }
 
 /// Formats a count like Modrinth's compact numbers ("1.2M", "34.5k").
@@ -247,11 +237,11 @@ fn trim_decimal(value: f64, suffix: &str) -> String {
 /// Capitalizes loader names the way the app shows them ("NeoForge", "Fabric").
 pub fn loader_label(loader: &str) -> String {
     match loader.to_ascii_lowercase().as_str() {
-        "neoforge" => "NeoForge".into(),
-        "liteloader" => "LiteLoader".into(),
-        "bungeecord" => "BungeeCord".into(),
-        "modloader" => "ModLoader".into(),
-        "vanilla" => "Vanilla".into(),
+        "neoforge" => fl!("tag-loader-neoforge").into(),
+        "liteloader" => fl!("tag-loader-liteloader").into(),
+        "bungeecord" => fl!("tag-loader-bungeecord").into(),
+        "modloader" => fl!("project-versions-platform-modloader-short").into(),
+        "vanilla" => fl!("app-instance-worlds-filter-vanilla").into(),
         other => {
             let mut chars = other.chars();
             chars.next().map(|c| c.to_uppercase().chain(chars).collect()).unwrap_or_default()

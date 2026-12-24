@@ -76,17 +76,7 @@ pub(super) fn name_icon(name: &str, is_dir: bool) -> &'static str {
 
 /// `useFormatBytes`: bytes, then KiB/MiB/… with up to two decimals.
 pub(crate) fn format_bytes(bytes: u64) -> String {
-    const UNITS: [&str; 5] = ["bytes", "KiB", "MiB", "GiB", "TiB"];
-    if bytes == 1 {
-        return "1 byte".into();
-    }
-    if bytes < 1024 {
-        return format!("{bytes} bytes");
-    }
-    let exponent = ((bytes as f64).ln() / 1024f64.ln()).floor().min(4.) as i32;
-    let value = format!("{:.2}", bytes as f64 / 1024f64.powi(exponent));
-    let value = value.trim_end_matches('0').trim_end_matches('.');
-    format!("{value} {}", UNITS[exponent as usize])
+    crate::i18n::format_bytes(bytes, 2)
 }
 
 /// `useFormatDateTime({ year: '2-digit', month: '2-digit', day: '2-digit', hour, minute })`.

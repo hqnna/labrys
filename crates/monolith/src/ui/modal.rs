@@ -449,7 +449,7 @@ impl RenderOnce for ModalFrame {
                             .child(self.title),
                     ))
                     .when(self.closable, |el| {
-                        el.child(Button::icon_button("modal-close", "x", "Close").on_click(|_, _, cx| close_modal(cx)))
+                        el.child(Button::icon_button("modal-close", "x", fl!("button-close")).on_click(|_, _, cx| close_modal(cx)))
                     }),
             )
             .map(|el| {

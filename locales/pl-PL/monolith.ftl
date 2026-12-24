@@ -6,6 +6,7 @@ app-action-bar-downloads = Pobrania
 app-action-bar-hide-downloads = Ukryj aktywne pobrania
 app-action-bar-hide-more-running-instances = Ukryj aktywne instancje
 app-action-bar-install-copied-details = Skopiowano
+app-action-bar-install-dismiss = Odrzuć
 app-action-bar-install-inspect-details = Sprawdź szczegóły
 app-action-bar-install-retry = Spróbuj ponownie
 app-action-bar-install-summary-app-closing = Anulowano z powodu zamknięcia aplikacji
@@ -53,6 +54,13 @@ app-browse-project-type-servers = Serwery
 app-browse-project-type-shaders = Shadery
 app-download-manager-active = Aktywne
 app-download-manager-attention = Wymaga działania
+app-download-manager-bulk-update-content =
+    Aktualizowanie { $count ->
+         [one] { $count } przedmiotu
+         [few] { $count } przedmiotów
+        *[other] { $count } przedmiotów
+    }
+app-download-manager-cancel = Przerwij instalację
 app-download-manager-canceling = Przerywanie instalacji...
 app-download-manager-clear-completed = Wyczyść wszystkie ukończone zadania
 app-download-manager-complete = Gotowe
@@ -64,11 +72,16 @@ app-download-manager-instance-installation = Instalacja instancji
 app-download-manager-modpack = Paczka modów
 app-download-manager-modpack-installation = Instalacja paczki modów
 app-download-manager-no-tasks = Brak zadań
+app-download-manager-pause = Wstrzymaj instalacje
 app-download-manager-paused = Wstrzymano
+app-download-manager-remove = Usuń z historii
+app-download-manager-resume = Wznów instalację
 app-download-manager-shared-instance = Współdzielona instancja
 app-download-manager-shared-instance-update = Aktualizacja współdzielonej instancji
 app-download-manager-tasks = Zadania
 app-download-manager-title = Menedżer pobierania
+app-error-inspect-debug-info = Sprawdź informacje debugowania
+app-error-state-init-open-backups-folder = Otwórz folder kopii zapasowych
 app-export-modal-description-placeholder = Wprowadź opis paczki modów...
 app-export-modal-export-button = Eksportuj
 app-export-modal-export-complete = Eksport ukończony
@@ -85,6 +98,11 @@ app-install-phase-extracting_overrides = Wyodrębnianie nadpisań
 app-install-phase-finalizing = Finalizowanie
 app-install-phase-preparing_instance = Oczekuje na instalację
 app-install-phase-preparing_java = Przygotowywanie środowiska Java
+app-install-phase-preparing_java-downloading = Pobieranie Java { $version }
+app-install-phase-preparing_java-extracting = Wypakowywanie Java { $version }
+app-install-phase-preparing_java-fetching-metadata = Pobieranie Java { $version }
+app-install-phase-preparing_java-resolving = Przygotowywanie Java { $version }
+app-install-phase-preparing_java-validating = Sprawdzanie Java { $version }
 app-install-phase-reading_pack_manifest = Sprawdzanie manifestu paczki
 app-install-phase-resolving_loader = Ustalanie loadera
 app-install-phase-resolving_minecraft = Ustalanie wersji Minecraft
@@ -176,6 +194,7 @@ app-nav-sign-in-to-modrinth-account = Zaloguj się do Modrinth
 app-nav-view-profile = Pokaż profil
 app-navigation-go-back = Wróć
 app-navigation-go-forward = Przejdź dalej
+app-notification-warning = Ostrzeżenie
 app-project-install-button-already-installed = Ten projekt jest już zainstalowany
 app-project-install-button-switch-version = Zmień wersję
 app-project-install-context-back-to-instance = Powrót do instancji
@@ -325,10 +344,10 @@ button-copy-filename = Kopiuj nazwę pliku
 button-copy-full-path = Kopiuj pełną ścieżkę
 button-copy-link = Kopiuj link
 button-disable = Wyłącz
-button-downloading = Pobieranie
 button-enable = Włącz
 button-extract = Rozpakuj
 button-follow = Obserwuj
+button-hide-snapshots = Ukryj snapshoty
 button-move = Przenieś
 button-new-instance = Nowa instancja
 button-next = Następny
@@ -338,6 +357,7 @@ button-open-in-modrinth = Otwórz w Modrinth
 button-refresh = Odśwież
 button-repairing = Naprawianie...
 button-report = Zgłoś
+button-show-all-versions = Pokaż wszystkie wersje
 button-show-file = Pokaż plik
 button-show-less = Mniej
 button-show-more-count = { $count } więcej
@@ -476,6 +496,12 @@ files-validation-name-required = Nazwa jest wymagana.
 files-zip-url-modal-install-button = Zainstaluj
 filter-bar-clear = Wyczyść
 filter-bar-search-placeholder = Szukaj...
+format-bytes-0 =
+    { $count ->
+         [one] { $count } bajt
+         [few] { $count } bajty
+        *[other] { $count } bajtów
+    }
 friends-action-add-friend = Dodaj znajomego
 friends-add-friend-description = Zobacz, kiedy Twoi znajomi są online i w co grają.
 friends-add-friend-inline-no-results = Nie znaleziono żadnych użytkowników
@@ -501,6 +527,14 @@ grouping-new-group = Nowa grupa
 grouping-none = Bez grupowania
 grouping-ungroup = Usuń z grupy
 grouping-ungrouped = Bez grupy
+header-category-category = Kategoria
+header-category-feature = Funkcje
+header-category-minecraft-server-community = Społeczność
+header-category-minecraft-server-features = Funkcje
+header-category-minecraft-server-gameplay = Typ rozgrywki
+header-category-minecraft-server-meta = Inne
+header-category-performance-impact = Wpływ na wydajność
+header-category-resolutions = Rozdzielczość
 hosting-content-managed-content-modpack-header = Zawartość paczki modów
 hosting-settings-update-channel-alpha = Alfa
 hosting-settings-update-channel-release = Stabilny
@@ -687,7 +721,6 @@ label-refreshing = Odświeżanie...
 label-searching = Wyszukiwanie...
 label-settings = Ustawienia
 label-upload-failed = Przesyłanie nie powiodło się
-label-validating = Weryfikowanie
 label-version = Wersja
 locale-cs-CZ = Czeski
 locale-da-DK = Duński
@@ -739,7 +772,9 @@ modal-modrinth-account-required-open-browser-again-button = Otwórz ponownie prz
 modal-modrinth-account-required-sign-in-heading = Zaloguj się na konto Modrinth
 modal-modrinth-account-required-signing-in-header = Trwa logowanie
 modal-modrinth-account-required-waiting-for-browser = Oczekiwanie na twoje potwierdzenie...
+notification-error-title = Wystąpił błąd
 notifications-close = Zamknij
+notifications-dismiss = Odrzuć powiadomienie
 omorphia-component-badge-label-listed = Publiczne
 omorphia-component-badge-label-private = Prywatny
 omorphia-component-badge-label-rejected = Odrzucony
@@ -1011,7 +1046,29 @@ sharing-invite-players-modal-update-invite-link-failed-title = Nie udało się z
 sharing-invite-players-toast-accept = Akceptuj
 sort-menu-direction-numeric-ascending = Od najmniejszego
 sort-menu-direction-numeric-descending = Od największego
+tag-category-512x- = 512x lub wyższe
+tag-category-8x- = 8x lub niższe
+tag-category-recording-smp = Nagrywane SMP
+tag-category-whitelisted = Biała lista
+tag-category-world-resets = Resetowany świat
+tag-category-worldgen = Generacja świata
+tag-loader-datapack = Paczka danych
+tag-loader-geyser = Wtyczka Geyser
+tag-loader-java-agent = Agent Java
+tag-loader-legacy-fabric = Stary Fabric
+tag-loader-minecraft = Paczka zasobów
+tag-loader-mrpack = Paczka modów
+tag-loader-vanilla = Shader vanilla
 time-frame-picker-clear-range = Wyczyść
+ui-pagination-next-page = Następna strona
+ui-pagination-previous-page = Poprzednia strona
+ui-stacked-admonitions-alert-count =
+    { $count ->
+         [one] { $count } alert
+         [few] { $count } alerty
+        *[other] { $count } alertów
+    }
+ui-stacked-admonitions-dismiss-all = Odrzuć wszystkie
 unknown-file-sandbox-notice-learn-more = Dowiedz się więcej
 update-all-modal-project = Projekt
 user-profile-badge-alpha-about-1 = Ten użytkownik utworzył konto za czasów wersji alfa Modrinth, trwającej do listopada 2020 r.

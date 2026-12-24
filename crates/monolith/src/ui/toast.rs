@@ -132,12 +132,12 @@ pub fn notify(cx: &mut App, toast: Toast) {
 /// `handleError`: logs the error and shows it as an "An error occurred" toast.
 pub fn notify_error(cx: &mut App, error: &anyhow::Error) {
     tracing::error!("{error:#}");
-    notify(cx, Toast::new(ToastKind::Error, "An error occurred").text(format!("{error:#}")));
+    notify(cx, Toast::new(ToastKind::Error, fl!("notification-error-title")).text(format!("{error:#}")));
 }
 
 /// A backend `warning` event, shown as a "Warning" toast.
 pub fn notify_warning(cx: &mut App, message: impl Into<SharedString>) {
-    notify(cx, Toast::new(ToastKind::Warning, "Warning").text(message));
+    notify(cx, Toast::new(ToastKind::Warning, fl!("app-notification-warning")).text(message));
 }
 
 impl Notifications {
@@ -318,14 +318,14 @@ fn toast_card(entry: &Entry, copied: bool, state: &Entity<Notifications>, t: &Th
         })
         .when(toast.copyable, |el| {
             el.child(
-                Button::icon_button(("toast-copy", id as usize), if copied { "check" } else { "copy" }, "Copy to clipboard")
+                Button::icon_button(("toast-copy", id as usize), if copied { "check" } else { "copy" }, fl!("monolith-ui-toast-copy-to-clipboard"))
                     .size(ButtonSize::Xs)
                     .on_click(move |_, _, cx| copy_state.update(cx, |s, cx| s.copy(id, cx))),
             )
         })
         .when(toast.dismissible, |el| {
             el.child(
-                Button::icon_button(("toast-dismiss", id as usize), "x", "Dismiss")
+                Button::icon_button(("toast-dismiss", id as usize), "x", fl!("app-action-bar-install-dismiss"))
                     .size(ButtonSize::Xs)
                     .on_click(move |_, _, cx| dismiss_state.update(cx, |s, cx| s.remove(id, cx))),
             )
@@ -563,7 +563,7 @@ fn progress_card(item: ProgressItem, state: &Entity<Notifications>, t: &Theme) -
                                         .flex_none()
                                         .mt(px(2.))
                                         .cursor_pointer()
-                                        .tooltip_text("Dismiss notification")
+                                        .tooltip_text(fl!("notifications-dismiss"))
                                         .on_click(move |_, _, cx| {
                                             let key = key.clone();
                                             state.update(cx, |s, cx| s.hide_download(key, cx))

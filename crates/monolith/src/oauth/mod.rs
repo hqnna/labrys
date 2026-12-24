@@ -95,9 +95,9 @@ async fn handle(
     };
 
     let (status, title, message) = match &reply {
-        Some(Reply::Code(_)) => (200, "Signed in", "You're signed in to Monolith. You can close this tab now."),
-        Some(Reply::Error { .. }) => (400, "Sign-in failed", "Sign-in didn't complete. Return to Monolith to try again."),
-        None => (400, "Sign-in failed", "This sign-in link is no longer valid. Start signing in again from Monolith."),
+        Some(Reply::Code(_)) => (200, fl!("monolith-oauth-signed-in"), fl!("monolith-oauth-youre-signed-in-to-monolith-you")),
+        Some(Reply::Error { .. }) => (400, fl!("monolith-oauth-sign-in-failed"), fl!("monolith-oauth-sign-in-didnt-complete-return-to")),
+        None => (400, fl!("monolith-oauth-sign-in-failed"), fl!("monolith-oauth-this-sign-in-link-is-no")),
     };
     if reply.is_some() {
         *out.lock().unwrap() = reply;
@@ -106,7 +106,7 @@ async fn handle(
     Ok(hyper::Response::builder()
         .status(status)
         .header("Content-Type", "text/html;charset=utf-8")
-        .body(page(title, message))
+        .body(page(&title, &message))
         .expect("static response is valid"))
 }
 

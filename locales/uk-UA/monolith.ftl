@@ -6,6 +6,7 @@ app-action-bar-downloads = Завантаження
 app-action-bar-hide-downloads = Приховати активні завантаження
 app-action-bar-hide-more-running-instances = Приховати інші примірники
 app-action-bar-install-copied-details = Скопійовано
+app-action-bar-install-dismiss = Відхилити
 app-action-bar-install-inspect-details = Переглянути подробиці
 app-action-bar-install-retry = Повторити
 app-action-bar-install-summary-app-closing = Скасовано через закриття застосунку
@@ -54,6 +55,14 @@ app-browse-project-type-servers = Сервери
 app-browse-project-type-shaders = Шейдери
 app-download-manager-active = Активні
 app-download-manager-attention = Потребує уваги
+app-download-manager-bulk-update-content =
+    Оновлення { $count ->
+         [one] { $count } елемента
+         [few] { $count } елементів
+         [many] { $count } елементів
+        *[other] { $count } елементів
+    }
+app-download-manager-cancel = Скасувати встановлення
 app-download-manager-canceling = Скасування встановлення…
 app-download-manager-clear-completed = Очистити всі завершені завдання
 app-download-manager-complete = Завершені
@@ -65,11 +74,16 @@ app-download-manager-instance-installation = Установлення примі
 app-download-manager-modpack = Збірка
 app-download-manager-modpack-installation = Установлення збірки
 app-download-manager-no-tasks = Немає завдань
+app-download-manager-pause = Призупинити встановлення
 app-download-manager-paused = Призупинено
+app-download-manager-remove = Вилучити з історії
+app-download-manager-resume = Відновити встановлення
 app-download-manager-shared-instance = Спільний примірник
 app-download-manager-shared-instance-update = Оновлення спільного примірника
 app-download-manager-tasks = Завдання
 app-download-manager-title = Менеджер завантажень
+app-error-inspect-debug-info = Переглянути інформацію налагодження
+app-error-state-init-open-backups-folder = Відкрити теку резервних копій
 app-export-modal-description-placeholder = Уведіть опис збірки…
 app-export-modal-export-button = Експортувати
 app-export-modal-export-complete = Експорт завершено
@@ -86,6 +100,11 @@ app-install-phase-extracting_overrides = Розпакування файлів �
 app-install-phase-finalizing = Завершення
 app-install-phase-preparing_instance = У черзі на встановлення
 app-install-phase-preparing_java = Підготовка Java
+app-install-phase-preparing_java-downloading = Завантаження Java { $version }
+app-install-phase-preparing_java-extracting = Розпакування Java { $version }
+app-install-phase-preparing_java-fetching-metadata = Отримання Java { $version }
+app-install-phase-preparing_java-resolving = Підготовка Java { $version }
+app-install-phase-preparing_java-validating = Перевірка Java { $version }
 app-install-phase-reading_pack_manifest = Читаємо маніфест збірки
 app-install-phase-resolving_loader = Визначаємо завантажувач
 app-install-phase-resolving_minecraft = Узгоджуємо версії Minecraft
@@ -171,6 +190,7 @@ app-nav-sign-in-to-modrinth-account = Увійти до Modrinth
 app-nav-view-profile = Переглянути профіль
 app-navigation-go-back = Повернутися
 app-navigation-go-forward = Перейти далі
+app-notification-warning = Попередження
 app-project-install-button-already-installed = Проєкт уже встановлено
 app-project-install-button-switch-version = Змінити версію
 app-project-install-context-back-to-instance = Повернутися до примірника
@@ -312,10 +332,10 @@ button-copy-filename = Копіювати назву файлу
 button-copy-full-path = Копіювати повний шлях
 button-copy-link = Копіювати посилання
 button-disable = Вимкнути
-button-downloading = Завантаження
 button-enable = Увімкнути
 button-extract = Видобути
 button-follow = Відстежувати
+button-hide-snapshots = Приховати знімки
 button-move = Перемістити
 button-next = Далі
 button-open-in-browser = Відкрити в переглядачі
@@ -324,6 +344,7 @@ button-open-in-modrinth = Відкрити в Modrinth
 button-refresh = Перезавантажити
 button-repairing = Лагодження…
 button-report = Поскаржитись
+button-show-all-versions = Показати всі версії
 button-show-file = Показати файл
 button-sign-out = Вийти
 button-switch-to-version = Перейти до версії
@@ -445,6 +466,17 @@ files-validation-name-required = Назва є обов’язковою.
 files-zip-url-modal-install-button = Установити
 filter-bar-clear = Очистити
 filter-bar-search-placeholder = Пошук...
+format-bytes-0 =
+    { $count ->
+         [one] { $count } байт
+         [few] { $count } байти
+         [many] { $count } байтів
+        *[other] { $count } байтів
+    }
+format-bytes-1 = { $count } КіБ
+format-bytes-2 = { $count } МіБ
+format-bytes-3 = { $count } ГіБ
+format-bytes-4 = { $count } ТіБ
 friends-action-add-friend = Додати друга
 friends-friend-cancel-request = Скасувати запит
 friends-friend-remove-friend = Видалити друга
@@ -452,6 +484,14 @@ friends-friend-request-sent = Запит у друзі надіслано
 friends-friend-view-profile = Переглянути примірник
 friends-heading = Друзі
 friends-search-friends-placeholder = Пошук друзів…
+header-category-category = Категорія
+header-category-feature = Особливість
+header-category-minecraft-server-community = Спільнота
+header-category-minecraft-server-features = Особливості
+header-category-minecraft-server-gameplay = Ігровий процес
+header-category-minecraft-server-meta = Властивості
+header-category-performance-impact = Навантаження
+header-category-resolutions = Роздільність
 hosting-content-managed-content-modpack-header = Уміст збірки
 hosting-settings-update-channel-alpha = Альфа
 hosting-settings-update-channel-beta = Бета
@@ -614,7 +654,6 @@ label-or = або
 label-platform = Платформа
 label-settings = Налаштування
 label-upload-failed = Не вдалося вивантажити
-label-validating = Перевірка
 label-version = Версія
 locale-cs-CZ = Чеська
 locale-da-DK = Данська
@@ -666,7 +705,9 @@ modal-modrinth-account-required-open-browser-again-button = Знову відк�
 modal-modrinth-account-required-sign-in-heading = Вхід в обліковий запис Modrinth
 modal-modrinth-account-required-signing-in-header = Вхід
 modal-modrinth-account-required-waiting-for-browser = Ждемо підтвердження від переглядача...
+notification-error-title = Виникла помилка
 notifications-close = Закрити
+notifications-dismiss = Приховати сповіщення
 omorphia-component-badge-label-listed = Публічний
 omorphia-component-badge-label-private = Приватно
 omorphia-component-badge-label-rejected = Відхилено
@@ -876,6 +917,7 @@ project-type-shader-lowercase =
         *[other] шейдерів
     }
 project-versions-filter-channel = Канал
+project-versions-platform-modloader-short = Завантажувач модів
 search-filter-dependent_project-search_placeholder = Пошук проєкту...
 search-filter-locked-instance = Надано примірником
 search-filter-locked-instance-game-version-title = Версія гри надана примірником
@@ -940,7 +982,29 @@ sharing-invite-players-modal-save-button = Зберегти
 sharing-invite-players-modal-search-placeholder = Уведіть ім’я користувача
 sharing-invite-players-modal-update-invite-link-failed-title = Не вдалося оновити посилання
 sharing-invite-players-toast-accept = Прийняти
+tag-category-512x- = ×512 і більше
+tag-category-8x- = ×8 і менше
+tag-category-kitpvp = Комплект PvP
+tag-category-recording-smp = SMP під запис
+tag-category-whitelisted = Білий список
+tag-category-world-resets = Скидання світу
+tag-category-worldgen = Генерація світу
+tag-loader-datapack = Пакет даних
+tag-loader-geyser = Розширення Geyser
+tag-loader-minecraft = Пакет ресурсів
+tag-loader-mrpack = Збірка
+tag-loader-vanilla = Стандартна гра
 time-frame-picker-clear-range = Очистити
+ui-pagination-next-page = Наступна сторінка
+ui-pagination-previous-page = Попередня сторінка
+ui-stacked-admonitions-alert-count =
+    { $count ->
+         [one] { $count } оповіщення
+         [few] { $count } оповіщення
+         [many] { $count } оповіщень
+        *[other] { $count } оповіщень
+    }
+ui-stacked-admonitions-dismiss-all = Відхилити все
 unknown-file-sandbox-notice-learn-more = Дізнатися більше
 update-all-modal-project = Проєкт
 user-profile-badge-alpha-about-1 = Цей користувач з нами ще з альфа-версії Modrinth, яка завершилася в листопаді 2020.

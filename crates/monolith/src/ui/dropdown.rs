@@ -33,7 +33,7 @@ impl Dropdown {
             id: id.into(),
             options,
             selected,
-            placeholder: "Select an option".into(),
+            placeholder: fl!("monolith-ui-dropdown-select-an-option").into(),
             width: None,
             on_select: None,
         }

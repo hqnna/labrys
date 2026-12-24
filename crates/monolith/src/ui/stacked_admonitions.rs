@@ -96,7 +96,7 @@ impl RenderOnce for StackedAdmonitions {
                     Button::new((self.id.clone(), "toggle"))
                         .kind(ButtonKind::Quiet(None))
                         .custom(chevron)
-                        .label(if count == 1 { "1 alert".to_string() } else { format!("{count} alerts") })
+                        .label(fl!("ui-stacked-admonitions-alert-count", count = count))
                         .on_click(move |_, _, cx| {
                             toggle.update(cx, |s, cx| {
                                 s.expanded = !s.expanded;
@@ -110,7 +110,7 @@ impl RenderOnce for StackedAdmonitions {
                         .kind(ButtonKind::Quiet(None))
                         .icon("x")
                         .icon_size(px(16.))
-                        .label("Dismiss all"),
+                        .label(fl!("ui-stacked-admonitions-dismiss-all")),
                 )
         });
 

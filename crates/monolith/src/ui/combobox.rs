@@ -95,7 +95,7 @@ impl Combobox {
             options: Vec::new(),
             selected: None,
             placeholder: placeholder.into(),
-            no_options: "No results found".into(),
+            no_options: fl!("label-no-results-found").into(),
             search_field: false,
             external_filter: false,
             open: false,
@@ -454,6 +454,6 @@ pub fn snapshot_toggle(show_all: bool, on_toggle: impl Fn(&mut Window, &mut App)
             icon_sized(if show_all { "eye-off" } else { "eye" }, px(16.), t.secondary)
                 .group_hover("snapshot-toggle", |s| s.text_color(t.contrast)),
         )
-        .child(if show_all { "Hide snapshots" } else { "Show all versions" })
+        .child(if show_all { fl!("button-hide-snapshots") } else { fl!("button-show-all-versions") })
         .into_any_element()
 }

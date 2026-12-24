@@ -528,7 +528,7 @@ impl Render for RunningMenu {
 fn window_controls(window: &Window, cx: &mut Context<Shell>) -> impl IntoElement {
     let t = cx.theme().clone();
     let maximized = window.is_maximized();
-    let control = |id: &'static str, icon: &'static str, _label: &'static str, close: bool| {
+    let control = |id: &'static str, icon: &'static str, _label: String, close: bool| {
         let t = t.clone();
         div()
             .id(id)
@@ -559,17 +559,17 @@ fn window_controls(window: &Window, cx: &mut Context<Shell>) -> impl IntoElement
         .rounded_bl(px(16.))
         .bg(t.surface_3)
         .child(
-            control("minimize", "minimize", "Minimize window", false)
+            control("minimize", "minimize", fl!("monolith-shell-title-bar-minimize-window"), false)
                 .on_click(|_, window, _| window.minimize_window()),
         )
         .child(
             control(
                 "maximize",
                 if maximized { "restore" } else { "maximize" },
-                "Toggle maximize window",
+                fl!("monolith-shell-title-bar-toggle-maximize-window"),
                 false,
             )
             .on_click(|_, window, _| window.zoom_window()),
         )
-        .child(control("close", "x", "Close window", true).on_click(|_, window, _| window.remove_window()))
+        .child(control("close", "x", fl!("monolith-shell-title-bar-close-window"), true).on_click(|_, window, _| window.remove_window()))
 }

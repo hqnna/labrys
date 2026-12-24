@@ -233,3 +233,21 @@ pub fn relative_time(time: DateTime<Utc>, narrow: bool) -> String {
         formatters.relative(years, 6, narrow)
     }
 }
+
+/// `useFormatBytes()(bytes, decimals)`: "1.5 MiB", rounded to `decimals` and shown like
+/// `{count, number}` (so trailing zeros go).
+pub fn format_bytes(bytes: u64, decimals: i32) -> String {
+    if bytes == 0 {
+        return fl!("format-bytes-0", count = 0);
+    }
+    let exponent = ((bytes as f64).ln() / 1024f64.ln()).floor().clamp(0., 4.) as i32;
+    let scale = 10f64.powi(decimals);
+    let count = (bytes as f64 / 1024f64.powi(exponent) * scale).round() / scale;
+    match exponent {
+        0 => fl!("format-bytes-0", count = count),
+        1 => fl!("format-bytes-1", count = count),
+        2 => fl!("format-bytes-2", count = count),
+        3 => fl!("format-bytes-3", count = count),
+        _ => fl!("format-bytes-4", count = count),
+    }
+}

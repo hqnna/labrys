@@ -718,16 +718,7 @@ fn config_folders(diffs: &[SharedInstanceUpdateDiff]) -> Vec<(String, usize)> {
 
 /// `useFormatBytes(bytes, precision)`: "1.2 GiB"-style binary units.
 fn format_bytes_precision(bytes: u64, precision: usize) -> String {
-    const UNITS: [&str; 5] = ["bytes", "KiB", "MiB", "GiB", "TiB"];
-    let mut value = bytes as f64;
-    let mut unit = 0;
-    while value >= 1024. && unit + 1 < UNITS.len() {
-        value /= 1024.;
-        unit += 1;
-    }
-    let text = format!("{value:.precision$}");
-    let text = if text.contains('.') { text.trim_end_matches('0').trim_end_matches('.').to_string() } else { text };
-    format!("{text} {}", UNITS[unit])
+    crate::i18n::format_bytes(bytes, precision as i32)
 }
 
 /// `decodeURIComponent`, keeping the input when it isn't valid.

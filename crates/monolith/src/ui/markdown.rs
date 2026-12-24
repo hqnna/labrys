@@ -446,7 +446,7 @@ impl Builder {
                     self.flush_inline();
                     let url = youtube_watch_url(&src).unwrap_or(src);
                     self.links.push(url);
-                    self.text("▶ Watch video");
+                    self.text(&fl!("monolith-ui-markdown-watch-video"));
                     self.links.pop();
                     self.flush_inline();
                 }
