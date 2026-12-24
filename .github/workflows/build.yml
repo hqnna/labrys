@@ -1,0 +1,235 @@
+# Builds Labrys for Linux (portable binary, AppImage, Flatpak), macOS and Windows.
+# Pushing a `v*` tag also drafts a GitHub release with every package attached.
+#
+# Set the repository secret LABRYS_MSA_CLIENT_ID to the Microsoft Entra client ID; builds
+# without it (such as pull requests from forks) can't sign in to Minecraft.
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: always
+  LABRYS_MSA_CLIENT_ID: ${{ secrets.LABRYS_MSA_CLIENT_ID }}
+
+jobs:
+  linux:
+    name: Linux (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-24.04
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: cachix/install-nix-action@v31
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: linux-${{ matrix.arch }}
+      - name: Build the Java helpers
+        # The same jars `nix build` uses, so the portable build doesn't run Gradle.
+        run: |
+          jars=$(nix build .#theseus-jar .#sandbox-agent-jar --no-link --print-out-paths)
+          echo "LABRYS_THESEUS_JAR=$(echo "$jars" | sed -n 1p)" >> "$GITHUB_ENV"
+          echo "LABRYS_SANDBOX_AGENT_JAR=$(echo "$jars" | sed -n 2p)" >> "$GITHUB_ENV"
+      - name: Build the portable binary
+        run: nix develop --command build-portable
+      - name: Package the tarball
+        run: |
+          dir=$(mktemp -d)/labrys
+          install -Dm755 dist/labrys-${{ matrix.arch }} "$dir/labrys"
+          install -Dm644 assets/labrys.desktop "$dir/labrys.desktop"
+          install -Dm644 assets/brand/labrys.svg "$dir/labrys.svg"
+          install -Dm644 LICENSE "$dir/LICENSE"
+          tar -C "$(dirname "$dir")" -czf dist/labrys-linux-${{ matrix.arch }}.tar.gz labrys
+      - name: Build the AppImage
+        run: ARCH=${{ matrix.arch }} packaging/appimage/build.sh dist/labrys-${{ matrix.arch }} dist/Labrys-${{ matrix.arch }}.AppImage
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-${{ matrix.arch }}
+          path: |
+            dist/labrys-${{ matrix.arch }}
+            dist/labrys-linux-${{ matrix.arch }}.tar.gz
+            dist/Labrys-${{ matrix.arch }}.AppImage
+          if-no-files-found: error
+
+  flatpak:
+    name: Flatpak (${{ matrix.arch }})
+    needs: linux
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-24.04
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    container:
+      image: ghcr.io/flathub-infra/flatpak-github-actions:freedesktop-26.08
+      options: --privileged
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: linux-${{ matrix.arch }}
+          path: dist
+      - run: chmod +x dist/labrys-${{ matrix.arch }}
+      - uses: flatpak/flatpak-github-actions/flatpak-builder@v6
+        with:
+          manifest-path: packaging/flatpak/io.github.hanna.Labrys.yml
+          bundle: Labrys-${{ matrix.arch }}.flatpak
+          arch: ${{ matrix.arch }}
+          upload-artifact: false
+          cache: false
+      - uses: actions/upload-artifact@v4
+        with:
+          name: flatpak-${{ matrix.arch }}
+          path: Labrys-${{ matrix.arch }}.flatpak
+          if-no-files-found: error
+
+  macos:
+    name: macOS (universal)
+    runs-on: macos-15
+    env:
+      # Optional: a base64 "Developer ID Application" .p12 and its password sign the app, and
+      # an Apple ID with an app-specific password notarizes it. Without them it's signed ad hoc.
+      MACOS_CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
+      MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+      APPLE_ID: ${{ secrets.APPLE_ID }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Install Rust
+        # rust-toolchain.toml pins the nightly; add the Intel target for a universal binary.
+        run: |
+          rustup toolchain install
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: macos
+      - name: Build
+        env:
+          MACOSX_DEPLOYMENT_TARGET: "11.0"
+        run: |
+          cargo build -p labrys --release --target aarch64-apple-darwin
+          cargo build -p labrys --release --target x86_64-apple-darwin
+          mkdir -p dist
+          lipo -create -output dist/labrys \
+            target/aarch64-apple-darwin/release/labrys \
+            target/x86_64-apple-darwin/release/labrys
+      - name: Import the signing certificate
+        if: env.MACOS_CERTIFICATE != ''
+        run: |
+          keychain=$RUNNER_TEMP/signing.keychain-db
+          security create-keychain -p "" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "" "$keychain"
+          echo "$MACOS_CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
+          security import "$RUNNER_TEMP/certificate.p12" -P "$MACOS_CERTIFICATE_PASSWORD" -A -t cert -f pkcs12 -k "$keychain"
+          security set-key-partition-list -S apple-tool:,apple: -k "" "$keychain"
+          security list-keychains -d user -s "$keychain" login.keychain-db
+          identity=$(security find-identity -v -p codesigning "$keychain" | sed -n 's/.*"\(Developer ID Application.*\)"/\1/p' | head -1)
+          echo "MACOS_SIGNING_IDENTITY=$identity" >> "$GITHUB_ENV"
+      - name: Bundle
+        run: |
+          version=$(cargo metadata --no-deps --format-version 1 | python3 -c 'import json,sys; print(next(p["version"] for p in json.load(sys.stdin)["packages"] if p["name"] == "labrys"))')
+          packaging/macos/bundle.sh dist/labrys "$version" dist
+          ditto -c -k --keepParent dist/Labrys.app dist/Labrys-macos.zip
+      - name: Notarize
+        if: env.MACOS_SIGNING_IDENTITY != '' && env.APPLE_ID != ''
+        run: |
+          xcrun notarytool submit dist/Labrys-macos.dmg --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" --password "$APPLE_APP_PASSWORD" --wait
+          xcrun stapler staple dist/Labrys-macos.dmg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos
+          path: |
+            dist/Labrys-macos.dmg
+            dist/Labrys-macos.zip
+          if-no-files-found: error
+
+  windows:
+    name: Windows (x86_64)
+    runs-on: windows-2025
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Install Rust
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: windows
+      - name: Build
+        run: cargo build -p labrys --release
+      - name: Package
+        run: |
+          $version = (cargo metadata --no-deps --format-version 1 | ConvertFrom-Json).packages |
+            Where-Object name -eq labrys | Select-Object -ExpandProperty version
+          New-Item -ItemType Directory -Force dist, dist/labrys | Out-Null
+          Copy-Item target/release/labrys.exe, LICENSE dist/labrys/
+          Compress-Archive -Path dist/labrys/* -DestinationPath dist/labrys-windows-x86_64.zip
+          if (-not (Get-Command iscc -ErrorAction SilentlyContinue)) {
+            choco install innosetup --yes --no-progress
+            $env:PATH += ";${env:ProgramFiles(x86)}\Inno Setup 6"
+          }
+          iscc "/DAppVersion=$version" "/DSourceExe=$PWD\target\release\labrys.exe" "/DOutputDir=$PWD\dist" packaging\windows\labrys.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: |
+            dist/labrys-windows-x86_64.zip
+            dist/Labrys-windows-x86_64-setup.exe
+          if-no-files-found: error
+
+  release:
+    name: Draft release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [linux, flatpak, macos, windows]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          draft: true
+          generate_release_notes: true
+          files: |
+            dist/labrys-linux-*.tar.gz
+            dist/Labrys-*.AppImage
+            dist/Labrys-*.flatpak
+            dist/Labrys-macos.dmg
+            dist/Labrys-macos.zip
+            dist/labrys-windows-x86_64.zip
+            dist/Labrys-windows-x86_64-setup.exe

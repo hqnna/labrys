@@ -1,0 +1,41 @@
+# Packages the portable binary from `nix develop -c build-portable` (dist/labrys-<arch>).
+# Build with: flatpak-builder --user --install build packaging/flatpak/io.github.hanna.Labrys.yml
+id: io.github.hanna.Labrys
+runtime: org.freedesktop.Platform
+runtime-version: '26.08'
+sdk: org.freedesktop.Sdk
+command: labrys
+finish-args:
+  - --share=ipc
+  - --share=network
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --socket=pulseaudio
+  # The GPU, and game controllers for Minecraft.
+  - --device=all
+modules:
+  - name: labrys
+    buildsystem: simple
+    build-commands:
+      - install -Dm755 labrys /app/bin/labrys
+      - install -Dm644 labrys.desktop /app/share/applications/${FLATPAK_ID}.desktop
+      - >-
+        desktop-file-edit --set-icon=${FLATPAK_ID} --set-key=StartupWMClass --set-value=${FLATPAK_ID}
+        --set-key=Exec --set-value='labrys %U' /app/share/applications/${FLATPAK_ID}.desktop
+      - install -Dm644 labrys.svg /app/share/icons/hicolor/scalable/apps/${FLATPAK_ID}.svg
+      - install -Dm644 ${FLATPAK_ID}.metainfo.xml /app/share/metainfo/${FLATPAK_ID}.metainfo.xml
+    sources:
+      - type: file
+        path: ../../dist/labrys-x86_64
+        dest-filename: labrys
+        only-arches: [x86_64]
+      - type: file
+        path: ../../dist/labrys-aarch64
+        dest-filename: labrys
+        only-arches: [aarch64]
+      - type: file
+        path: ../../assets/labrys.desktop
+      - type: file
+        path: ../../assets/brand/labrys.svg
+      - type: file
+        path: ../linux/io.github.hanna.Labrys.metainfo.xml
