@@ -204,6 +204,7 @@ pub struct IconEditorModal {
     recents: Vec<IconConfig>,
     saving: bool,
     on_saved: OnSaved,
+    bg_scroll: gpui::ScrollHandle,
 }
 
 impl IconEditorModal {
@@ -226,7 +227,7 @@ impl IconEditorModal {
             }
         })
         .detach();
-        Self { background, symbol, recents: Vec::new(), saving: false, on_saved: Rc::new(on_saved) }
+        Self { background, symbol, recents: Vec::new(), saving: false, on_saved: Rc::new(on_saved), bg_scroll: gpui::ScrollHandle::new() }
     }
 
     fn config(&self) -> IconConfig {
@@ -424,6 +425,9 @@ impl Render for IconEditorModal {
             );
         }
 
+        let bg_scroll = self.bg_scroll.clone();
+        let wheel_scroll = bg_scroll.clone();
+        let wheel_last = Rc::new(std::cell::Cell::new(bg_scroll.offset().x));
         let content = div()
             .id("icon-editor-content")
             .flex_1()
@@ -444,13 +448,26 @@ impl Render for IconEditorModal {
                             .child("Background"),
                     )
                     .child(
+                        // `onBackgroundWheel`: the row turns the wheel into horizontal scrolling
+                        // and keeps it from also scrolling the editor while it can still move.
                         div()
-                            .id("icon-bg-scroll")
-                            .flex()
-                            .gap(px(10.))
-                            .pb(px(8.))
-                            .overflow_x_scroll()
-                            .children(backgrounds),
+                            .id("icon-bg-wheel")
+                            .on_scroll(move |_, _, cx| {
+                                let now = wheel_scroll.offset().x;
+                                if wheel_last.replace(now) != now {
+                                    cx.stop_propagation();
+                                }
+                            })
+                            .child(
+                                div()
+                                    .id("icon-bg-scroll")
+                                    .flex()
+                                    .gap(px(10.))
+                                    .pb(px(8.))
+                                    .overflow_x_scroll()
+                                    .track_scroll(&bg_scroll)
+                                    .children(backgrounds),
+                            ),
                     ),
             )
             .child(
