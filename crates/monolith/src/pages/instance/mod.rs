@@ -148,7 +148,7 @@ impl InstancePage {
                 Crumb::new(meta.instance.name.clone())
                     .avatar(AvatarSource::from_icon(meta.instance.icon_path.as_deref())),
             ],
-            None => vec![Crumb::new("Loading...")],
+            None => vec![Crumb::new(fl!("profile-details-label-loading-github-profile"))],
         }
     }
 
@@ -158,23 +158,23 @@ impl InstancePage {
     }
 
     /// The tabs shown on instance pages, per the app's "show … tab" settings.
-    fn visible_tabs(store: &Store, id: &str, can_share: bool) -> Vec<(InstanceTab, &'static str, &'static str)> {
+    fn visible_tabs(store: &Store, id: &str, can_share: bool) -> Vec<(InstanceTab, String, &'static str)> {
         let (files, screenshots, worlds) = store
             .settings
             .as_ref()
             .map(|s| (s.show_files_tab_in_instances, s.show_screenshots_tab_in_instances, s.show_worlds_tab_in_instances))
             .unwrap_or((true, false, true));
-        let mut tabs = vec![(InstanceTab::Content, "Content", "boxes")];
+        let mut tabs = vec![(InstanceTab::Content, fl!("app-instance-tab-content"), "boxes")];
         if files {
-            tabs.push((InstanceTab::Files, "Files", "folder-open"));
+            tabs.push((InstanceTab::Files, fl!("app-instance-tab-files"), "folder-open"));
         }
         if screenshots {
-            tabs.push((InstanceTab::Screenshots, "Screenshots", "image"));
+            tabs.push((InstanceTab::Screenshots, fl!("app-instance-tab-screenshots"), "image"));
         }
         if worlds {
-            tabs.push((InstanceTab::Worlds, "Quickplay", "play"));
+            tabs.push((InstanceTab::Worlds, fl!("app-instance-tab-quickplay"), "play"));
         }
-        tabs.push((InstanceTab::Logs, "Logs", "terminal-square"));
+        tabs.push((InstanceTab::Logs, fl!("app-instance-tab-logs"), "terminal-square"));
         // The original shows Share to owners of local or owned shared instances, never for server projects.
         let shareable = store.instance(id).is_some_and(|meta| {
             !meta.quarantined
@@ -186,7 +186,7 @@ impl InstancePage {
                 )
         });
         if can_share && shareable {
-            tabs.push((InstanceTab::Share, "Share", "user-plus"));
+            tabs.push((InstanceTab::Share, fl!("app-instance-tab-share"), "user-plus"));
         }
         tabs
     }
@@ -335,7 +335,7 @@ impl Render for InstancePage {
             replace_route(Route::Instance { id: id.clone(), tab }, cx);
         });
         for (_, label, icon) in &tabs {
-            nav = nav.tab(*label, Some(icon));
+            nav = nav.tab(label.clone(), Some(icon));
         }
 
         let fill = self.tab == InstanceTab::Logs;
@@ -542,7 +542,7 @@ pub struct MinecraftRequiredModal;
 impl Render for MinecraftRequiredModal {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = cx.theme();
-        ModalFrame::new("Minecraft required").width(px(544.)).child(
+        ModalFrame::new(fl!("minecraft-required-header")).width(px(544.)).child(
             div()
                 .flex()
                 .flex_col()
@@ -558,10 +558,10 @@ impl Render for MinecraftRequiredModal {
                                 .line_height(px(28.))
                                 .font_weight(gpui::FontWeight::SEMIBOLD)
                                 .text_color(t.contrast)
-                                .child("Sign in to a Microsoft account"),
+                                .child(fl!("minecraft-required-description-header")),
                         )
                         .child(div().text_color(t.secondary).child(
-                            "You need a Microsoft account that owns Minecraft before you can launch and play.",
+                            fl!("minecraft-required-description"),
                         )),
                 )
                 .child(
@@ -571,7 +571,7 @@ impl Render for MinecraftRequiredModal {
                         .child(
                             div().flex_1().child(
                                 Button::new("mc-required-support")
-                                    .label("Get support")
+                                    .label(fl!("minecraft-required-get-support"))
                                     .icon("messages-square")
                                     .full_width()
                                     .on_click(|_, _, _| {
@@ -582,7 +582,7 @@ impl Render for MinecraftRequiredModal {
                         .child(
                             div().flex_1().child(
                                 Button::new("mc-required-sign-in")
-                                    .label("Sign in to Microsoft")
+                                    .label(fl!("minecraft-required-sign-in"))
                                     .kind(ButtonKind::Colored(crate::ui::ButtonColor::Brand))
                                     .full_width()
                                     .on_click(|_, window, cx| {
@@ -599,7 +599,7 @@ impl Render for MinecraftRequiredModal {
                         .gap(px(4.))
                         .text_size(px(14.))
                         .text_color(t.secondary)
-                        .child("Don’t have an account?")
+                        .child(fl!("minecraft-required-dont-have-account"))
                         .child(
                             div()
                                 .id("mc-required-get")
@@ -609,7 +609,7 @@ impl Render for MinecraftRequiredModal {
                                 .on_click(|_, _, _| {
                                     let _ = open::that_detached("https://www.minecraft.net/store/minecraft-java-bedrock-edition-pc");
                                 })
-                                .child("Get Minecraft"),
+                                .child(fl!("minecraft-required-get-minecraft")),
                         ),
                 ),
         )
@@ -636,7 +636,7 @@ impl Render for ErrorModal {
             .actions(
                 div().flex().justify_end().child(
                     Button::new("error-close")
-                        .label("Close")
+                        .label(fl!("button-close"))
                         .icon("x")
                         .kind(ButtonKind::Base)
                         .on_click(|_, _, cx| close_modal(cx)),

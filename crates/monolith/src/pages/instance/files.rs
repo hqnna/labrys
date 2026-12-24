@@ -92,7 +92,7 @@ pub(crate) fn format_bytes(bytes: u64) -> String {
 /// `useFormatDateTime({ year: '2-digit', month: '2-digit', day: '2-digit', hour, minute })`.
 pub(super) fn format_time(secs: u64) -> String {
     chrono::DateTime::from_timestamp(secs as i64, 0)
-        .map(|t| t.with_timezone(&chrono::Local).format("%m/%d/%y, %-I:%M %p").to_string())
+        .map(|t| crate::i18n::format_date(t, crate::i18n::DateStyle::ShortWithTime))
         .unwrap_or_default()
 }
 
@@ -158,7 +158,7 @@ pub struct FilesTab {
 
 impl FilesTab {
     pub fn new(id: String, cx: &mut Context<Self>) -> Self {
-        let search = cx.new(|cx| TextInput::new("Search files", cx));
+        let search = cx.new(|cx| TextInput::new(fl!("files-navbar-search-files"), cx));
         cx.subscribe(&search, |_, _, event: &InputEvent, cx| {
             if matches!(event, InputEvent::Changed) {
                 cx.notify();
@@ -369,7 +369,7 @@ impl FilesTab {
                     }
                     Err(error) => {
                         this.editor = None;
-                        super::show_error("Failed to open file", &error, cx);
+                        super::show_error(&fl!("files-editor-failed-to-open-title"), &error, cx);
                     }
                 }
                 cx.notify();
@@ -400,7 +400,7 @@ impl FilesTab {
                             editor.original = saved;
                         }
                     }
-                    Err(error) => super::show_error("Save failed", &error, cx),
+                    Err(error) => super::show_error(&fl!("files-editor-save-failed-title"), &error, cx),
                 }
                 cx.notify();
             })
@@ -422,8 +422,8 @@ impl FilesTab {
             cx.notify();
             return;
         }
-        let query = cx.new(|cx| TextInput::new("Find", cx));
-        let replace = cx.new(|cx| TextInput::new("Replace", cx));
+        let query = cx.new(|cx| TextInput::new(fl!("files-editor-find-in-file"), cx));
+        let replace = cx.new(|cx| TextInput::new(fl!("files-editor-replace-in-file"), cx));
         cx.subscribe(&query, |this, _, event: &InputEvent, cx| match event {
             InputEvent::Changed => {
                 if let Some(find) = this.editor.as_mut().and_then(|e| e.find.as_mut()) {
@@ -550,7 +550,7 @@ impl FilesTab {
             files: true,
             directories: false,
             multiple: true,
-            prompt: Some("Upload files".into()),
+            prompt: Some(fl!("button-upload-files").into()),
         });
         cx.spawn(async move |this, cx| {
             if let Ok(Ok(Some(paths))) = receiver.await {
@@ -584,7 +584,7 @@ impl FilesTab {
                         this.uploading = Some((i + 1, total));
                         cx.notify();
                         if let Err(error) = &result {
-                            super::show_error("Upload failed", error, cx);
+                            super::show_error(&fl!("label-upload-failed"), error, cx);
                         }
                         result.is_err()
                     })
@@ -611,7 +611,7 @@ impl FilesTab {
                     crate::backend::run(async move { theseus::instance::save_instance_file_as(&id, &path, &destination).await })
                         .await;
                 if let Err(error) = result {
-                    cx.update(|cx| super::show_error("Download failed", &error, cx));
+                    cx.update(|cx| super::show_error(&fl!("label-download-failed"), &error, cx));
                 }
             }
         })
@@ -634,7 +634,7 @@ impl FilesTab {
                     let view = cx.new(|_| ExtractConflictModal { conflicts, path: item.path.clone(), tab: weak.clone() });
                     open_modal(view, cx);
                 }
-                Err(error) => super::show_error("Extract failed", &error, cx),
+                Err(error) => super::show_error(&fl!("label-extract-failed"), &error, cx),
             });
         })
         .detach();
@@ -652,20 +652,20 @@ impl FilesTab {
         let read_only = self.is_read_only(&item.path) || self.is_read_only(&self.path);
         let (name, full_text, reveal) = (item.name.clone(), full.to_string_lossy().into_owned(), full.clone());
         let mut items = vec![
-            MenuItem::new("Copy filename", move |_, cx| cx.write_to_clipboard(ClipboardItem::new_string(name.clone())))
+            MenuItem::new(fl!("button-copy-filename"), move |_, cx| cx.write_to_clipboard(ClipboardItem::new_string(name.clone())))
                 .icon("clipboard-copy"),
-            MenuItem::new("Copy full path", move |_, cx| {
+            MenuItem::new(fl!("button-copy-full-path"), move |_, cx| {
                 cx.write_to_clipboard(ClipboardItem::new_string(full_text.clone()))
             })
             .icon("clipboard-copy"),
-            MenuItem::new("Open in folder", move |_, cx| cx.reveal_path(&reveal)).icon("folder-open"),
+            MenuItem::new(fl!("button-open-in-folder"), move |_, cx| cx.reveal_path(&reveal)).icon("folder-open"),
             MenuItem::Divider,
         ];
         let disabled = |m: MenuItem| if read_only { m.disabled(true) } else { m };
         if extension(&item.name) == "zip" && !item.is_dir {
             let (weak, it) = (weak.clone(), item.clone());
             items.push(disabled(
-                MenuItem::new("Extract", move |_, cx| {
+                MenuItem::new(fl!("button-extract"), move |_, cx| {
                     let _ = weak.update(cx, |this, cx| this.extract(it.clone(), cx));
                 })
                 .icon("package-open"),
@@ -674,17 +674,17 @@ impl FilesTab {
         }
         let (w, it) = (weak.clone(), item.clone());
         items.push(disabled(
-            MenuItem::new("Rename", move |_, cx| NameModal::rename(it.clone(), w.clone(), cx)).icon("edit"),
+            MenuItem::new(fl!("servers-backups-history-rename"), move |_, cx| NameModal::rename(it.clone(), w.clone(), cx)).icon("edit"),
         ));
         let (w, it, current) = (weak.clone(), item.clone(), self.path.clone());
         items.push(disabled(
-            MenuItem::new("Move", move |_, cx| MoveModal::open(it.clone(), current.clone(), w.clone(), cx))
+            MenuItem::new(fl!("button-move"), move |_, cx| MoveModal::open(it.clone(), current.clone(), w.clone(), cx))
                 .icon("right-arrow"),
         ));
         if !item.is_dir {
             let (w, it) = (weak.clone(), item.clone());
             items.push(
-                MenuItem::new("Save as...", move |_, cx| {
+                MenuItem::new(fl!("instance-files-save-as"), move |_, cx| {
                     let _ = w.update(cx, |this, cx| this.save_as(&it, cx));
                 })
                 .icon("download"),
@@ -692,7 +692,7 @@ impl FilesTab {
         }
         let (w, it) = (weak, item.clone());
         items.push(disabled(
-            MenuItem::new("Delete", move |_, cx| DeleteModal::open(vec![it.clone()], w.clone(), cx))
+            MenuItem::new(fl!("app-library-instance-action-delete"), move |_, cx| DeleteModal::open(vec![it.clone()], w.clone(), cx))
                 .icon("trash")
                 .tone(|t| t.red),
         ));
@@ -752,7 +752,7 @@ impl FilesTab {
         let actions: AnyElement = match editing {
             None => super::split_button(
                 Button::new("files-upload")
-                    .label("Upload files")
+                    .label(fl!("button-upload-files"))
                     .icon("upload")
                     .kind(ButtonKind::Colored(ButtonColor::Brand))
                     .size(ButtonSize::Lg)
@@ -760,7 +760,7 @@ impl FilesTab {
                     .on_click(cx.listener(|this, _, _, cx| this.pick_upload(cx))),
                 Button::new("files-upload-more")
                     .icon("chevron-down")
-                    .tooltip("More ways to add files")
+                    .tooltip(fl!("files-navbar-more-create-options"))
                     .kind(ButtonKind::Colored(ButtonColor::Brand))
                     .size(ButtonSize::Lg)
                     .disabled(busy)
@@ -770,8 +770,8 @@ impl FilesTab {
                             event.position(),
                             Anchor::TopRight,
                             vec![
-                                MenuItem::new("New file", move |_, cx| NameModal::create(false, a.clone(), cx)).icon("box"),
-                                MenuItem::new("New folder", move |_, cx| NameModal::create(true, b.clone(), cx))
+                                MenuItem::new(fl!("files-navbar-new-file"), move |_, cx| NameModal::create(false, a.clone(), cx)).icon("box"),
+                                MenuItem::new(fl!("files-navbar-new-folder"), move |_, cx| NameModal::create(true, b.clone(), cx))
                                     .icon("folder-open"),
                             ],
                             cx,
@@ -781,7 +781,7 @@ impl FilesTab {
             .ml_auto()
             .flex_none()
             .into_any_element(),
-            Some((_, false, find_open)) => Button::icon_button("files-find", "search", "Find in file")
+            Some((_, false, find_open)) => Button::icon_button("files-find", "search", &fl!("files-navbar-find-in-file"))
                 .kind(if find_open { ButtonKind::Colored(ButtonColor::Brand) } else { ButtonKind::Quiet(None) })
                 .on_click(cx.listener(|this, _, window, cx| this.toggle_find(window, cx)))
                 .into_any_element(),
@@ -814,7 +814,7 @@ impl FilesTab {
                                     .bg(t.surface_4)
                                     .cursor_pointer()
                                     .hover(|s| s.bg(t.hover(t.surface_4)))
-                                    .tooltip_text("Back to home")
+                                    .tooltip_text(fl!("files-navbar-back-to-home"))
                                     .on_click(cx.listener(|this, _, window, cx| this.navigate(String::new(), window, cx)))
                                     .child(icon_sized("home", px(20.), t.contrast)),
                             )
@@ -831,7 +831,7 @@ impl FilesTab {
                         .gap(px(8.))
                         .child(div().flex_1().child(InputFrame::new(&self.search).icon("search").medium()))
                         .child(
-                            Button::icon_button("files-refresh", "refresh-cw", if self.refreshing { "Refreshing" } else { "Refresh" })
+                            Button::icon_button("files-refresh", "refresh-cw", &if self.refreshing { "Refreshing".to_string() } else { fl!("button-refresh") })
                                 .kind(ButtonKind::Outlined(None))
                                 .size(ButtonSize::Lg)
                                 .circular(true)
@@ -921,7 +921,7 @@ impl FilesTab {
                     .text_right()
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(t.secondary)
-                    .child("Actions"),
+                    .child(fl!("app-java-detection-columns-actions")),
             );
 
         let count = items.len();
@@ -1024,7 +1024,7 @@ impl FilesTab {
                     })
                     .child(
                         div().min_w(px(51.)).flex_none().when(wide, |el| el.ml(px(32.))).flex().justify_end().child(
-                            Button::icon_button(SharedString::from(format!("file-actions-{index}")), "more-horizontal", "Actions")
+                            Button::icon_button(SharedString::from(format!("file-actions-{index}")), "more-horizontal", &fl!("app-java-detection-columns-actions"))
                                 .kind(ButtonKind::Quiet(None))
                                 .circular(true)
                                 .on_click(cx.listener(move |this, event: &gpui::ClickEvent, _, cx| {
@@ -1050,13 +1050,13 @@ impl FilesTab {
                 .bg(t.surface_2)
                 .rounded_b(px(19.))
                 .child(icon_sized("folder-open", px(48.), t.secondary))
-                .child(div().text_size(px(20.)).font_weight(FontWeight::SEMIBOLD).text_color(t.contrast).child("Unable to load files"))
-                .child(div().text_color(t.secondary).child("The folder may not exist."))
+                .child(div().text_size(px(20.)).font_weight(FontWeight::SEMIBOLD).text_color(t.contrast).child(fl!("files-layout-error-title")))
+                .child(div().text_color(t.secondary).child(fl!("files-layout-error-message")))
                 .child(
                     div()
                         .flex()
                         .gap(px(8.))
-                        .child(Button::new("files-retry").label("Retry").icon("refresh-cw").on_click(cx.listener(|this, _, _, cx| this.reload(cx))))
+                        .child(Button::new("files-retry").label(fl!("app-settings-synced-options-game-settings-retry")).icon("refresh-cw").on_click(cx.listener(|this, _, _, cx| this.reload(cx))))
                         .child(
                             Button::new("files-go-home")
                                 .label("Go home")
@@ -1077,8 +1077,8 @@ impl FilesTab {
                 .bg(t.surface_2)
                 .rounded_b(px(19.))
                 .child(icon_sized("folder-open", px(72.), t.base))
-                .child(div().mt(px(16.)).child(crate::ui::heading("This folder is empty", cx)))
-                .child(div().text_color(t.base).child("There are no files or folders."))
+                .child(div().mt(px(16.)).child(crate::ui::heading(fl!("files-layout-empty-folder-title"), cx)))
+                .child(div().text_color(t.base).child(fl!("files-layout-empty-folder-description")))
                 .into_any_element()
         } else {
             div().flex().flex_col().children(rows).into_any_element()
@@ -1116,7 +1116,7 @@ impl FilesTab {
                 .bg(t.surface_2)
                 .child(img(path.clone()).max_w_full().max_h_full().object_fit(gpui::ObjectFit::Contain).with_fallback({
                     let color = t.secondary;
-                    move || div().text_color(color).child("Failed to load image").into_any_element()
+                    move || div().text_color(color).child(fl!("files-image_viewer-load_failed")).into_any_element()
                 }))
                 .into_any_element()
         } else if editor.loading {
@@ -1128,7 +1128,7 @@ impl FilesTab {
             let status = if !find.matches.is_empty() {
                 format!("{} of {}", find.current + 1, find.matches.len())
             } else if !find.query.read(cx).text().is_empty() {
-                "No results".into()
+                fl!("files-editor-find-no-results").into()
             } else {
                 String::new()
             };
@@ -1152,7 +1152,7 @@ impl FilesTab {
                         .items_center()
                         .gap(px(4.))
                         .child(
-                            Button::icon_button("find-toggle-replace", if find.replace_open { "chevron-down" } else { "chevron-right" }, "Toggle replace")
+                            Button::icon_button("find-toggle-replace", if find.replace_open { "chevron-down" } else { "chevron-right" }, &fl!("files-editor-find-toggle-replace"))
                                 .kind(ButtonKind::Quiet(None))
                                 .disabled(editor.read_only)
                                 .on_click(cx.listener(|this, _, _, cx| {
@@ -1165,20 +1165,20 @@ impl FilesTab {
                         .child(div().w(px(176.)).child(InputFrame::new(&find.query).small()))
                         .child(div().min_w(px(96.)).px(px(4.)).text_size(px(14.)).text_color(t.secondary).child(status))
                         .child(
-                            Button::icon_button("find-prev", "chevron-up", "Previous match")
+                            Button::icon_button("find-prev", "chevron-up", &fl!("files-editor-find-previous-match"))
                                 .kind(ButtonKind::Quiet(None))
                                 .disabled(none)
                                 .on_click(cx.listener(|this, _, _, cx| this.step_find(-1, cx))),
                         )
                         .child(
-                            Button::icon_button("find-next", "chevron-down", "Next match")
+                            Button::icon_button("find-next", "chevron-down", &fl!("files-editor-find-next-match"))
                                 .kind(ButtonKind::Quiet(None))
                                 .disabled(none)
                                 .on_click(cx.listener(|this, _, _, cx| this.step_find(1, cx))),
                         )
                         .child(div().mx(px(2.)).w(px(1.)).h(px(16.)).bg(t.surface_5))
                         .child(
-                            Button::icon_button("find-close", "x", "Close")
+                            Button::icon_button("find-close", "x", &fl!("image-viewer-close"))
                                 .kind(ButtonKind::Quiet(None))
                                 .on_click(cx.listener(|this, _, window, cx| this.toggle_find(window, cx))),
                         ),
@@ -1193,7 +1193,7 @@ impl FilesTab {
                             .child(div().w(px(176.)).child(InputFrame::new(&find.replace).small()))
                             .child(
                                 Button::new("find-replace")
-                                    .label("Replace")
+                                    .label(fl!("files-editor-replace-in-file"))
                                     .kind(ButtonKind::Outlined(None))
                                     .size(ButtonSize::Sm)
                                     .disabled(none || editor.read_only)
@@ -1201,7 +1201,7 @@ impl FilesTab {
                             )
                             .child(
                                 Button::new("find-replace-all")
-                                    .label("Replace All")
+                                    .label(fl!("files-editor-replace-all"))
                                     .kind(ButtonKind::Outlined(None))
                                     .size(ButtonSize::Sm)
                                     .disabled(none || editor.read_only)
@@ -1234,7 +1234,7 @@ impl FilesTab {
                     .px(px(8.))
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(t.contrast)
-                    .child("You have unsaved changes.")
+                    .child(fl!("files-layout-unsaved-changes"))
                     .into_any_element(),
                 div()
                     .ml_auto()
@@ -1242,14 +1242,14 @@ impl FilesTab {
                     .gap(px(8.))
                     .child(
                         Button::new("files-reset")
-                            .label("Reset")
+                            .label(fl!("profile-restrict-user-reset-button"))
                             .icon("history")
                             .kind(ButtonKind::Quiet(None))
                             .on_click(cx.listener(|this, _, _, cx| this.revert(cx))),
                     )
                     .child(
                         Button::new("files-save")
-                            .label("Save")
+                            .label(fl!("sharing-invite-players-modal-save-button"))
                             .icon("save")
                             .kind(ButtonKind::Colored(ButtonColor::Brand))
                             .disabled(self.editor.as_ref().is_some_and(|e| e.read_only))
@@ -1290,7 +1290,7 @@ impl FilesTab {
                 .child(div().mx(px(4.)).w(px(1.)).h(px(24.)).bg(t.surface_5))
                 .child(
                     Button::new("files-clear")
-                        .label("Clear")
+                        .label(fl!("time-frame-picker-clear-range"))
                         .kind(ButtonKind::Quiet(None))
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.selected.clear();
@@ -1302,7 +1302,7 @@ impl FilesTab {
                 .ml_auto()
                 .child(
                     Button::new("files-bulk-delete")
-                        .label("Delete")
+                        .label(fl!("app-library-instance-action-delete"))
                         .icon("trash")
                         .kind(ButtonKind::Quiet(Some(ButtonColor::Red)))
                         .disabled(read_only)
@@ -1422,7 +1422,7 @@ impl NameModal {
         Self::open(
             format!("Create a {kind}"),
             "Name",
-            if dir { "e.g. my-folder" } else { "e.g. config.yml" },
+            &if dir { fl!("files-create-modal-placeholder-directory") } else { fl!("files-create-modal-placeholder-file") },
             "",
             (format!("Create {kind}"), "plus"),
             dir,
@@ -1440,7 +1440,7 @@ impl NameModal {
             "New name",
             "",
             &item.name.clone(),
-            ("Rename".into(), "edit"),
+            (fl!("servers-backups-history-rename").into(), "edit"),
             dir,
             move |name, cx| {
                 let item = item.clone();
@@ -1450,16 +1450,16 @@ impl NameModal {
         );
     }
 
-    fn error(&self, cx: &App) -> Option<&'static str> {
+    fn error(&self, cx: &App) -> Option<String> {
         let name = self.input.read(cx).text();
         let allowed = |c: char| c.is_ascii_alphanumeric() || c == '-' || c == '_' || c.is_whitespace() || (!self.dir && c == '.');
         if name.is_empty() {
-            Some("Name is required.")
+            Some(fl!("files-validation-name-required"))
         } else if !name.chars().all(allowed) {
             Some(if self.dir {
-                "Name must contain only alphanumeric characters, dashes, underscores, or spaces."
+                fl!("files-validation-name-invalid-directory")
             } else {
-                "Name must contain only alphanumeric characters, dashes, underscores, dots, or spaces."
+                fl!("files-validation-name-invalid-file")
             })
         } else {
             None
@@ -1496,7 +1496,7 @@ impl Render for NameModal {
                     .min_w(px(400.))
                     .child(div().font_weight(FontWeight::SEMIBOLD).text_color(t.contrast).child(self.label))
                     .child(InputFrame::new(&self.input))
-                    .when_some(error, |el, e| el.child(div().text_size(px(14.)).text_color(t.red).child(e))),
+                    .when_some(error.clone(), |el, e| el.child(div().text_size(px(14.)).text_color(t.red).child(e))),
             )
             .actions(
                 div()
@@ -1505,7 +1505,7 @@ impl Render for NameModal {
                     .gap(px(8.))
                     .child(
                         Button::new("name-cancel")
-                            .label("Cancel")
+                            .label(fl!("app-instance-add-server-cancel"))
                             .icon("x")
                             .kind(ButtonKind::Outlined(None))
                             .on_click(|_, _, cx| close_modal(cx)),
@@ -1534,7 +1534,7 @@ struct MoveModal {
 impl MoveModal {
     fn open(item: FileItem, current: String, tab: gpui::WeakEntity<FilesTab>, cx: &mut App) {
         let view = cx.new(|cx| {
-            let input = cx.new(|cx| TextInput::new("e.g. /my-folder", cx));
+            let input = cx.new(|cx| TextInput::new(fl!("files-move-modal-destination-placeholder"), cx));
             cx.subscribe(&input, |this: &mut Self, _, event: &InputEvent, cx| {
                 if matches!(event, InputEvent::Submit) {
                     this.submit(cx);
@@ -1575,7 +1575,7 @@ impl Render for MoveModal {
                             .flex()
                             .flex_col()
                             .gap(px(4.))
-                            .child(div().font_weight(FontWeight::SEMIBOLD).text_color(t.contrast).child("Current location"))
+                            .child(div().font_weight(FontWeight::SEMIBOLD).text_color(t.contrast).child(fl!("files-move-modal-current-location")))
                             .child(div().text_color(t.secondary).child(location)),
                     )
                     .child(
@@ -1583,7 +1583,7 @@ impl Render for MoveModal {
                             .flex()
                             .flex_col()
                             .gap(px(8.))
-                            .child(div().font_weight(FontWeight::SEMIBOLD).text_color(t.contrast).child("Destination path"))
+                            .child(div().font_weight(FontWeight::SEMIBOLD).text_color(t.contrast).child(fl!("files-move-modal-destination-path")))
                             .child(InputFrame::new(&self.input)),
                     ),
             )
@@ -1594,14 +1594,14 @@ impl Render for MoveModal {
                     .gap(px(8.))
                     .child(
                         Button::new("move-cancel")
-                            .label("Cancel")
+                            .label(fl!("app-instance-add-server-cancel"))
                             .icon("x")
                             .kind(ButtonKind::Outlined(None))
                             .on_click(|_, _, cx| close_modal(cx)),
                     )
                     .child(
                         Button::new("move-submit")
-                            .label("Move")
+                            .label(fl!("button-move"))
                             .icon("right-arrow")
                             .kind(ButtonKind::Colored(ButtonColor::Brand))
                             .on_click(cx.listener(|this, _, _, cx| this.submit(cx))),
@@ -1632,17 +1632,17 @@ impl Render for DeleteModal {
             [item] => (
                 format!("Deleting \"{}\"", item.name),
                 if item.is_dir {
-                    "This folder and all its contents will be permanently deleted. This action cannot be undone."
+                    fl!("files-delete-modal-warning-folder")
                 } else {
-                    "This file will be permanently deleted. This action cannot be undone."
+                    fl!("files-delete-modal-warning-file")
                 },
             ),
             items => (
                 format!("Deleting {} items", items.len()),
-                "These items will be permanently deleted. This action cannot be undone.",
+                "These items will be permanently deleted. This action cannot be undone.".to_string(),
             ),
         };
-        ModalFrame::new("Delete file")
+        ModalFrame::new(fl!("files-delete-modal-header"))
             .width(px(500.))
             .child(div().min_w(px(400.)).child(Admonition::new(AdmonitionKind::Critical).header(header).child(warning)))
             .actions(
@@ -1652,14 +1652,14 @@ impl Render for DeleteModal {
                     .gap(px(8.))
                     .child(
                         Button::new("delete-cancel")
-                            .label("Cancel")
+                            .label(fl!("app-instance-add-server-cancel"))
                             .icon("x")
                             .kind(ButtonKind::Outlined(None))
                             .on_click(|_, _, cx| close_modal(cx)),
                     )
                     .child(
                         Button::new("delete-confirm")
-                            .label("Delete")
+                            .label(fl!("app-library-instance-action-delete"))
                             .icon("trash")
                             .kind(ButtonKind::Colored(ButtonColor::Red))
                             .on_click(cx_listener_delete(self.items.clone(), self.tab.clone())),
@@ -1694,7 +1694,7 @@ impl UnsavedChangesModal {
 impl Render for UnsavedChangesModal {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = cx.theme().clone();
-        ModalFrame::new("Unsaved changes")
+        ModalFrame::new(fl!("files-unsaved-changes-modal-header"))
             .width(px(500.))
             .child(div().text_color(t.secondary).child("You have unsaved changes. Do you want to save them before leaving?"))
             .actions(
@@ -1704,14 +1704,14 @@ impl Render for UnsavedChangesModal {
                     .gap(px(8.))
                     .child(
                         Button::new("unsaved-cancel")
-                            .label("Cancel")
+                            .label(fl!("app-instance-add-server-cancel"))
                             .icon("x")
                             .kind(ButtonKind::Outlined(None))
                             .on_click(|_, _, cx| close_modal(cx)),
                     )
                     .child(
                         Button::new("unsaved-discard")
-                            .label("Discard")
+                            .label(fl!("files-unsaved-changes-modal-discard"))
                             .icon("trash")
                             .kind(ButtonKind::Colored(ButtonColor::Red))
                             .on_click(cx.listener(|this, _, window, cx| {
@@ -1721,7 +1721,7 @@ impl Render for UnsavedChangesModal {
                     )
                     .child(
                         Button::new("unsaved-save")
-                            .label("Save")
+                            .label(fl!("sharing-invite-players-modal-save-button"))
                             .icon("save")
                             .kind(ButtonKind::Colored(ButtonColor::Green))
                             .on_click(cx.listener(|this, _, window, cx| {
@@ -1745,7 +1745,7 @@ impl Render for ExtractConflictModal {
         let t = cx.theme().clone();
         let shown: Vec<String> = self.conflicts.iter().take(50).cloned().collect();
         let more = self.conflicts.len().saturating_sub(shown.len());
-        ModalFrame::new("Extract summary")
+        ModalFrame::new(fl!("files-conflict-modal-header"))
             .width(px(560.))
             .child(
                 div()
@@ -1754,7 +1754,7 @@ impl Render for ExtractConflictModal {
                     .gap(px(12.))
                     .child(
                         Admonition::new(AdmonitionKind::Warning)
-                            .header("Files will be overwritten")
+                            .header(fl!("files-conflict-modal-warning-header"))
                             .child(format!("{} file(s) already exist and will be replaced.", self.conflicts.len())),
                     )
                     .child(
@@ -1779,7 +1779,7 @@ impl Render for ExtractConflictModal {
                     .gap(px(8.))
                     .child(
                         Button::new("extract-cancel")
-                            .label("Cancel")
+                            .label(fl!("app-instance-add-server-cancel"))
                             .icon("x")
                             .kind(ButtonKind::Outlined(None))
                             .on_click(|_, _, cx| close_modal(cx)),

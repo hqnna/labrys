@@ -24,7 +24,7 @@ use crate::theme::ActiveTheme as _;
 use crate::ui::{
     Avatar, AvatarSource, Button, ButtonColor, ButtonKind, ButtonSize, InputEvent, InputFrame,
     MenuItem, Pagination, TabsStyle, TagItem, TextInput, TextSize as _, TooltipExt as _, compact_number,
-    icon_sized, loader_label, open_menu, relative_time, sort_tags_for_display, spinner, thousands,
+    icon_sized, loader_label, open_menu, relative_time, sort_tags_for_display, spinner,
 };
 
 const SORTS: [(&str, &str); 5] = [
@@ -46,16 +46,8 @@ const PROJECT_TYPES: [(&str, &str); 6] = [
     ("server", "Servers"),
 ];
 
-fn sentence_plural(project_type: &str) -> &'static str {
-    match project_type {
-        "modpack" => "modpacks",
-        "mod" => "mods",
-        "resourcepack" => "resource packs",
-        "datapack" => "data packs",
-        "shader" => "shaders",
-        "server" => "servers",
-        _ => "projects",
-    }
+fn sentence_plural(project_type: &str) -> String {
+    crate::i18n::project_type_sentence(project_type, 2)
 }
 
 /// A category the next Browse page starts filtered by (the project page's category tags).
@@ -102,7 +94,7 @@ impl BrowsePage {
             Route::Browse { project_type, instance } => (project_type.to_string(), instance.clone()),
             _ => ("modpack".into(), None),
         };
-        let search = cx.new(|cx| TextInput::new(format!("Search {}...", sentence_plural(&project_type)), cx));
+        let search = cx.new(|cx| TextInput::new(fl!("browse-search-placeholder", projectType = sentence_plural(&project_type)), cx));
         cx.subscribe(&search, |this, _, event: &InputEvent, cx| {
             if matches!(event, InputEvent::Changed) {
                 this.page = 1;
@@ -110,9 +102,9 @@ impl BrowsePage {
             }
         })
         .detach();
-        let version_search = cx.new(|cx| TextInput::new("Search...", cx));
+        let version_search = cx.new(|cx| TextInput::new(fl!("search-filter-option-search-placeholder"), cx));
         cx.subscribe(&version_search, |_, _, _: &InputEvent, cx| cx.notify()).detach();
-        let dep_search = cx.new(|cx| TextInput::new("Search content...", cx));
+        let dep_search = cx.new(|cx| TextInput::new(fl!("version-section-content-search-placeholder"), cx));
         cx.subscribe(&dep_search, |this, _, event: &InputEvent, cx| {
             if matches!(event, InputEvent::Changed) {
                 this.search_dependencies(cx);
@@ -199,12 +191,12 @@ impl BrowsePage {
     }
 
     fn update_placeholders(&mut self, cx: &mut Context<Self>) {
-        let placeholder = format!("Search {}...", sentence_plural(&self.project_type));
+        let placeholder = fl!("browse-search-placeholder", projectType = sentence_plural(&self.project_type));
         self.search.update(cx, |input, cx| {
             input.set_placeholder(placeholder);
             cx.notify();
         });
-        let dep = if self.project_type == "modpack" { "Search content..." } else { "Search for a project..." };
+        let dep = if self.project_type == "modpack" { fl!("version-section-content-search-placeholder") } else { fl!("search-filter-dependent_project-search_placeholder") };
         self.dep_search.update(cx, |input, cx| {
             input.set_placeholder(dep);
             cx.notify();
@@ -229,7 +221,11 @@ impl BrowsePage {
     }
 
     pub fn breadcrumbs(&self, cx: &App) -> Vec<Crumb> {
-        let label = format!("Discover {}", sentence_plural(&self.project_type));
+        let label = if self.project_type == "server" {
+            fl!("app-browse-discover-servers")
+        } else {
+            fl!("app-browse-discover-project-type", projectType = sentence_plural(&self.project_type))
+        };
         match self.instance.as_ref().and_then(|id| self.store.read(cx).instance(id).cloned()) {
             Some(meta) => vec![
                 Crumb::new("Home").icon("play").to(Route::Home),
@@ -550,8 +546,17 @@ impl BrowsePage {
                 }
             },
         );
-        for (_, label) in &tabs {
-            tab_bar = tab_bar.tab(*label, None);
+        for (id, _) in &tabs {
+            let label = match *id {
+                "modpack" => fl!("app-browse-project-type-modpacks"),
+                "mod" => fl!("app-browse-project-type-mods"),
+                "resourcepack" => fl!("app-browse-project-type-resource-packs"),
+                "datapack" => fl!("app-browse-project-type-data-packs"),
+                "shader" => fl!("app-browse-project-type-shaders"),
+                "plugin" => fl!("app-browse-project-type-plugins"),
+                _ => fl!("app-browse-project-type-servers"),
+            };
+            tab_bar = tab_bar.tab(label, None);
         }
         let sort = self.sort;
         let limit = self.limit;
@@ -582,7 +587,7 @@ impl BrowsePage {
                                     .icon("list-ordered")
                                     .trailing_icon("chevrons-up-down")
                                     .size(ButtonSize::Lg)
-                                    .tooltip("Results per page")
+                                    .tooltip(fl!("browse-results-per-page"))
                                     .on_click({
                                         let weak = weak.clone();
                                         move |event, _, cx| {
@@ -652,7 +657,7 @@ impl BrowsePage {
                 .gap(px(16.))
                 .mb(px(8.))
                 .child(
-                    Button::icon_button("back-to-instance", "left-arrow", "Back to instance")
+                    Button::icon_button("back-to-instance", "left-arrow", &fl!("app-project-install-context-back-to-instance"))
                         .size(ButtonSize::Xl)
                         .on_click(move |_, _, cx| {
                             crate::shell::navigate(Route::Instance { id: id.clone(), tab: Default::default() }, cx)
@@ -730,13 +735,13 @@ impl BrowsePage {
             || install::is_installed(&hit.project_id, if self.project_type == "modpack" { None } else { instance.as_deref() }, cx);
         let installing = install::is_installing(&hit.project_id, if self.project_type == "modpack" { None } else { instance.as_deref() }, cx);
         let label = if installed && (instance.is_some()) {
-            "Installed"
+            fl!("instances-content-install-installed-badge")
         } else if installing {
-            "Installing..."
+            fl!("app-instance-card-installing")
         } else if self.project_type == "modpack" || instance.is_some() {
-            "Install"
+            fl!("instances-content-install-install-button")
         } else {
-            "Add to an instance"
+            fl!("app-browse-add-to-an-instance")
         };
         let modpack_filters = (self.project_type == "modpack" && instance.is_none()).then(|| {
             let filters: Vec<FilterValue> = self.effective_filters(cx).into_iter().filter(|f| !f.negative).collect();
@@ -851,7 +856,7 @@ impl BrowsePage {
         let mut tags_row = div().flex().flex_wrap().items_center().gap(px(4.));
         if is_server && let Some(players) = hit.online_players() {
             tags_row = tags_row.child(
-                TagItem::new(format!("{} online", thousands(players)))
+                TagItem::new(fl!("project-online-player-count", count = players))
                     .prefix(div().size(px(8.)).rounded_full().bg(t.green)),
             );
         }
@@ -880,9 +885,9 @@ impl BrowsePage {
                     .gap(px(12.))
                     .when(has_action, |el| el.mt(px(8.)))
                     .when(!is_server, |el| {
-                        el.child(stat("download", hit.downloads, format!("{} downloads", thousands(hit.downloads))))
+                        el.child(stat("download", hit.downloads, fl!("project-download-count-tooltip", count = hit.downloads)))
                     })
-                    .child(stat("heart", hit.follows, format!("{} followers", thousands(hit.follows)))),
+                    .child(stat("heart", hit.follows, fl!("project-follower-count-tooltip", count = hit.follows))),
             )
             .when_some(date_label, |el, label| {
                 el.child(
@@ -945,14 +950,14 @@ fn version_at_least(version: &str, minor: u32) -> bool {
 }
 
 /// `ProjectCardEnvironment`: the icon and label for a v3 environment value.
-fn environment_tag(environment: &str) -> Option<(&'static str, &'static str)> {
+fn environment_tag(environment: &str) -> Option<(&'static str, String)> {
     Some(match environment {
-        "client_or_server" | "client_or_server_prefers_both" => ("globe", "Client or server"),
-        "client_and_server" => ("globe", "Client and server"),
-        "client_only" | "client_only_server_optional" => ("client", "Client"),
-        "server_only" | "server_only_client_optional" => ("server", "Server"),
-        "singleplayer_only" => ("user", "Singleplayer"),
-        "dedicated_server_only" => ("server", "Dedicated server"),
+        "client_or_server" | "client_or_server_prefers_both" => ("globe", fl!("project-card-environment-client-or-server")),
+        "client_and_server" => ("globe", fl!("project-card-environment-client-and-server")),
+        "client_only" | "client_only_server_optional" => ("client", fl!("project-card-environment-client")),
+        "server_only" | "server_only_client_optional" => ("server", fl!("project-card-environment-server")),
+        "singleplayer_only" => ("user", fl!("project-card-environment-singleplayer")),
+        "dedicated_server_only" => ("server", fl!("project-card-environment-dedicated-server")),
         _ => return None,
     })
 }
@@ -969,9 +974,9 @@ impl Render for BrowsePage {
             div().py(px(48.)).flex().justify_center().child(spinner("browse-loading", px(32.), t.secondary)).into_any_element()
         } else if self.hits.is_empty() {
             let message = if self.offline {
-                "You are currently offline. Connect to the internet to browse Modrinth!"
+                fl!("browse-offline")
             } else {
-                "No results found for your query!"
+                fl!("browse-no-results")
             };
             div().pt(px(12.)).flex().justify_center().text_color(t.base).child(message).into_any_element()
         } else {

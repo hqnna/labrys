@@ -35,12 +35,12 @@ pub(super) enum SortField {
 impl SortField {
     pub(super) const ALL: [Self; 4] = [Self::Name, Self::Author, Self::Updated, Self::Added];
 
-    pub(super) fn label(self) -> &'static str {
+    pub(super) fn label(self) -> String {
         match self {
-            Self::Name => "Name",
-            Self::Author => "Author",
-            Self::Updated => "Last updated",
-            Self::Added => "Date added",
+            Self::Name => fl!("app-screenshots-sort-name"),
+            Self::Author => fl!("content-page-layout-sort-field-author"),
+            Self::Updated => fl!("content-page-layout-sort-field-updated"),
+            Self::Added => fl!("content-page-layout-sort-field-added"),
         }
     }
 
@@ -99,7 +99,7 @@ pub(super) fn open_sort_menu(
             .checked(field == sort)
         })
         .collect();
-    let (first, second) = if sort.alphabetical() { ("A-Z", "Z-A") } else { ("Newest first", "Oldest first") };
+    let (first, second) = if sort.alphabetical() { ("A-Z".to_string(), "Z-A".to_string()) } else { (fl!("content-page-layout-sort-direction-date-descending"), fl!("content-page-layout-sort-direction-date-ascending")) };
     let default_ascending = sort.alphabetical();
     items.push(MenuItem::Element(std::rc::Rc::new(move |t| {
         let on_change = on_change.clone();
@@ -114,8 +114,8 @@ pub(super) fn open_sort_menu(
                 crate::ui::Tabs::new("sort-direction", selected)
                     .style(TabsStyle::Toolbar)
                     .full_width(true)
-                    .tab(first, None)
-                    .tab(second, None)
+                    .tab(first.clone(), None)
+                    .tab(second.clone(), None)
                     .on_select(move |i, _, _, cx| {
                         let ascending = if i == 0 { default_ascending } else { !default_ascending };
                         on_change(sort, ascending, cx);
@@ -186,12 +186,12 @@ struct Editing {
     _blur: Option<gpui::Subscription>,
 }
 
-pub fn type_label(t: ProjectType) -> &'static str {
+pub fn type_label(t: ProjectType) -> String {
     match t {
-        ProjectType::Mod => "Mods",
-        ProjectType::ResourcePack => "Resource Packs",
-        ProjectType::DataPack => "Data Packs",
-        ProjectType::ShaderPack => "Shaders",
+        ProjectType::Mod => fl!("app-browse-project-type-mods"),
+        ProjectType::ResourcePack => fl!("app-browse-project-type-resource-packs"),
+        ProjectType::DataPack => fl!("app-browse-project-type-data-packs"),
+        ProjectType::ShaderPack => fl!("app-browse-project-type-shaders"),
     }
 }
 
@@ -234,7 +234,7 @@ pub(super) fn title(item: &ContentItem) -> String {
 
 impl ContentTab {
     pub fn new(id: String, cx: &mut Context<Self>) -> Self {
-        let search = cx.new(|cx| TextInput::new("Search...", cx));
+        let search = cx.new(|cx| TextInput::new(fl!("filter-bar-search-placeholder"), cx));
         cx.subscribe(&search, |_, _, event: &InputEvent, cx| {
             if matches!(event, InputEvent::Changed) {
                 cx.notify();
@@ -400,7 +400,7 @@ impl ContentTab {
                     .map(|g| Section { id: g.id.clone(), group_id: Some(g.id.clone()), name: g.name.clone(), items: Vec::new() })
                     .collect();
                 let mut ungrouped =
-                    Section { id: UNGROUPED.to_string(), group_id: None, name: "Ungrouped".to_string(), items: Vec::new() };
+                    Section { id: UNGROUPED.to_string(), group_id: None, name: fl!("grouping-ungrouped").to_string(), items: Vec::new() };
                 for row in rows {
                     match self.group_id_of(row).and_then(|id| custom.iter_mut().find(|s| s.id == id)) {
                         Some(section) => section.items.push(row),
@@ -918,7 +918,7 @@ impl ContentTab {
             files: true,
             directories: false,
             multiple: true,
-            prompt: Some("Upload files".into()),
+            prompt: Some(fl!("button-upload-files").into()),
         });
         let id = self.id.clone();
         let kind = self.active;
@@ -1016,7 +1016,7 @@ impl ContentTab {
 
     fn filter_menu(&self, event: &gpui::ClickEvent, cx: &mut Context<Self>) {
         let weak = cx.weak_entity();
-        let entry = |label: &'static str, on: bool, f: fn(&mut Self)| {
+        let entry = |label: String, on: bool, f: fn(&mut Self)| {
             let weak = weak.clone();
             MenuItem::new(label, move |_, cx| {
                 let _ = weak.update(cx, |this, cx| {
@@ -1027,11 +1027,11 @@ impl ContentTab {
             .checked(on)
         };
         let items = vec![
-            MenuItem::Heading("State".into()),
-            entry("Enabled", self.filter_enabled, |t| t.filter_enabled = !t.filter_enabled),
-            entry("Disabled", self.filter_disabled, |t| t.filter_disabled = !t.filter_disabled),
-            MenuItem::Heading("Updates".into()),
-            entry("Update available", self.filter_updates, |t| t.filter_updates = !t.filter_updates),
+            MenuItem::Heading(fl!("content-metadata-filter-state").into()),
+            entry(fl!("content-metadata-filter-state-enabled"), self.filter_enabled, |t| t.filter_enabled = !t.filter_enabled),
+            entry(fl!("content-metadata-filter-state-disabled"), self.filter_disabled, |t| t.filter_disabled = !t.filter_disabled),
+            MenuItem::Heading(fl!("content-metadata-filter-quick-updates").into()),
+            entry(fl!("content-metadata-filter-update-available"), self.filter_updates, |t| t.filter_updates = !t.filter_updates),
         ];
         open_menu(event.position(), Anchor::TopLeft, items, cx);
     }
@@ -1058,10 +1058,11 @@ impl ContentTab {
         let outdated = items.iter().filter(|i| i.project_type == self.active && i.has_update).count();
         let count = items.iter().filter(|i| i.project_type == self.active).count();
         self.search.update(cx, |input, _| {
-            input.set_placeholder(format!("Search {count} {}...", type_noun(self.active)))
+            input.set_placeholder(fl!("content-page-layout-search-placeholder", count = count,
+                contentType = crate::i18n::project_type_sentence(browse_type(self.active), count as f64)))
         });
         let sort_icon = self.sort.icon(self.ascending);
-        let quick = |id: &'static str, label: &'static str, icon: &'static str, on: bool, f: fn(&mut Self), cx: &mut Context<Self>| {
+        let quick = |id: &'static str, label: &str, icon: &'static str, on: bool, f: fn(&mut Self), cx: &mut Context<Self>| {
             super::quick_filter(id, label, Some(icon), on, cx).on_click(cx.listener(move |this, _, _, cx| {
                 f(this);
                 cx.notify();
@@ -1088,7 +1089,7 @@ impl ContentTab {
                             .when(outdated > 0, |el| {
                                 el.child(
                                     Button::new("update-all")
-                                        .label("Update all")
+                                        .label(fl!("content-page-layout-update-all"))
                                         .icon("download")
                                         .kind(ButtonKind::QuietFilled(ButtonColor::Brand))
                                         .size(ButtonSize::Lg)
@@ -1151,7 +1152,7 @@ impl ContentTab {
                                         .child(track_bounds(&self.group_bounds)),
                                 )
                                 .child(
-                                    Button::icon_button("content-new-group", "square-plus", "New group")
+                                    Button::icon_button("content-new-group", "square-plus", &fl!("grouping-new-group"))
                                         .kind(ButtonKind::Outlined(None))
                                         .size(ButtonSize::Lg)
                                         .disabled(self.creating_group || count == 0)
@@ -1163,7 +1164,7 @@ impl ContentTab {
                                     Button::icon_button(
                                         "content-refresh",
                                         "refresh-cw",
-                                        if self.refreshing { "Refreshing..." } else { "Refresh" },
+                                        &if self.refreshing { fl!("label-refreshing") } else { fl!("button-refresh") },
                                     )
                                     .kind(ButtonKind::Outlined(None))
                                     .size(ButtonSize::Lg)
@@ -1179,13 +1180,13 @@ impl ContentTab {
                             .items_center()
                             .gap(px(8.))
                             .pt(px(16.))
-                            .child(quick("quick-updates", "Updates", "download", self.filter_updates, |t| t.filter_updates = !t.filter_updates, cx))
-                            .child(quick("quick-disabled", "Disabled", "history", self.filter_disabled, |t| t.filter_disabled = !t.filter_disabled, cx))
+                            .child(quick("quick-updates", &fl!("content-metadata-filter-quick-updates"), "download", self.filter_updates, |t| t.filter_updates = !t.filter_updates, cx))
+                            .child(quick("quick-disabled", &fl!("content-metadata-filter-state-disabled"), "history", self.filter_disabled, |t| t.filter_disabled = !t.filter_disabled, cx))
                             .when(self.filter_enabled, |el| {
-                                el.child(quick("quick-enabled", "Enabled", "power", true, |t| t.filter_enabled = false, cx))
+                                el.child(quick("quick-enabled", &fl!("content-metadata-filter-state-enabled"), "power", true, |t| t.filter_enabled = false, cx))
                             })
                             .child(
-                                super::quick_filter("add-filter", "Add filter", Some("funnel-plus"), false, cx)
+                                super::quick_filter("add-filter", &fl!("button-add-filter"), Some("funnel-plus"), false, cx)
                                     .on_click(cx.listener(|this, event, _, cx| this.filter_menu(event, cx))),
                             ),
                     ),
@@ -1277,7 +1278,7 @@ impl ContentTab {
                 .gap(px(4.))
                 .text_color(t.secondary)
                 .child(div().mx(px(4.)).child(icon_sized("upload", px(16.), t.secondary)))
-                .child(div().text_sm_tw().child("Uploaded file"))
+                .child(div().text_sm_tw().child(fl!("content-card-uploaded-file")))
                 .into_any_element()
         } else {
             div().into_any_element()
@@ -1372,7 +1373,7 @@ impl ContentTab {
 
         let version_slot: Option<AnyElement> = if item.locked {
             Some(
-                Button::icon_button(SharedString::from(format!("lock-{path}")), "lock", "This project is locked to its current version until unfrozen.")
+                Button::icon_button(SharedString::from(format!("lock-{path}")), "lock", &fl!("content-card-frozen"))
                     .kind(ButtonKind::Quiet(None))
                     .disabled(true)
                     .into_any_element(),
@@ -1397,7 +1398,7 @@ impl ContentTab {
                 ProjectType::ShaderPack => "shader",
             };
             Some(
-                Button::icon_button(SharedString::from(format!("switch-{path}")), "arrow-left-right", "Switch version")
+                Button::icon_button(SharedString::from(format!("switch-{path}")), "arrow-left-right", &fl!("instances-updater-modal-header-switch"))
                     .kind(ButtonKind::Quiet(None))
                     .disabled(busy)
                     .on_click(move |_, _, cx| {
@@ -1424,7 +1425,7 @@ impl ContentTab {
             } else {
                 div()
                     .id(SharedString::from(format!("toggle-wrap-{path}")))
-                    .tooltip_text(if enabled { "Disable" } else { "Enable" })
+                    .tooltip_text(if enabled { fl!("button-disable") } else { fl!("button-enable") })
                     .child(
                         Toggle::new(SharedString::from(format!("toggle-{path}")), enabled)
                             .disabled(busy)
@@ -1450,7 +1451,7 @@ impl ContentTab {
                 div()
                     .relative()
                     .child(
-                        Button::icon_button(SharedString::from(format!("more-{path}")), "more-vertical", "More options")
+                        Button::icon_button(SharedString::from(format!("more-{path}")), "more-vertical", &fl!("app-behavior-settings-hidden-instances-more-options"))
                             .kind(ButtonKind::Quiet(None))
                             .disabled(busy)
                             .on_click(cx.listener(move |this, _, _, cx| {
@@ -1546,7 +1547,7 @@ impl ContentTab {
                         .bg(if active { t.surface_3 } else { t.surface_2 })
                         .text_color(t.secondary)
                         .when(last_section, |el| el.rounded_b(px(19.)))
-                        .child("Drag content here to add it to this group")
+                        .child(fl!("content-page-layout-groups-empty"))
                         .into_any_element(),
                 );
             } else if !collapsed {
@@ -1689,7 +1690,7 @@ impl ContentTab {
                     .flex()
                     .flex_none()
                     .cursor_pointer()
-                    .tooltip_text(if collapsed { "Expand group" } else { "Collapse group" })
+                    .tooltip_text(if collapsed { fl!("grouping-expand") } else { fl!("grouping-collapse") })
                     .on_click(cx.listener(move |this, _, _, cx| toggle_chevron(this, cx)))
                     .child(chevron),
             )
@@ -1741,27 +1742,27 @@ impl ContentTab {
                         .opacity(0.)
                         .group_hover(hover_group.clone(), |s| s.opacity(1.))
                         .child(
-                            Button::icon_button(SharedString::from(format!("group-up-{id}")), "arrow-up", "Move group up")
+                            Button::icon_button(SharedString::from(format!("group-up-{id}")), "arrow-up", &fl!("grouping-move-up"))
                                 .kind(ButtonKind::Quiet(None))
                                 .size(ButtonSize::Sm)
                                 .disabled(!self.can_move_group(&group_id, -1))
                                 .on_click(cx.listener(move |this, _, _, cx| this.move_group(&up, -1, cx))),
                         )
                         .child(
-                            Button::icon_button(SharedString::from(format!("group-down-{id}")), "arrow-down", "Move group down")
+                            Button::icon_button(SharedString::from(format!("group-down-{id}")), "arrow-down", &fl!("grouping-move-down"))
                                 .kind(ButtonKind::Quiet(None))
                                 .size(ButtonSize::Sm)
                                 .disabled(!self.can_move_group(&group_id, 1))
                                 .on_click(cx.listener(move |this, _, _, cx| this.move_group(&down, 1, cx))),
                         )
                         .child(
-                            Button::icon_button(SharedString::from(format!("group-rename-{id}")), "edit", "Rename group")
+                            Button::icon_button(SharedString::from(format!("group-rename-{id}")), "edit", &fl!("content-groups-rename"))
                                 .kind(ButtonKind::Quiet(None))
                                 .size(ButtonSize::Sm)
                                 .on_click(cx.listener(move |this, _, window, cx| this.start_editing(&rename, window, cx))),
                         )
                         .child(
-                            Button::icon_button(SharedString::from(format!("group-delete-{id}")), "trash", "Delete group")
+                            Button::icon_button(SharedString::from(format!("group-delete-{id}")), "trash", &fl!("external-files-permissions-card-remove-group"))
                                 .kind(ButtonKind::Quiet(None))
                                 .size(ButtonSize::Sm)
                                 .on_click(cx.listener(move |this, _, _, cx| {
@@ -1777,7 +1778,7 @@ impl ContentTab {
         let weak = cx.weak_entity();
         let id = self.id.clone();
         let path = item.file_path.clone();
-        let mut items = vec![MenuItem::new("Show file", move |_, _| {
+        let mut items = vec![MenuItem::new(fl!("button-show-file"), move |_, _| {
             let (id, path) = (id.clone(), path.clone());
             let _ = crate::backend::run(async move {
                 let full = theseus::instance::get_mod_full_path(&id, &path).await?;
@@ -1790,7 +1791,7 @@ impl ContentTab {
             let slug = project.slug.clone().unwrap_or_else(|| project.id.clone());
             let kind = browse_type(item.project_type);
             items.push(
-                MenuItem::new("Copy link", move |_, cx| {
+                MenuItem::new(fl!("button-copy-link"), move |_, cx| {
                     cx.write_to_clipboard(ClipboardItem::new_string(format!("https://modrinth.com/{kind}/{slug}")))
                 })
                 .icon("clipboard-copy"),
@@ -1800,7 +1801,7 @@ impl ContentTab {
         let path = item.file_path.clone();
         let locked = item.locked;
         items.push(
-            MenuItem::new(if locked { "Unfreeze version" } else { "Freeze version" }, move |_, cx| {
+            MenuItem::new(if locked { fl!("app-instance-mods-unfreeze-content") } else { fl!("app-instance-mods-freeze-content") }, move |_, cx| {
                 let _ = weak.update(cx, |this, cx| this.set_locked(path.clone(), !locked, cx));
             })
             .icon(if locked { "lock-open" } else { "lock" }),
@@ -1815,7 +1816,7 @@ impl ContentTab {
         let view = cx.new(|_| crate::pages::placeholder::ConfirmModal {
             title: if count == 1 { "Delete project?".into() } else { format!("Delete {count} projects?").into() },
             body: format!("{noun} will be permanently deleted from this instance. This action cannot be undone.").into(),
-            confirm: "Delete".into(),
+            confirm: fl!("app-library-instance-action-delete").into(),
             on_confirm: Box::new(move |_, cx| {
                 let paths: Vec<String> = targets.iter().map(|(p, _)| p.clone()).collect();
                 let _ = weak.update(cx, |this, cx| {
@@ -1872,10 +1873,10 @@ impl ContentTab {
                 .when(supported, |el| {
                     el.child(
                         Button::new("bar-group")
-                            .label("Group")
+                            .label(fl!("grouping-group"))
                             .icon("square-plus")
                             .kind(ButtonKind::Quiet(None))
-                            .tooltip("Group")
+                            .tooltip(fl!("grouping-group"))
                             .disabled(self.ungrouping || self.creating_group)
                             .on_click(cx.listener(|this, _, _, cx| this.create_group(cx))),
                     )
@@ -1883,21 +1884,21 @@ impl ContentTab {
                 .when(supported && any_grouped, |el| {
                     el.child(
                         Button::new("bar-ungroup")
-                            .label("Ungroup")
+                            .label(fl!("grouping-ungroup"))
                             .icon("minus")
                             .kind(ButtonKind::Quiet(None))
-                            .tooltip("Ungroup")
+                            .tooltip(fl!("grouping-ungroup"))
                             .disabled(self.creating_group || self.ungrouping)
                             .on_click(cx.listener(|this, _, _, cx| this.ungroup_selection(cx))),
                     )
                 })
                 .child(
                     Button::new("bar-enable")
-                        .label("Enable")
+                        .label(fl!("button-enable"))
                         .icon("power")
                         .kind(ButtonKind::Quiet(None))
                         .disabled(all_enabled)
-                        .tooltip(if all_enabled { "All selected content is already enabled" } else { "Enable" })
+                        .tooltip(if all_enabled { fl!("content-selection-bar-all-already-enabled") } else { fl!("button-enable") })
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.bulk("Enabling", enable_paths.clone(), |id, path| async move {
                                 theseus::instance::toggle_disable_project(&id, &path, Some(true)).await.map(|_| ())
@@ -1906,11 +1907,11 @@ impl ContentTab {
                 )
                 .child(
                     Button::new("bar-disable")
-                        .label("Disable")
+                        .label(fl!("button-disable"))
                         .icon("power-off")
                         .kind(ButtonKind::Quiet(None))
                         .disabled(all_disabled)
-                        .tooltip(if all_disabled { "All selected content is already disabled" } else { "Disable" })
+                        .tooltip(if all_disabled { fl!("content-selection-bar-all-already-disabled") } else { fl!("button-disable") })
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.bulk("Disabling", disable_paths.clone(), |id, path| async move {
                                 theseus::instance::toggle_disable_project(&id, &path, Some(false)).await.map(|_| ())
@@ -1919,7 +1920,7 @@ impl ContentTab {
                 )
                 .when(!updatable.is_empty(), |el| {
                     el.child(
-                        Button::icon_button("bar-update", "download", "Update")
+                        Button::icon_button("bar-update", "download", &fl!("app-action-bar-update"))
                             .kind(ButtonKind::QuietFilled(ButtonColor::Green))
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.bulk("Updating", updatable.clone(), |id, path| async move {
@@ -1930,7 +1931,7 @@ impl ContentTab {
                 })
                 .child(div().mx(px(4.)).w(px(1.)).h(px(24.)).bg(t.surface_5))
                 .child(
-                    Button::icon_button("bar-delete", "trash", "Delete")
+                    Button::icon_button("bar-delete", "trash", &fl!("app-library-instance-action-delete"))
                         .kind(ButtonKind::QuietFilled(ButtonColor::Red))
                         .on_click(cx.listener(move |this, _, _, cx| this.confirm_delete(targets.clone(), cx))),
                 )
@@ -1975,12 +1976,12 @@ impl ContentTab {
                                         .py(px(10.))
                                         .font_weight(FontWeight::SEMIBOLD)
                                         .text_color(t.contrast)
-                                        .child(format!("{count} selected")),
+                                        .child(fl!("content-selection-bar-selected-count-simple", count = count)),
                                 )
                                 .child(div().mx(px(4.)).w(px(1.)).h(px(24.)).bg(t.surface_5))
                                 .child(
                                     Button::new("bar-clear")
-                                        .label("Clear")
+                                        .label(fl!("filter-bar-clear"))
                                         .kind(ButtonKind::Quiet(None))
                                         .disabled(self.bulk.is_some())
                                         .on_click(cx.listener(|this, _, _, cx| {
@@ -2000,14 +2001,14 @@ impl ContentTab {
 fn split_add_button(cx: &mut Context<ContentTab>) -> AnyElement {
     super::split_button(
         Button::new("add-content")
-            .label("Add content")
+            .label(fl!("content-page-layout-add-content"))
             .icon("plus")
             .kind(ButtonKind::Colored(ButtonColor::Brand))
             .size(ButtonSize::Lg)
             .on_click(cx.listener(|this, _, _, cx| this.browse(cx))),
         Button::new("add-content-more")
             .icon("chevron-down")
-            .tooltip("More ways to add content")
+            .tooltip(fl!("content-page-layout-more-add-options"))
             .kind(ButtonKind::Colored(ButtonColor::Brand))
             .size(ButtonSize::Lg)
             .on_click(cx.listener(|_, event: &gpui::ClickEvent, _, cx| {
@@ -2015,7 +2016,7 @@ fn split_add_button(cx: &mut Context<ContentTab>) -> AnyElement {
                 open_menu(
                     event.position(),
                     Anchor::TopRight,
-                    vec![MenuItem::new("Upload files", move |_, cx| {
+                    vec![MenuItem::new(fl!("button-upload-files"), move |_, cx| {
                         let _ = weak.update(cx, |this, cx| this.upload(cx));
                     })
                     .icon("folder-open")],
@@ -2125,11 +2126,11 @@ impl Render for ContentTab {
                             .p(px(24.))
                             .rounded(px(16.))
                             .bg(t.surface_3)
-                            .child(div().text_xl_tw().font_weight(FontWeight::BOLD).text_color(t.contrast).child("Failed to load content"))
+                            .child(div().text_xl_tw().font_weight(FontWeight::BOLD).text_color(t.contrast).child(fl!("content-page-layout-failed-to-load")))
                             .child(div().text_color(t.secondary).child(error))
                             .child(
                                 Button::new("content-retry")
-                                    .label("Retry")
+                                    .label(fl!("servers-play-retry"))
                                     .kind(ButtonKind::Colored(ButtonColor::Brand))
                                     .on_click(cx.listener(|this, _, _, cx| {
                                         this.items = None;
@@ -2146,18 +2147,18 @@ impl Render for ContentTab {
         if items.is_empty() {
             let empty = super::empty_state(
                 "box",
-                if card.is_some() { "No extra content installed" } else { "No content installed" },
-                "Upload or browse for content to get started.",
+                &if card.is_some() { fl!("content-page-layout-empty-no-extra-content-installed") } else { fl!("content-page-layout-empty-no-content-installed") },
+                &fl!("content-page-layout-empty-projects-hint"),
                 vec![
                     Button::new("empty-upload")
-                        .label("Upload files")
+                        .label(fl!("button-upload-files"))
                         .icon("folder-open")
                         .kind(ButtonKind::Outlined(None))
                         .size(ButtonSize::Lg)
                         .on_click(cx.listener(|this, _, _, cx| this.upload(cx)))
                         .into_any_element(),
                     Button::new("empty-browse")
-                        .label("Browse content")
+                        .label(fl!("content-page-layout-empty-browse-content"))
                         .icon("compass")
                         .kind(ButtonKind::Colored(ButtonColor::Brand))
                         .size(ButtonSize::Lg)
@@ -2172,21 +2173,20 @@ impl Render for ContentTab {
         let toolbar = self.toolbar(&items, cx);
         let type_count = items.iter().filter(|i| i.project_type == self.active).count();
         let body: AnyElement = if type_count == 0 {
-            let noun = type_noun(self.active);
             super::empty_state(
                 type_icon(self.active),
-                &format!("No {noun} installed"),
-                &format!("Upload or browse for {noun} to get started."),
+                &fl!("content-page-layout-empty-no-type-installed", contentType = browse_type(self.active)),
+                &fl!("content-page-layout-empty-type-hint", contentType = browse_type(self.active)),
                 vec![
                     Button::new("type-upload")
-                        .label("Upload files")
+                        .label(fl!("button-upload-files"))
                         .icon("folder-open")
                         .kind(ButtonKind::Outlined(None))
                         .size(ButtonSize::Lg)
                         .on_click(cx.listener(|this, _, _, cx| this.upload(cx)))
                         .into_any_element(),
                     Button::new("type-browse")
-                        .label(format!("Browse {noun}"))
+                        .label(fl!("content-page-layout-empty-browse-type", contentType = browse_type(self.active)))
                         .icon("compass")
                         .kind(ButtonKind::Colored(ButtonColor::Brand))
                         .size(ButtonSize::Lg)
@@ -2237,10 +2237,10 @@ impl Render for ContentTab {
                                 },
                             )),
                         )
-                        .child("Project"),
+                        .child(fl!("update-all-modal-project")),
                 )
-                .child(div().w(px(widths.1)).child("Version"))
-                .child(div().flex_1().flex().justify_end().child("Actions"));
+                .child(div().w(px(widths.1)).child(fl!("version-content-version")))
+                .child(div().flex_1().flex().justify_end().child(fl!("instance-settings-sharing-active-invites-actions")));
             let count = rows.len();
             let rendered: Vec<AnyElement> = if sections.is_empty() {
                 rows.iter().enumerate().map(|(i, item)| self.row(item, i, i + 1 == count, widths, None, false, cx)).collect()
@@ -2264,7 +2264,7 @@ impl Render for ContentTab {
                             .border_t_1()
                             .border_color(t.surface_4)
                             .text_color(t.secondary)
-                            .child("No content found."),
+                            .child(fl!("content-page-layout-no-content-found")),
                     )
                 })
                 .children(rendered)
@@ -2283,7 +2283,7 @@ impl Render for ContentTab {
                         .line_height(px(32.))
                         .font_weight(FontWeight::SEMIBOLD)
                         .text_color(t.contrast)
-                        .child("Additional content"),
+                        .child(fl!("content-page-layout-additional-content")),
                 )
             })
             .child(toolbar)

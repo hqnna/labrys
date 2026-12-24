@@ -1,0 +1,6 @@
+# i18n-embed configuration: the `fl!` macro checks message IDs and arguments against the
+# fallback language's file at compile time.
+fallback_language = "en-US"
+
+[fluent]
+assets_dir = "../../locales"

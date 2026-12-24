@@ -29,13 +29,13 @@ enum SortBy {
 impl SortBy {
     const ALL: [Self; 5] = [Self::Name, Self::LastPlayed, Self::DateCreated, Self::DateModified, Self::GameVersion];
 
-    fn label(self) -> &'static str {
+    fn label(self) -> String {
         match self {
-            Self::Name => "Name",
-            Self::LastPlayed => "Last played",
-            Self::DateCreated => "Date created",
-            Self::DateModified => "Date modified",
-            Self::GameVersion => "Game version",
+            Self::Name => fl!("app-library-sort-name"),
+            Self::LastPlayed => fl!("app-library-sort-last-played"),
+            Self::DateCreated => fl!("app-library-sort-date-created"),
+            Self::DateModified => fl!("app-library-sort-date-modified"),
+            Self::GameVersion => fl!("app-library-sort-game-version"),
         }
     }
 }
@@ -52,7 +52,7 @@ pub struct HomePage {
 impl HomePage {
     pub fn new(store: Entity<Store>, cx: &mut Context<Self>) -> Self {
         cx.observe(&store, |_, _, cx| cx.notify()).detach();
-        let search = cx.new(|cx| TextInput::new("Search instances...", cx));
+        let search = cx.new(|cx| TextInput::new("", cx));
         cx.subscribe(&search, |_, _, event: &InputEvent, cx| {
             if matches!(event, InputEvent::Changed) {
                 cx.notify();
@@ -79,7 +79,7 @@ impl HomePage {
 
     fn welcome(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let t = cx.theme().clone();
-        let kbd = div()
+        let kbd = |text: String| div()
             .flex()
             .items_center()
             .justify_center()
@@ -92,7 +92,7 @@ impl HomePage {
             .bg(t.surface_4)
             .text_xs_tw()
             .text_color(t.base)
-            .child("N");
+            .child(text);
         div()
             .flex()
             .flex_col()
@@ -116,8 +116,8 @@ impl HomePage {
                                 .flex_col()
                                 .items_center()
                                 .gap(px(8.))
-                                .child(heading("Welcome to Monolith", cx))
-                                .child(div().text_base_tw().text_color(t.base).child("Ready to start playing?")),
+                                .child(heading(fl!("app-welcome-screen-title"), cx))
+                                .child(div().text_base_tw().text_color(t.base).child(fl!("app-welcome-screen-description"))),
                         )
                         .child(
                             div()
@@ -128,7 +128,7 @@ impl HomePage {
                                 .w(px(288.))
                                 .child(
                                     Button::new("welcome-create")
-                                        .label("Create an instance")
+                                        .label(fl!("app-welcome-screen-create-instance"))
                                         .icon("plus")
                                         .kind(ButtonKind::Colored(ButtonColor::Brand))
                                         .size(ButtonSize::Lg)
@@ -141,9 +141,14 @@ impl HomePage {
                                         .gap(px(4.))
                                         .text_sm_tw()
                                         .text_color(t.secondary)
-                                        .child("Press")
-                                        .child(kbd)
-                                        .child("to quick create an instance"),
+                                        .children(
+                                            crate::i18n::rich(&fl!("app-welcome-screen-quick-create-hint"))
+                                                .into_iter()
+                                                .map(|segment| match segment.tag {
+                                                    Some(_) => kbd(segment.text).into_any_element(),
+                                                    None => div().child(segment.text.trim().to_string()).into_any_element(),
+                                                }),
+                                        ),
                                 ),
                         ),
                 ),
@@ -154,10 +159,10 @@ impl HomePage {
                     .flex_col()
                     .items_center()
                     .gap(px(12.))
-                    .child(div().text_sm_tw().text_color(t.secondary).child("Escaping another launcher?"))
+                    .child(div().text_sm_tw().text_color(t.secondary).child(fl!("app-welcome-screen-import-prompt")))
                     .child(
                         Button::new("welcome-import")
-                            .label("Import from launcher")
+                            .label(fl!("app-welcome-screen-import-from-launcher"))
                             .icon("import")
                             .size(ButtonSize::Lg)
                             .on_click(|_, window, cx| super::create_instance::open_import(window, cx)),
@@ -240,7 +245,7 @@ impl HomePage {
                                                 .font_weight(FontWeight::SEMIBOLD)
                                                 .text_color(t.green)
                                                 .child(icon_sized("sparkles", px(16.), t.green))
-                                                .child("New instance"),
+                                                .child(fl!("button-new-instance")),
                                         )
                                     }),
                             )
@@ -255,13 +260,13 @@ impl HomePage {
                                     .child("•")
                                     .child(match meta.instance.last_played {
                                         Some(time) => time_ago(time),
-                                        None => "Never played".into(),
+                                        None => fl!("app-home-jump-back-in-never-played").into(),
                                     }),
                             ),
                     )
                     .child(play_button(&id, running, installing, ButtonSize::Lg, cx))
                     .child(
-                        Button::icon_button(SharedString::from(format!("jump-more-{id}")), "more-vertical", "More options")
+                        Button::icon_button(SharedString::from(format!("jump-more-{id}")), "more-vertical", &fl!("app-home-jump-back-in-more-options"))
                             .kind(ButtonKind::Quiet(None))
                             .size(ButtonSize::Lg)
                             .on_click({
@@ -289,7 +294,7 @@ impl HomePage {
                         this.jump_in_open = !this.jump_in_open;
                         cx.notify();
                     }))
-                    .child(heading("Jump in", cx))
+                    .child(heading(fl!("app-home-jump-back-in-title"), cx))
                     .child(icon_sized(if open { "chevron-up" } else { "chevron-down" }, px(24.), t.secondary)),
             )
             .when(open, |el| el.child(div().pt(px(12.)).flex().flex_col().gap(px(12.)).children(rows)))
@@ -297,9 +302,11 @@ impl HomePage {
 
     fn library(&self, instances: &[InstanceMetadata], window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = cx.theme().clone();
+        let total = instances.len();
+        let placeholder = fl!("app-library-search-instances-placeholder", count = total);
+        self.search.update(cx, |input, _| input.set_placeholder(placeholder));
         let store = self.store.read(cx);
         let query = self.search.read(cx).text().to_lowercase();
-        let total = instances.len();
         let mut shown: Vec<_> = instances
             .iter()
             .filter(|i| query.is_empty() || i.instance.name.to_lowercase().contains(&query))
@@ -333,7 +340,7 @@ impl HomePage {
             .gap(px(12.))
             .pb(px(64.))
             .min_h(px(500.))
-            .child(heading("Library", cx))
+            .child(heading(fl!("app-library-title"), cx))
             .child(
                 div()
                     .flex()
@@ -371,7 +378,7 @@ impl HomePage {
                     )
                     .child(
                         Button::new("library-new")
-                            .label("New instance")
+                            .label(fl!("button-new-instance"))
                             .icon("plus")
                             .kind(ButtonKind::Colored(ButtonColor::Brand))
                             .size(ButtonSize::Lg)
@@ -379,7 +386,7 @@ impl HomePage {
                     ),
             )
             .when(cards.is_empty() && total > 0, |el| {
-                el.child(div().text_color(t.secondary).child("No instances match your search."))
+                el.child(div().text_color(t.secondary).child(fl!("app-library-search-no-results-title")))
             })
             .child(div().flex().flex_wrap().gap(px(12.)).children(cards))
     }
@@ -512,19 +519,19 @@ pub fn play_button(id: &str, running: bool, installing: bool, size: ButtonSize, 
     let id_owned = id.to_string();
     let locked = crate::shell::store(cx).read(cx).instance(id).is_some_and(|m| m.launch_blocked);
     if running {
-        Button::icon_button(SharedString::from(format!("stop-{id}")), "stop-circle", "Stop")
+        Button::icon_button(SharedString::from(format!("stop-{id}")), "stop-circle", &fl!("app-library-instance-action-stop"))
             .kind(ButtonKind::Colored(ButtonColor::Red))
             .size(size)
             .on_click(move |_, _, _| stop_instance(&id_owned))
     } else {
         let tooltip = if locked {
-            "This instance has been locked"
+            fl!("app-home-jump-back-in-instance-locked")
         } else if installing {
-            "Installing..."
+            fl!("app-library-instance-installing")
         } else {
-            "Play"
+            fl!("app-library-instance-action-play")
         };
-        Button::icon_button(SharedString::from(format!("play-{id}")), "play", tooltip)
+        Button::icon_button(SharedString::from(format!("play-{id}")), "play", &tooltip)
             .kind(ButtonKind::Colored(ButtonColor::Brand))
             .size(size)
             .disabled(installing || locked)
@@ -576,30 +583,30 @@ pub fn instance_menu(id: &str, cx: &App) -> Vec<MenuItem> {
     let mut items = Vec::new();
     let locked = store.instance(id).is_some_and(|m| m.launch_blocked);
     if running {
-        items.push(MenuItem::new("Stop", move |_, _| stop_instance(&a)).icon("stop-circle").tone(|t| t.red));
+        items.push(MenuItem::new(fl!("app-library-instance-action-stop"), move |_, _| stop_instance(&a)).icon("stop-circle").tone(|t| t.red));
     } else if !locked {
         items.push(
-            MenuItem::new("Play", move |_, cx| play_instance(&a, cx)).icon("play").tone(|t| t.brand).disabled(installing),
+            MenuItem::new(fl!("app-library-instance-action-play"), move |_, cx| play_instance(&a, cx)).icon("play").tone(|t| t.brand).disabled(installing),
         );
     }
     items.push(MenuItem::Divider);
-    items.push(MenuItem::new("Open folder", move |_, _| open_instance_folder(&b)).icon("folder-open"));
+    items.push(MenuItem::new(fl!("app-library-instance-action-open-folder"), move |_, _| open_instance_folder(&b)).icon("folder-open"));
     if let Some(meta) = store.instance(id).filter(|m| !m.launch_blocked) {
         let (name, id) = (meta.instance.name.clone(), id.to_string());
         items.push(
-            MenuItem::new("Create shortcut", move |_, cx| {
+            MenuItem::new(fl!("instance-action-create-shortcut"), move |_, cx| {
                 super::instance::create_shortcut(name.clone(), id.clone(), None, None, cx)
             })
             .icon("external"),
         );
     }
     items.push(
-        MenuItem::new("Settings", move |window, cx| super::instance::instance_settings(&c, window, cx))
+        MenuItem::new(fl!("app-library-instance-action-settings"), move |window, cx| super::instance::instance_settings(&c, window, cx))
             .icon("settings"),
     );
     items.push(MenuItem::Divider);
     items.push(
-        MenuItem::new("Delete", move |window, cx| confirm_delete(&d, window, cx)).icon("trash").tone(|t| t.red),
+        MenuItem::new(fl!("app-library-instance-action-delete"), move |window, cx| confirm_delete(&d, window, cx)).icon("trash").tone(|t| t.red),
     );
     items
 }
@@ -613,7 +620,7 @@ pub fn confirm_delete(id: &str, _window: &mut Window, cx: &mut App) {
             "If you proceed, all data for \"{name}\" will be permanently erased, including your worlds. You will not be able to recover it."
         )
         .into(),
-        confirm: "Delete".into(),
+        confirm: fl!("app-library-instance-action-delete").into(),
         on_confirm: Box::new(move |_, cx| {
             let id = id.clone();
             let _ = crate::backend::run(async move { theseus::instance::remove(&id).await });

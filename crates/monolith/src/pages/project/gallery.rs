@@ -104,7 +104,7 @@ pub fn render(data: &Rc<Data>, window: &mut Window, cx: &mut Context<ProjectPage
                         .line_height(px(19.))
                         .text_color(t.secondary)
                         .child(icon_sized("calendar", px(16.), t.secondary))
-                        .child(item.created.with_timezone(&chrono::Local).format("%B %-d, %Y").to_string()),
+                        .child(crate::i18n::format_date(item.created, crate::i18n::DateStyle::Long)),
                 )
                 .into_any_element()
         })
@@ -180,7 +180,7 @@ impl Render for GalleryViewer {
                         div()
                             .flex()
                             .gap(px(8.))
-                            .child(Button::icon_button("viewer-close", "x", "Close").circular(true).on_click(|_, _, cx| close_modal(cx)))
+                            .child(Button::icon_button("viewer-close", "x", &fl!("image-viewer-close")).circular(true).on_click(|_, _, cx| close_modal(cx)))
                             .child(
                                 Button::icon_button("viewer-open", "external", "Open image in new tab")
                                     .circular(true)

@@ -355,7 +355,7 @@ impl Render for IconEditorModal {
                     ),
             )
             .child(
-                Button::new("surprise-me").label("Randomize").icon("refresh-cw").full_width().on_click(
+                Button::new("surprise-me").label(fl!("instance-icon-editor-surprise-me")).icon("refresh-cw").full_width().on_click(
                     cx.listener(|this, _, _, cx| {
                         let config = random_config(Some(&this.config()));
                         this.apply(&config);
@@ -369,7 +369,7 @@ impl Render for IconEditorModal {
                         .flex()
                         .flex_col()
                         .gap(px(10.))
-                        .child(div().font_weight(FontWeight::SEMIBOLD).text_color(t.contrast).child("Recents"))
+                        .child(div().font_weight(FontWeight::SEMIBOLD).text_color(t.contrast).child(fl!("instance-icon-editor-recents")))
                         .child(div().flex().flex_wrap().gap(px(12.)).children(recents)),
                 )
             });
@@ -441,7 +441,7 @@ impl Render for IconEditorModal {
                             .text_size(px(18.))
                             .font_weight(FontWeight::SEMIBOLD)
                             .text_color(t.contrast)
-                            .child("Background"),
+                            .child(fl!("instance-icon-editor-background")),
                     )
                     .child(
                         div()
@@ -462,13 +462,13 @@ impl Render for IconEditorModal {
                             .text_size(px(18.))
                             .font_weight(FontWeight::SEMIBOLD)
                             .text_color(t.contrast)
-                            .child("Symbol"),
+                            .child(fl!("instance-icon-editor-symbol")),
                     )
                     .child(div().flex().flex_wrap().gap(px(10.)).children(symbol_cells)),
             );
 
         let saving = self.saving;
-        ModalFrame::new("Icon editor")
+        ModalFrame::new(fl!("instance-icon-editor-title"))
             .width(px(928.))
             .flush()
             .actions(
@@ -480,15 +480,15 @@ impl Render for IconEditorModal {
                     .pt(px(12.))
                     .border_t_1()
                     .border_color(t.surface_5)
-                    .child(div().text_color(t.secondary).child("Mix and match elements to create a custom icon."))
+                    .child(div().text_color(t.secondary).child(fl!("instance-icon-editor-description")))
                     .child(
                         div()
                             .flex()
                             .gap(px(8.))
-                            .child(Button::new("icon-cancel").label("Cancel").icon("x").on_click(|_, _, cx| close_modal(cx)))
+                            .child(Button::new("icon-cancel").label(fl!("app-instance-add-server-cancel")).icon("x").on_click(|_, _, cx| close_modal(cx)))
                             .child(
                                 Button::new("icon-save")
-                                    .label("Save icon")
+                                    .label(fl!("instance-icon-editor-save"))
                                     .icon("save")
                                     .kind(ButtonKind::Colored(ButtonColor::Brand))
                                     .disabled(saving)

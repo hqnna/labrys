@@ -17,6 +17,18 @@ futures = { workspace = true }
 gltf = { workspace = true }
 gpui = "0.3.0"
 hkdf = { workspace = true }
+i18n-embed = { version = "0.16", features = ["fluent-system"] }
+i18n-embed-fl = "0.10"
+fixed_decimal = { version = "0.7", features = ["ryu"] }
+fluent-bundle = "0.16"
+fluent-syntax = "0.12"
+icu_calendar = "2.4"
+icu_datetime = "2.4"
+icu_decimal = { version = "2.4", features = ["unstable"] }
+icu_experimental = "0.7"
+icu_locale_core = "2.4"
+icu_provider = { version = "2.4", features = ["sync"] }
+icu_time = "2.4"
 hyper = { workspace = true, features = ["server", "http1"] }
 hyper-util = { workspace = true, features = ["tokio"] }
 http_client = { package = "gpui_http_client", version = "=0.3.0" }

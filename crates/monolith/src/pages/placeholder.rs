@@ -18,15 +18,15 @@ impl PlaceholderPage {
         Self { route }
     }
 
-    fn title(&self) -> &'static str {
+    fn title(&self) -> String {
         match self.route {
-            Route::Home => "Home",
-            Route::Browse { .. } => "Discover content",
-            Route::Project { .. } => "Project",
-            Route::Instance { .. } => "Instance",
-            Route::Skins => "Skins",
-            Route::Screenshots => "Screenshots",
-            Route::User { .. } => "User",
+            Route::Home => "Home".to_string(),
+            Route::Browse { .. } => "Discover content".to_string(),
+            Route::Project { .. } => "Project".to_string(),
+            Route::Instance { .. } => "Instance".to_string(),
+            Route::Skins => "Skins".to_string(),
+            Route::Screenshots => "Screenshots".to_string(),
+            Route::User { .. } => "User".to_string(),
         }
     }
 
@@ -60,7 +60,7 @@ impl Render for ConfirmModal {
                     .flex()
                     .justify_end()
                     .gap(px(8.))
-                    .child(Button::new("confirm-cancel").label("Cancel").icon("x").on_click(|_, _, cx| close_modal(cx)))
+                    .child(Button::new("confirm-cancel").label(fl!("button-cancel")).icon("x").on_click(|_, _, cx| close_modal(cx)))
                     .child(
                         Button::new("confirm-ok")
                             .label(self.confirm.clone())

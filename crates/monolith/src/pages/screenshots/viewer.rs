@@ -1,7 +1,6 @@
 //! `ImageViewerEditor` in view mode: the full-window image with its name and date, previous and
 //! next, edit, copy, show in folder, delete, and close. In edit mode it hosts the `ImageEditor`.
 
-use chrono::Local;
 use gpui::{AppContext as _,
     Context, Entity, FocusHandle, FontWeight, InteractiveElement, IntoElement, KeyDownEvent, MouseButton, MouseDownEvent,
     MouseMoveEvent, MouseUpEvent, ObjectFit, ParentElement, Pixels, Point, Render, ScrollEvent, StatefulInteractiveElement,
@@ -175,7 +174,7 @@ impl Render for Viewer {
             return div().into_any_element();
         };
         let count = self.items.len();
-        let date = item.created_at.with_timezone(&Local).format("%B %-d, %Y at %-I:%M %p").to_string();
+        let date = crate::i18n::format_date(item.created_at, crate::i18n::DateStyle::LongWithTime);
         let description = if self.global { format!("{} · {date}", item.instance_name) } else { date };
         let copied = self.page.read(cx).is_copied(&item);
         let divider = || div().w(px(1.)).h(px(24.)).bg(gpui::hsla(0., 0., 1., 0.1));
@@ -320,14 +319,14 @@ impl Render for Viewer {
                                     .child(format!("/ {count}")),
                             )
                             .child(
-                                Button::icon_button("viewer-next", "right-arrow", "Next")
+                                Button::icon_button("viewer-next", "right-arrow", &fl!("button-next"))
                                     .kind(ButtonKind::Quiet(None))
                                     .on_click(cx.listener(|this, _, _, cx| this.step(1, cx))),
                             )
                             .child(divider())
                         })
                         .child(
-                            Button::icon_button("viewer-zoom-out", "zoom-out", "Zoom out")
+                            Button::icon_button("viewer-zoom-out", "zoom-out", &fl!("files-image_viewer-zoom_out"))
                                 .kind(ButtonKind::Quiet(None))
                                 .disabled(!zoomed)
                                 .on_click(cx.listener(move |this, _, window, cx| this.set_view_zoom(view_zoom / ZOOM_STEP, window, cx))),
@@ -337,20 +336,20 @@ impl Render for Viewer {
                                 Button::new("viewer-fit")
                                     .kind(ButtonKind::Quiet(None))
                                     .full_width()
-                                    .tooltip("Fit to workspace")
+                                    .tooltip(fl!("image-viewer-editor-zoom-fit-workspace"))
                                     .custom(div().text_color(t.base).child(format!("{}%", (view_zoom * 100.).round())))
                                     .on_click(cx.listener(|this, _, window, cx| this.set_view_zoom(1., window, cx))),
                             ),
                         )
                         .child(
-                            Button::icon_button("viewer-zoom-in", "zoom-in", "Zoom in")
+                            Button::icon_button("viewer-zoom-in", "zoom-in", &fl!("files-image_viewer-zoom_in"))
                                 .kind(ButtonKind::Quiet(None))
                                 .disabled(!can_zoom_in)
                                 .on_click(cx.listener(move |this, _, window, cx| this.set_view_zoom(view_zoom * ZOOM_STEP, window, cx))),
                         )
                         .child(divider())
                         .child(
-                            Button::icon_button("viewer-edit", "edit", "Edit")
+                            Button::icon_button("viewer-edit", "edit", &fl!("image-viewer-edit"))
                                 .kind(ButtonKind::Quiet(None))
                                 .on_click(cx.listener(|this, _, _, cx| this.edit(false, cx))),
                         )
@@ -358,7 +357,7 @@ impl Render for Viewer {
                             Button::icon_button(
                                 "viewer-copy",
                                 if copied { "check" } else { "clipboard-copy" },
-                                if copied { "Copied" } else { "Copy image" },
+                                &if copied { fl!("app-screenshots-copied") } else { fl!("app-screenshots-copy") },
                             )
                             .kind(ButtonKind::Quiet(None))
                             .on_click({
@@ -367,12 +366,12 @@ impl Render for Viewer {
                             }),
                         )
                         .child(
-                            Button::icon_button("viewer-open", "folder-open", "Show in folder")
+                            Button::icon_button("viewer-open", "folder-open", &fl!("app-screenshots-show-in-folder"))
                                 .kind(ButtonKind::Quiet(None))
                                 .on_click(move |_, _, _| ScreenshotsPage::show_in_folder(&open_item)),
                         )
                         .child(
-                            Button::icon_button("viewer-delete", "trash", "Delete")
+                            Button::icon_button("viewer-delete", "trash", &fl!("label-delete"))
                                 .kind(ButtonKind::QuietFilled(crate::ui::ButtonColor::Red))
                                 .on_click({
                                     let page = page.clone();
@@ -386,7 +385,7 @@ impl Render for Viewer {
                         )
                         .child(divider())
                         .child(
-                            Button::icon_button("viewer-close", "x", "Close")
+                            Button::icon_button("viewer-close", "x", &fl!("image-viewer-close"))
                                 .kind(ButtonKind::Quiet(None))
                                 .on_click(|_, _, cx| close_modal(cx)),
                         ),

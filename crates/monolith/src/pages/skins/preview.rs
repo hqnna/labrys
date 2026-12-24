@@ -817,7 +817,7 @@ impl Render for SkinPreview {
                         .items_center()
                         .justify_center()
                         .text_color(t.base)
-                        .child("Loading..."),
+                        .child(fl!("profile-details-label-loading-github-profile")),
                 )
             })
             .map(|el| match (controls_top, self.framing) {
@@ -881,7 +881,7 @@ impl Render for SkinPreview {
                                     .font_weight(FontWeight::SEMIBOLD)
                                     .text_color(t.blue)
                                     .child(icon_sized("eye", px(20.), t.blue))
-                                    .child("Previewing"),
+                                    .child(fl!("app-skins-previewing-badge")),
                             ),
                     )
                 })

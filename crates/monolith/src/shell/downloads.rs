@@ -682,7 +682,7 @@ fn job_title(job: &InstallJobSnapshot, store: &Store) -> String {
         .as_deref()
         .and_then(|id| store.instance(id))
         .map(|i| i.instance.name.clone())
-        .unwrap_or_else(|| "Unknown instance".into())
+        .unwrap_or_else(|| fl!("app-action-bar-install-unknown-instance").into())
 }
 
 fn job_icon(job: &InstallJobSnapshot, store: &Store) -> Option<AvatarSource> {
@@ -695,52 +695,52 @@ fn job_icon(job: &InstallJobSnapshot, store: &Store) -> Option<AvatarSource> {
 
 fn task_type(job: &InstallJobSnapshot) -> String {
     match job.kind {
-        InstallJobKind::CreateInstance => "New instance".into(),
+        InstallJobKind::CreateInstance => fl!("instances-content-install-new-tab").into(),
         InstallJobKind::BulkUpdateContent => {
             let n = job.content_count.unwrap_or(0);
             format!("Updating {n} {}", if n == 1 { "item" } else { "items" })
         }
-        InstallJobKind::CreateModpackInstance => "Modpack".into(),
-        InstallJobKind::CreateSharedInstance => "Shared instance".into(),
-        InstallJobKind::ImportInstance => "Imported instance".into(),
-        InstallJobKind::DuplicateInstance => "Duplicated instance".into(),
-        InstallJobKind::InstallExistingInstance => "Instance installation".into(),
-        InstallJobKind::InstallPackToExistingInstance => "Modpack installation".into(),
-        InstallJobKind::UpdateSharedInstance => "Shared instance update".into(),
+        InstallJobKind::CreateModpackInstance => fl!("app-download-manager-modpack").into(),
+        InstallJobKind::CreateSharedInstance => fl!("app-download-manager-shared-instance").into(),
+        InstallJobKind::ImportInstance => fl!("app-download-manager-imported-instance").into(),
+        InstallJobKind::DuplicateInstance => fl!("app-download-manager-duplicated-instance").into(),
+        InstallJobKind::InstallExistingInstance => fl!("app-download-manager-instance-installation").into(),
+        InstallJobKind::InstallPackToExistingInstance => fl!("app-download-manager-modpack-installation").into(),
+        InstallJobKind::UpdateSharedInstance => fl!("app-download-manager-shared-instance-update").into(),
     }
 }
 
-fn phase_text(phase: InstallPhaseId) -> &'static str {
+fn phase_text(phase: InstallPhaseId) -> String {
     use InstallPhaseId::*;
     match phase {
-        PreparingInstance => "Queued to install",
-        ResolvingPack => "Resolving content",
-        DownloadingPackFile => "Downloading pack file",
-        ReadingPackManifest => "Reading pack manifest",
-        DownloadingContent => "Downloading content",
-        ExtractingOverrides => "Extracting overrides",
-        ResolvingMinecraft => "Resolving Minecraft",
-        ResolvingLoader => "Resolving loader",
-        PreparingJava => "Preparing Java",
-        DownloadingMinecraft => "Downloading Minecraft",
-        RunningLoaderProcessors => "Running loader processors",
-        Finalizing => "Finalizing",
-        RollingBack => "Rolling back",
+        PreparingInstance => fl!("app-install-phase-preparing_instance"),
+        ResolvingPack => fl!("app-install-phase-resolving_pack"),
+        DownloadingPackFile => fl!("app-install-phase-downloading_pack_file"),
+        ReadingPackManifest => fl!("app-install-phase-reading_pack_manifest"),
+        DownloadingContent => fl!("app-install-phase-downloading_content"),
+        ExtractingOverrides => fl!("app-install-phase-extracting_overrides"),
+        ResolvingMinecraft => fl!("app-install-phase-resolving_minecraft"),
+        ResolvingLoader => fl!("app-install-phase-resolving_loader"),
+        PreparingJava => fl!("app-install-phase-preparing_java"),
+        DownloadingMinecraft => fl!("app-install-phase-downloading_minecraft"),
+        RunningLoaderProcessors => fl!("app-install-phase-running_loader_processors"),
+        Finalizing => fl!("app-install-phase-finalizing"),
+        RollingBack => fl!("app-install-phase-rolling_back"),
     }
 }
 
 fn job_text(job: &InstallJobSnapshot) -> String {
     match job.status {
         InstallJobStatus::Succeeded => return task_type(job),
-        InstallJobStatus::Canceled => return "Canceled".into(),
+        InstallJobStatus::Canceled => return fl!("app-action-bar-install-summary-canceled").into(),
         InstallJobStatus::Failed | InstallJobStatus::Interrupted => return failure_summary(job).into(),
         _ => {}
     }
     if job.canceling {
-        return "Canceling installation…".into();
+        return fl!("app-download-manager-canceling").into();
     }
     if job.paused {
-        return "Paused".into();
+        return fl!("app-download-manager-paused").into();
     }
     if let (InstallPhaseId::PreparingJava, InstallPhaseDetails::Java { major_version, step }) =
         (job.phase, &job.details)
@@ -748,59 +748,59 @@ fn job_text(job: &InstallJobSnapshot) -> String {
         let verb = match step {
             InstallJavaStep::Resolving => "Preparing",
             InstallJavaStep::FetchingMetadata => "Fetching",
-            InstallJavaStep::Downloading => "Downloading",
+            InstallJavaStep::Downloading => &fl!("button-downloading"),
             InstallJavaStep::Extracting => "Extracting",
-            InstallJavaStep::Validating => "Validating",
+            InstallJavaStep::Validating => &fl!("label-validating"),
         };
         return format!("{verb} Java {major_version}");
     }
     if job.kind == InstallJobKind::UpdateSharedInstance && job.phase == InstallPhaseId::DownloadingContent {
-        return "Updating shared content".into();
+        return fl!("app-action-bar-install-updating-shared-content").into();
     }
     phase_text(job.phase).into()
 }
 
-fn failure_summary(job: &InstallJobSnapshot) -> &'static str {
+fn failure_summary(job: &InstallJobSnapshot) -> String {
     use InstallPhaseId::*;
     let code = job.error.as_ref().map(|e| e.code.as_str());
     let phase = job.error.as_ref().and_then(|e| e.phase).unwrap_or(job.phase);
     if code == Some("app_closed") || (job.status == InstallJobStatus::Interrupted && code == Some("interrupted")) {
-        return "Canceled due to app closing";
+        return fl!("app-action-bar-install-summary-app-closing");
     }
     if job.rollback_error.is_some() || code == Some("rollback_error") {
-        return "Cleanup didn't finish";
+        return fl!("app-action-bar-install-summary-cleanup-incomplete");
     }
     match code {
-        Some("canceled") => return "Canceled",
-        Some("permission_denied") => return "No permission to write",
-        Some("network_error") if phase == DownloadingPackFile => return "Couldn't download pack",
-        Some("network_error") => return "Download couldn't finish",
-        Some("pack_error") if phase == DownloadingPackFile => return "Couldn't download pack",
-        Some("pack_error") => return "Modpack data invalid",
-        Some("api_error") => return "Couldn't reach Modrinth",
-        Some("archive_error") => return "Couldn't read modpack",
-        Some("parse_error") => return "Modpack data invalid",
-        Some("content_error") => return "Modpack files have invalid metadata",
-        Some("hash_error") => return "Downloaded file is corrupt",
-        Some("filesystem_error") => return "Couldn't save files",
-        Some("path_error") => return "File path is invalid",
-        Some("instance_error") => return "Couldn't prepare instance",
-        Some("java_error") => return "Java setup couldn't finish",
-        Some("loader_error" | "processor_error") => return "Loader setup failed",
-        Some("database_error") => return "Couldn't update local data",
+        Some("canceled") => return fl!("app-action-bar-install-summary-canceled"),
+        Some("permission_denied") => return fl!("app-action-bar-install-summary-no-write-permission"),
+        Some("network_error") if phase == DownloadingPackFile => return fl!("app-action-bar-install-summary-pack-download-failed"),
+        Some("network_error") => return fl!("app-action-bar-install-summary-download-failed"),
+        Some("pack_error") if phase == DownloadingPackFile => return fl!("app-action-bar-install-summary-pack-download-failed"),
+        Some("pack_error") => return fl!("app-action-bar-install-summary-invalid-modpack"),
+        Some("api_error") => return fl!("app-action-bar-install-summary-modrinth-unreachable"),
+        Some("archive_error") => return fl!("app-action-bar-install-summary-bad-modpack-file"),
+        Some("parse_error") => return fl!("app-action-bar-install-summary-invalid-modpack"),
+        Some("content_error") => return fl!("app-action-bar-install-summary-invalid-modpack-files"),
+        Some("hash_error") => return fl!("app-action-bar-install-summary-corrupt-download"),
+        Some("filesystem_error") => return fl!("app-action-bar-install-summary-could-not-save-files"),
+        Some("path_error") => return fl!("app-action-bar-install-summary-invalid-file-path"),
+        Some("instance_error") => return fl!("app-action-bar-install-summary-instance-error"),
+        Some("java_error") => return fl!("app-action-bar-install-summary-java-setup-failed"),
+        Some("loader_error" | "processor_error") => return fl!("app-action-bar-install-summary-loader-setup-failed"),
+        Some("database_error") => return fl!("app-action-bar-install-summary-local-data-error"),
         _ => {}
     }
     match phase {
-        DownloadingPackFile => "Couldn't download pack",
-        ResolvingPack | ReadingPackManifest => "Modpack data invalid",
-        DownloadingContent => "Couldn't download files",
-        ExtractingOverrides => "Couldn't save files",
-        ResolvingMinecraft | DownloadingMinecraft => "Minecraft setup failed",
-        ResolvingLoader | RunningLoaderProcessors => "Loader setup failed",
-        PreparingJava => "Java setup couldn't finish",
-        PreparingInstance => "Couldn't prepare instance",
-        RollingBack => "Cleanup didn't finish",
-        Finalizing => "Something went wrong",
+        DownloadingPackFile => fl!("app-action-bar-install-summary-pack-download-failed"),
+        ResolvingPack | ReadingPackManifest => fl!("app-action-bar-install-summary-invalid-modpack"),
+        DownloadingContent => fl!("app-action-bar-install-summary-content-download-failed"),
+        ExtractingOverrides => fl!("app-action-bar-install-summary-could-not-save-files"),
+        ResolvingMinecraft | DownloadingMinecraft => fl!("app-action-bar-install-summary-minecraft-setup-failed"),
+        ResolvingLoader | RunningLoaderProcessors => fl!("app-action-bar-install-summary-loader-setup-failed"),
+        PreparingJava => fl!("app-action-bar-install-summary-java-setup-failed"),
+        PreparingInstance => fl!("app-action-bar-install-summary-instance-error"),
+        RollingBack => fl!("app-action-bar-install-summary-cleanup-incomplete"),
+        Finalizing => fl!("app-action-bar-install-summary-unexpected-error"),
     }
 }
 
@@ -873,13 +873,7 @@ fn format_eta(seconds: Option<f64>) -> String {
 /// `useRelativeTime({ style: 'narrow' })`: "1s ago", "5m ago".
 fn narrow_ago(rfc3339: &str) -> String {
     let Ok(time) = chrono::DateTime::parse_from_rfc3339(rfc3339) else { return String::new() };
-    let secs = (chrono::Utc::now() - time.with_timezone(&chrono::Utc)).num_seconds().max(0);
-    match secs {
-        0..60 => format!("{secs}s ago"),
-        60..3600 => format!("{}m ago", secs / 60),
-        3600..86400 => format!("{}h ago", secs / 3600),
-        _ => format!("{}d ago", secs / 86400),
-    }
+    crate::i18n::relative_time(time.with_timezone(&chrono::Utc), true)
 }
 
 fn spinning(id: impl Into<gpui::ElementId>, icon: &str, size: Pixels, color: gpui::Hsla) -> impl IntoElement {
@@ -975,7 +969,7 @@ pub fn bar(tracker: &Entity<DownloadTracker>, cx: &mut App) -> Option<gpui::AnyE
         .font_weight(FontWeight::MEDIUM)
         .text_color(t.base)
         .cursor_pointer()
-        .tooltip_text("Download manager")
+        .tooltip_text(fl!("app-download-manager-title"))
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
         .on_click(move |_, _, cx| toggle_panel(&tracker_for_click, cx))
         .child(track);
@@ -1096,10 +1090,10 @@ impl Render for TasksPanel {
         let attention = this.finished(true, cx);
         let complete = this.finished(false, cx);
         let rate = format_rate(this.total_rate(cx));
-        let sections: Vec<(&'static str, &'static str, Vec<Entry>)> = [
-            ("active", "Active", active.clone()),
-            ("attention", "Needs attention", attention),
-            ("complete", "Complete", complete.clone()),
+        let sections: Vec<(&'static str, String, Vec<Entry>)> = [
+            ("active", fl!("app-download-manager-active"), active.clone()),
+            ("attention", fl!("app-download-manager-attention"), attention),
+            ("complete", fl!("app-download-manager-complete"), complete.clone()),
         ]
         .into_iter()
         .filter(|(_, _, jobs)| !jobs.is_empty())
@@ -1153,10 +1147,10 @@ impl Render for TasksPanel {
                 .when(key == "complete", |el| {
                     el.child(
                         Button::new("tasks-clear")
-                            .label("Clear all")
+                            .label(fl!("button-clear-all"))
                             .kind(ButtonKind::Quiet(None))
                             .size(ButtonSize::Xs)
-                            .tooltip("Clear all completed tasks")
+                            .tooltip(fl!("app-download-manager-clear-completed"))
                             .disabled(complete_busy)
                             .on_click(move |_, _, cx| {
                                 clear.update(cx, |this, cx| {
@@ -1184,7 +1178,7 @@ impl Render for TasksPanel {
             content = content.child(div().flex().flex_col().child(header).children(rows));
         }
         if count == 0 {
-            content = content.child(div().p(px(6.)).text_size(px(14.)).text_color(t.base).child("No tasks"));
+            content = content.child(div().p(px(6.)).text_size(px(14.)).text_color(t.base).child(fl!("app-download-manager-no-tasks")));
         }
 
         let max_h = (window.viewport_size().height - px(128.)).min(px(512.)).max(px(0.));
@@ -1231,14 +1225,14 @@ impl Render for TasksPanel {
                             .font_weight(FontWeight::SEMIBOLD)
                             .line_height(px(24.))
                             .text_color(t.contrast)
-                            .child("Tasks"),
+                            .child(fl!("app-download-manager-tasks")),
                     )
                     .when(!active.is_empty(), |el| el.child(count_badge(active.len(), &t, px(24.), px(14.))))
                     .when(!rate.is_empty(), |el| {
                         el.child(
                             div()
                                 .id("tasks-rate")
-                                .tooltip_text("Estimated download speed")
+                                .tooltip_text(fl!("app-download-manager-estimated-rate"))
                                 .text_size(px(14.))
                                 .font_weight(FontWeight::MEDIUM)
                                 .text_color(t.base)
@@ -1326,11 +1320,11 @@ fn publish_row_data(task: &PublishTask, store: &Store, this: &DownloadTracker) -
     let rate = (task.status == InstallJobStatus::Running).then_some(task.rate);
     let text = task.error.clone().unwrap_or_else(|| {
         if task.status == InstallJobStatus::Succeeded {
-            "Update pushed"
+            fl!("app-shared-instance-publish-pushed")
         } else if uploading {
-            "Pushing update…"
+            fl!("app-shared-instance-publish-uploading")
         } else {
-            "Preparing update…"
+            fl!("app-shared-instance-publish-preparing")
         }
         .into()
     });
@@ -1539,7 +1533,7 @@ fn job_row(row: RowData, tracker: &Entity<DownloadTracker>, t: &Theme) -> impl I
                                         div()
                                             .id(SharedString::from(format!("job-eta-{id}")))
                                             .pr(px(8.))
-                                            .tooltip_text("Estimated time remaining for this download")
+                                            .tooltip_text(fl!("app-download-manager-eta"))
                                             .child(eta),
                                     )
                                 }),
@@ -1556,7 +1550,7 @@ fn job_row(row: RowData, tracker: &Entity<DownloadTracker>, t: &Theme) -> impl I
                     .gap(px(4.))
                     .when(row.can_copy_details, |el| el.child(
                         Button::new(SharedString::from(format!("job-copy-{id}")))
-                            .label(if copied { "Copied" } else { "Inspect details" })
+                            .label(if copied { fl!("app-action-bar-install-copied-details") } else { fl!("app-action-bar-install-inspect-details") })
                             .icon(if copied { "check" } else { "text-search" })
                             .kind(ButtonKind::Outlined(None))
                             .size(ButtonSize::Xs)
@@ -1568,7 +1562,7 @@ fn job_row(row: RowData, tracker: &Entity<DownloadTracker>, t: &Theme) -> impl I
                     ))
                     .when(row.can_retry, |el| el.child(
                         Button::new(SharedString::from(format!("job-retry-label-{id}")))
-                            .label("Retry")
+                            .label(fl!("app-action-bar-install-retry"))
                             .icon("updated")
                             .kind(ButtonKind::Colored(ButtonColor::Brand))
                             .size(ButtonSize::Xs)

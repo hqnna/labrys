@@ -102,13 +102,13 @@ enum Section {
 impl Section {
     const ALL: [Section; 5] = [Self::Requests, Self::Active, Self::Online, Self::Offline, Self::Pending];
 
-    fn heading(self) -> &'static str {
+    fn heading(self) -> String {
         match self {
-            Self::Requests => "Requests",
-            Self::Active => "Playing",
-            Self::Online => "Online",
-            Self::Offline => "Offline",
-            Self::Pending => "Sent",
+            Self::Requests => fl!("friends-heading-requests"),
+            Self::Active => fl!("friends-heading-active"),
+            Self::Online => fl!("friends-friend-status-online"),
+            Self::Offline => fl!("friends-friend-status-offline"),
+            Self::Pending => fl!("friends-heading-pending"),
         }
     }
 
@@ -165,7 +165,7 @@ pub struct FriendsList {
 
 impl FriendsList {
     fn new(store: Entity<Store>, cx: &mut Context<Self>) -> Self {
-        let search = cx.new(|cx| TextInput::new("Search friends...", cx));
+        let search = cx.new(|cx| TextInput::new(fl!("friends-search-friends-placeholder"), cx));
         cx.subscribe(&search, |this, _, event: &InputEvent, cx| {
             if matches!(event, InputEvent::Changed) {
                 this.close_card(cx);
@@ -559,9 +559,9 @@ fn user_avatar(
 /// `friend-status.vue`.
 fn status_line(friend: &Friend, incoming: bool, show_last_seen: bool, t: &Theme) -> AnyElement {
     let text = if incoming {
-        "Wants to be friends".to_string()
+        fl!("friends-friend-request-received").to_string()
     } else if !friend.accepted {
-        "Friend request sent".to_string()
+        fl!("friends-friend-request-sent").to_string()
     } else if let Some(instance) = &friend.status {
         let text = format!("Playing {instance}");
         let start = "Playing ".len();
@@ -573,17 +573,17 @@ fn status_line(friend: &Friend, incoming: bool, show_last_seen: bool, t: &Theme)
             )]))
             .into_any_element();
     } else if friend.online {
-        "Online".to_string()
+        fl!("friends-friend-status-online").to_string()
     } else if let Some(seen) = friend.last_seen.filter(|_| show_last_seen) {
         format!("Last online {}", relative_time(seen, false))
     } else {
-        "Offline".to_string()
+        fl!("friends-friend-status-offline").to_string()
     };
     div().truncate().child(text).into_any_element()
 }
 
 fn medium_date(date: DateTime<Utc>) -> String {
-    date.with_timezone(&chrono::Local).format("%b %-d, %Y").to_string()
+    crate::i18n::format_date(date, crate::i18n::DateStyle::Medium)
 }
 
 impl FriendsList {
@@ -605,17 +605,17 @@ impl FriendsList {
                     .text_size(px(16.))
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(t.contrast)
-                    .child("Friends"),
+                    .child(fl!("friends-heading")),
             )
             .when(show_add, |el| {
                 let mut button = Button::new("friends-add-toggle")
-                    .label(if open { "Cancel" } else { "Add" })
+                    .label(if open { fl!("app-instance-add-server-cancel") } else { fl!("app-library-group-instance-add") })
                     .icon(if open { "x" } else { "user-plus" })
                     .kind(ButtonKind::Quiet(None))
                     .size(ButtonSize::Xs)
                     .on_click(cx.listener(|this, _, window, cx| this.toggle_inline_add(window, cx)));
                 if !open {
-                    button = button.tooltip("Add a friend");
+                    button = button.tooltip(fl!("friends-action-add-friend"));
                 }
                 el.child(div().mr(px(-6.)).child(button))
             })
@@ -657,9 +657,9 @@ impl FriendsList {
     /// The signed-out and no-friends prompts, with an inline brand link.
     fn empty_state(&self, signed_in: bool, t: &Theme, cx: &mut Context<Self>) -> AnyElement {
         let (link, rest) = if signed_in {
-            ("Add friends", " to see what they're playing!")
+            ("Add friends".to_string(), " to see what they're playing!")
         } else {
-            ("Sign in to a Modrinth account", " to add friends and see what they're playing!")
+            (fl!("modal-modrinth-account-required-sign-in-heading"), " to add friends and see what they're playing!")
         };
         let text = format!("{link}{rest}");
         let weak = cx.weak_entity();
@@ -894,13 +894,13 @@ impl FriendsList {
                 let ignore_key = key.clone();
                 actions = actions
                     .child(
-                        Button::icon_button(SharedString::from(format!("friend-accept-{key}")), "check", "Accept")
+                        Button::icon_button(SharedString::from(format!("friend-accept-{key}")), "check", &fl!("sharing-invite-players-toast-accept"))
                             .kind(ButtonKind::Quiet(Some(ButtonColor::Brand)))
                             .size(ButtonSize::Xs)
                             .on_click(cx.listener(move |this, _, _, cx| this.accept(&accept_key, cx))),
                     )
                     .child(
-                        Button::icon_button(SharedString::from(format!("friend-ignore-{key}")), "x", "Ignore")
+                        Button::icon_button(SharedString::from(format!("friend-ignore-{key}")), "x", &fl!("friends-friend-ignore-request"))
                             .kind(ButtonKind::Quiet(None))
                             .size(ButtonSize::Xs)
                             .on_click(cx.listener(move |this, _, _, cx| this.remove(&ignore_key, cx))),
@@ -908,7 +908,7 @@ impl FriendsList {
             } else {
                 let cancel_key = key.clone();
                 actions = actions.child(
-                    Button::icon_button(SharedString::from(format!("friend-cancel-{key}")), "x", "Cancel request")
+                    Button::icon_button(SharedString::from(format!("friend-cancel-{key}")), "x", &fl!("friends-friend-cancel-request"))
                         .kind(ButtonKind::Quiet(None))
                         .size(ButtonSize::Xs)
                         .on_click(cx.listener(move |this, _, _, cx| this.remove(&cancel_key, cx))),
@@ -951,7 +951,7 @@ impl FriendsList {
         let mut buttons = div().mt(px(16.)).flex().items_center().gap(px(8.)).child(
             div().flex_1().child(
                 Button::new("profile-card-view")
-                    .label("View profile")
+                    .label(fl!("friends-friend-view-profile"))
                     .icon("user")
                     .kind(ButtonKind::Colored(ButtonColor::Brand))
                     .full_width()
@@ -966,7 +966,7 @@ impl FriendsList {
             let ignore_key = key.clone();
             buttons = buttons
                 .child(
-                    Button::icon_button("profile-card-accept", "check", "Accept")
+                    Button::icon_button("profile-card-accept", "check", &fl!("sharing-invite-players-toast-accept"))
                         .kind(ButtonKind::Outlined(Some(ButtonColor::Brand)))
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.close_card(cx);
@@ -974,7 +974,7 @@ impl FriendsList {
                         })),
                 )
                 .child(
-                    Button::icon_button("profile-card-ignore", "x", "Ignore")
+                    Button::icon_button("profile-card-ignore", "x", &fl!("friends-friend-ignore-request"))
                         .kind(ButtonKind::Outlined(None))
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.close_card(cx);
@@ -984,11 +984,11 @@ impl FriendsList {
         } else {
             let remove_key = key.clone();
             let (icon, label, kind) = if friend.accepted {
-                ("user-minus", "Remove friend", ButtonKind::Outlined(Some(ButtonColor::Red)))
+                ("user-minus", fl!("friends-friend-remove-friend"), ButtonKind::Outlined(Some(ButtonColor::Red)))
             } else {
-                ("x", "Cancel request", ButtonKind::Outlined(None))
+                ("x", fl!("friends-friend-cancel-request"), ButtonKind::Outlined(None))
             };
-            buttons = buttons.child(Button::icon_button("profile-card-remove", icon, label).kind(kind).on_click(
+            buttons = buttons.child(Button::icon_button("profile-card-remove", icon, &label).kind(kind).on_click(
                 cx.listener(move |this, _, _, cx| {
                     this.close_card(cx);
                     this.remove(&remove_key, cx);
@@ -1130,7 +1130,7 @@ fn friend_menu(
 ) -> Vec<MenuItem> {
     let profile = username.to_string();
     let mut items = vec![
-        MenuItem::new("View profile", move |_, cx| crate::shell::navigate(Route::user(&profile), cx)).icon("user"),
+        MenuItem::new(fl!("friends-friend-view-profile"), move |_, cx| crate::shell::navigate(Route::user(&profile), cx)).icon("user"),
     ];
     let action = |weak: &gpui::WeakEntity<FriendsList>, key: &str, accept: bool| {
         let (weak, key) = (weak.clone(), key.to_string());
@@ -1139,12 +1139,12 @@ fn friend_menu(
         }
     };
     if incoming {
-        items.push(MenuItem::new("Accept", action(weak, key, true)).icon("check"));
-        items.push(MenuItem::new("Ignore", action(weak, key, false)).icon("x"));
+        items.push(MenuItem::new(fl!("sharing-invite-players-toast-accept"), action(weak, key, true)).icon("check"));
+        items.push(MenuItem::new(fl!("friends-friend-ignore-request"), action(weak, key, false)).icon("x"));
     } else if accepted {
-        items.push(MenuItem::new("Remove friend", action(weak, key, false)).icon("user-minus").tone(|t| t.red));
+        items.push(MenuItem::new(fl!("friends-friend-remove-friend"), action(weak, key, false)).icon("user-minus").tone(|t| t.red));
     } else {
-        items.push(MenuItem::new("Cancel request", action(weak, key, false)).icon("x"));
+        items.push(MenuItem::new(fl!("friends-friend-cancel-request"), action(weak, key, false)).icon("x"));
     }
     items
 }

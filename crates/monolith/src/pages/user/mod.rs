@@ -37,17 +37,17 @@ const TYPE_ORDER: [&str; 7] = ["mod", "resourcepack", "datapack", "shader", "mod
 /// Which type a multi-type project is listed under (`PROJECT_TYPE_PRECEDENCE`).
 const TYPE_PRECEDENCE: [&str; 7] = ["server", "modpack", "datapack", "plugin", "shader", "resourcepack", "mod"];
 
-fn type_title(project_type: &str) -> &'static str {
+fn type_title(project_type: &str) -> String {
     match project_type {
-        "mod" => "Mods",
-        "resourcepack" => "Resource Packs",
-        "datapack" => "Data Packs",
-        "shader" => "Shaders",
-        "modpack" => "Modpacks",
-        "plugin" => "Plugins",
-        "server" => "Servers",
-        "collection" => "Collections",
-        _ => "Projects",
+        "mod" => fl!("app-browse-project-type-mods"),
+        "resourcepack" => fl!("project-type-resourcepack-category"),
+        "datapack" => fl!("project-type-datapack-category"),
+        "shader" => fl!("project-type-shader-category"),
+        "modpack" => fl!("project-type-modpack-category"),
+        "plugin" => fl!("project-type-plugin-category"),
+        "server" => fl!("project-type-server-category"),
+        "collection" => fl!("project-type-collection-plural"),
+        _ => fl!("project-type-project-category"),
     }
 }
 
@@ -339,7 +339,7 @@ impl UserPage {
         let mut sections = Vec::new();
         if !data.organizations.is_empty() {
             sections.push(section(
-                "Organizations",
+                &fl!("profile-label-organizations"),
                 div()
                     .flex()
                     .flex_wrap()
@@ -361,7 +361,7 @@ impl UserPage {
         let badges = earned_badges(&data);
         if !badges.is_empty() {
             sections.push(section(
-                "Badges",
+                &fl!("profile-label-badges"),
                 div()
                     .flex()
                     .flex_wrap()
@@ -380,7 +380,7 @@ impl UserPage {
         let mut items = Vec::new();
         if is_self {
             items.push(
-                MenuItem::new("Manage projects", |_, _| {
+                MenuItem::new(fl!("profile-button-manage-projects"), |_, _| {
                     let _ = open::that_detached(format!("{SITE_URL}/dashboard/projects"));
                 })
                 .icon("box"),
@@ -389,7 +389,7 @@ impl UserPage {
         } else {
             let id = data.id.clone();
             items.push(
-                MenuItem::new("Report", move |_, _| {
+                MenuItem::new(fl!("button-report"), move |_, _| {
                     let _ = open::that_detached(format!("{SITE_URL}/report?item=user&itemID={id}"));
                 })
                 .icon("report")
@@ -397,7 +397,7 @@ impl UserPage {
             );
             let data = data.clone();
             items.push(
-                MenuItem::new(if blocked { "Unblock" } else { "Block" }, move |window, cx| {
+                MenuItem::new(if blocked { fl!("profile-button-unblock") } else { fl!("profile-button-block") }, move |window, cx| {
                     if !signed_in {
                         crate::pages::accounts::modrinth_sign_in(window, cx);
                     } else if blocked {
@@ -414,7 +414,7 @@ impl UserPage {
         }
         let id = data.id.clone();
         items.push(
-            MenuItem::new("Copy ID", move |_, cx| cx.write_to_clipboard(ClipboardItem::new_string(id.clone())))
+            MenuItem::new(fl!("servers-listing-copy-id-label"), move |_, cx| cx.write_to_clipboard(ClipboardItem::new_string(id.clone())))
                 .icon("clipboard-copy"),
         );
         let id = data.id.clone();
@@ -453,7 +453,7 @@ impl UserPage {
         let modrinth_user = data.id == MODRINTH_USER_ID;
         let official = OFFICIAL_ACCOUNT_IDS.contains(&data.id.as_str());
         let bio = string(&data.user, "bio").map(|b| b.split_whitespace().collect::<Vec<_>>().join(" ")).filter(|b| !b.is_empty()).unwrap_or_else(|| {
-            if data.projects.is_empty() { "A Modrinth user.".into() } else { "A Modrinth creator.".into() }
+            if data.projects.is_empty() { fl!("profile-bio-fallback-user").into() } else { fl!("profile-bio-fallback-creator").into() }
         });
         let summary: AnyElement = if modrinth_user {
             official_bio(&t)
@@ -492,13 +492,13 @@ impl UserPage {
                 (downloads_text != thousands(downloads)).then(|| thousands(downloads)),
             ));
         if let Some(joined) = joined {
-            let tooltip = joined.with_timezone(&chrono::Local).format("%B %-d, %Y at %-I:%M %p").to_string();
+            let tooltip = crate::i18n::format_date(joined, crate::i18n::DateStyle::LongWithTime);
             meta = meta.child(bullet()).child(item("user-joined", "calendar", format!("Joined {}", relative_time(joined, false)), Some(tooltip)));
         }
 
         let menu_data = data.clone();
         let weak = cx.entity().downgrade();
-        let more = Button::icon_button("user-more", "more-vertical", "More options")
+        let more = Button::icon_button("user-more", "more-vertical", &fl!("app-home-jump-back-in-more-options"))
             .kind(ButtonKind::Quiet(None))
             .size(ButtonSize::Xl)
             .circular(true)
@@ -509,7 +509,7 @@ impl UserPage {
             });
         let edit = self.is_self(data, cx).then(|| {
             Button::new("user-edit")
-                .label("Edit")
+                .label(fl!("app-instance-action-edit"))
                 .icon("edit")
                 .size(ButtonSize::Xl)
                 .on_click(|_, window, cx| crate::pages::settings::open_profile(window, cx))
@@ -572,7 +572,7 @@ impl UserPage {
         }
         let selected = self.selected_type();
         let index = selected.as_ref().and_then(|s| types.iter().position(|t| t == s)).map_or(0, |i| i + 1);
-        let mut bar = crate::ui::Tabs::new("user-tabs", index).style(TabsStyle::Nav).tab("All", None);
+        let mut bar = crate::ui::Tabs::new("user-tabs", index).style(TabsStyle::Nav).tab(fl!("project-type-all"), None);
         for t in &types {
             bar = bar.tab(type_title(t), None);
         }
@@ -611,7 +611,7 @@ impl UserPage {
                 icon_url: project.icon_url.clone(),
             };
             Button::new(SharedString::from(format!("user-install-{}", project.id)))
-                .label(if installing { "Installing..." } else if modpack { "Install" } else { "Install to instance" })
+                .label(if installing { fl!("app-instance-card-installing") } else if modpack { fl!("app-modal-install-to-play-install-button") } else { fl!("app-user-project-install-to-instance") })
                 .icon(if installing { "spinner" } else if modpack { "download" } else { "plus" })
                 .kind(ButtonKind::Outlined(Some(ButtonColor::Brand)))
                 .disabled(installing)
@@ -744,10 +744,10 @@ impl UserPage {
         let url = format!("{SITE_URL}/collection/{}", collection.id);
         let group: SharedString = format!("user-collection-{index}").into();
         let status = show_status.then(|| match collection.status.as_str() {
-            "listed" => Some(("globe", "Public")),
-            "unlisted" => Some(("link", "Unlisted")),
-            "private" => Some(("lock", "Private")),
-            "rejected" => Some(("x", "Rejected")),
+            "listed" => Some(("globe", fl!("omorphia-component-badge-label-listed"))),
+            "unlisted" => Some(("link", fl!("omorphia-component-badge-label-unlisted"))),
+            "private" => Some(("lock", fl!("omorphia-component-badge-label-private"))),
+            "rejected" => Some(("x", fl!("omorphia-component-badge-label-rejected"))),
             _ => None,
         }).flatten();
         let count = collection.projects;
@@ -795,7 +795,7 @@ impl UserPage {
                                     .items_center()
                                     .gap(px(4.))
                                     .child(icon_sized("library", px(16.), t.base))
-                                    .child("Collection"),
+                                    .child(fl!("profile-label-collection")),
                             ),
                     ),
             )
@@ -846,14 +846,14 @@ fn empty_state(icon: &str, heading: &str, description: Option<&str>, action: Opt
         .into_any_element()
 }
 
-fn environment_tag(environment: &str) -> Option<(&'static str, &'static str)> {
+fn environment_tag(environment: &str) -> Option<(&'static str, String)> {
     Some(match environment {
-        "client_or_server" | "client_or_server_prefers_both" => ("globe", "Client or server"),
-        "client_and_server" => ("globe", "Client and server"),
-        "client_only" | "client_only_server_optional" => ("client", "Client"),
-        "server_only" | "server_only_client_optional" => ("server", "Server"),
-        "singleplayer_only" => ("user", "Singleplayer"),
-        "dedicated_server_only" => ("server", "Dedicated server"),
+        "client_or_server" | "client_or_server_prefers_both" => ("globe", fl!("project-card-environment-client-or-server")),
+        "client_and_server" => ("globe", fl!("project-card-environment-client-and-server")),
+        "client_only" | "client_only_server_optional" => ("client", fl!("project-card-environment-client")),
+        "server_only" | "server_only_client_optional" => ("server", fl!("servers-access-page-activity-log-filter-action-group-server")),
+        "singleplayer_only" => ("user", fl!("project-card-environment-singleplayer")),
+        "dedicated_server_only" => ("server", fl!("project-card-environment-dedicated-server")),
         _ => return None,
     })
 }
@@ -862,7 +862,7 @@ struct Badge {
     file: String,
     name: String,
     about: Vec<String>,
-    link: Option<(&'static str, &'static str)>,
+    link: Option<(&'static str, String)>,
 }
 
 /// `UserBadges.vue`, without the Modrinth+ and Hosting badges.
@@ -889,19 +889,19 @@ fn earned_badges(data: &Data) -> Vec<Badge> {
     };
     let pride = data.user.pointer("/campaigns/pride_26/has_badge").and_then(Value::as_bool) == Some(true);
     let mut badges = Vec::new();
-    let mut push = |earned: bool, file: &str, name: &str, about: Vec<&'static str>, link: Option<(&'static str, &'static str)>| {
+    let mut push = |earned: bool, file: &str, name: &str, about: Vec<String>, link: Option<(&'static str, String)>| {
         if earned {
-            badges.push(Badge { file: file.into(), name: name.into(), about: about.into_iter().map(str::to_string).collect(), link });
+            badges.push(Badge { file: file.into(), name: name.into(), about, link });
         }
     };
-    push(role == "admin" || role == "moderator", "staff", "Modrinth Team", vec!["This user works for Modrinth."], None);
+    push(role == "admin" || role == "moderator", "staff", "Modrinth Team", vec![fl!("user-profile-badge-staff-about-1")], None);
     push(
         role == "moderator",
         "moderator",
         "Content Moderator",
         vec![
-            "This user works for Modrinth as a Content Moderator.",
-            "Content Moderators on Modrinth review projects, handle reports, and help keep Modrinth safe.",
+            fl!("user-profile-badge-moderator-about-1"),
+            fl!("user-profile-badge-moderator-about-2"),
         ],
         None,
     );
@@ -909,63 +909,63 @@ fn earned_badges(data: &Data) -> Vec<Badge> {
         bits & ALPHA_TESTER != 0 || before("2020-11-30T08:00:00Z"),
         "alpha",
         "Alpha Tester",
-        vec!["This user has been around since Modrinth Alpha, which ended in November 2020."],
+        vec![fl!("user-profile-badge-alpha-about-1")],
         None,
     );
     push(
         before("2022-02-27T08:00:00Z"),
         "beta",
         "Beta Tester",
-        vec!["This user has been around since Modrinth Beta, which ended in February 2022."],
-        Some(("https://modrinth.com/news/article/modrinth-beta/", "Click to read about the launch of Modrinth Beta.")),
+        vec![fl!("user-profile-badge-beta-about-1")],
+        Some(("https://modrinth.com/news/article/modrinth-beta/", fl!("user-profile-badge-beta-link"))),
     );
     push(
         pride,
         "pride",
         "Pride Fundraiser Supporter",
-        vec!["This user participated in at least one of Modrinth's Pride fundraisers for the LGBTQ+ community."],
-        Some(("https://modrinth.com/pride?from=badge", "Click to visit our latest Pride fundraiser.")),
+        vec![fl!("user-profile-badge-pride-about-1")],
+        Some(("https://modrinth.com/pride?from=badge", fl!("user-profile-badge-pride-link"))),
     );
     push(
         earliest("modpack", "2022-05-23T00:57:00Z") || bits & EARLY_MODPACK != 0,
         "early-modpack",
         "Early Modpack Adopter",
-        vec!["This user helped us test Modpack projects on Modrinth before we launched them in May 2022."],
+        vec![fl!("user-profile-badge-early-modpack-adopter-about-1")],
         None,
     );
     push(
         earliest("resourcepack", "2022-08-27T23:03:00Z") || bits & EARLY_RESPACK != 0,
         "early-resourcepack",
         "Early Resource Pack Adopter",
-        vec!["This user helped us test Resource Pack projects on Modrinth before we launched them in August 2022."],
+        vec![fl!("user-profile-badge-early-resourcepack-adopter-about-1")],
         None,
     );
     push(
         earliest("plugin", "2022-08-27T23:03:00Z") || bits & EARLY_PLUGIN != 0,
         "early-plugin",
         "Early Plugin Adopter",
-        vec!["This user helped us test Plugin projects on Modrinth before we launched them in August 2022."],
+        vec![fl!("user-profile-badge-early-plugin-adopter-about-1")],
         None,
     );
     push(
         earliest("datapack", "2023-01-08T02:00:00Z"),
         "early-datapack",
         "Early Data Pack Adopter",
-        vec!["This user helped us test Data Pack projects on Modrinth before we launched them in January 2023."],
+        vec![fl!("user-profile-badge-early-datapack-adopter-about-1")],
         None,
     );
     push(
         earliest("shader", "2023-01-08T02:00:00Z"),
         "early-shaders",
         "Early Shader Adopter",
-        vec!["This user helped us test Shader projects on Modrinth before we launched them in January 2023."],
+        vec![fl!("user-profile-badge-early-shader-adopter-about-1")],
         None,
     );
     push(
         earliest("server", "2026-03-04T01:33:00Z"),
         "early-servers",
         "Early Server Adopter",
-        vec!["This user helped us test Server projects on Modrinth before we launched them in March 2026."],
+        vec!["This user helped us test Server projects on Modrinth before we launched them in March 2026.".to_string()],
         None,
     );
     let downloads = data.downloads();
@@ -1008,8 +1008,8 @@ fn official_badge(t: &Theme) -> AnyElement {
         .text_color(t.brand)
         .whitespace_nowrap()
         .child(icon_sized("badge-check", px(16.), t.brand))
-        .child("Official Modrinth account");
-    Popper::new("user-official-badge", pill, |_| div().child("Official Modrinth account").into_any_element())
+        .child(fl!("profile-official-account"));
+    Popper::new("user-official-badge", pill, |_| div().child(fl!("profile-official-account")).into_any_element())
         .into_any_element()
 }
 
@@ -1036,7 +1036,7 @@ fn official_bio(t: &Theme) -> AnyElement {
 /// `UserBadge.vue`: the badge art, linking out when it has a link, with the styled popper
 /// listing its name, description lines, and link hint.
 fn badge_element(index: usize, badge: Badge, t: &Theme) -> AnyElement {
-    let link = badge.link.map(|(href, _)| href);
+    let link = badge.link.as_ref().map(|(href, _)| *href);
     let link_message = badge.link.map(|(_, message)| message);
     let hover = t.surface_4;
     let trigger = div()
@@ -1060,7 +1060,7 @@ fn badge_element(index: usize, badge: Badge, t: &Theme) -> AnyElement {
             .line_height(px(17.5))
             .child(div().mb(px(4.)).text_color(t.contrast).child(name.clone()))
             .children(about.iter().map(|line| div().text_color(t.base).child(line.clone())))
-            .when_some(link_message, |el, message| {
+            .when_some(link_message.clone(), |el, message| {
                 el.child(
                     div()
                         .flex()
@@ -1090,7 +1090,7 @@ impl Render for BlockModal {
         let page = self.page.clone();
         ModalFrame::new(format!("Block {}", self.username))
             .width(px(500.))
-            .child(Admonition::new(AdmonitionKind::Critical).header("Are you sure you want to block this user?").child(format!(
+            .child(Admonition::new(AdmonitionKind::Critical).header(fl!("profile-block-user-admonition-title")).child(format!(
                 "{} will not be able to send you friend requests or invite you to shared instances.",
                 self.username
             )))
@@ -1099,10 +1099,10 @@ impl Render for BlockModal {
                     .flex()
                     .justify_end()
                     .gap(px(8.))
-                    .child(Button::new("block-cancel").label("Cancel").icon("x").kind(ButtonKind::Outlined(None)).on_click(|_, _, cx| close_modal(cx)))
+                    .child(Button::new("block-cancel").label(fl!("app-library-group-create-cancel")).icon("x").kind(ButtonKind::Outlined(None)).on_click(|_, _, cx| close_modal(cx)))
                     .child(
                         Button::new("block-confirm")
-                            .label("Block")
+                            .label(fl!("profile-button-block"))
                             .icon("ban")
                             .kind(ButtonKind::Colored(ButtonColor::Red))
                             .on_click(move |_, _, cx| {
@@ -1121,14 +1121,14 @@ impl Render for UserPage {
         let Some(data) = self.data.clone() else {
             let body = if self.error {
                 let retry = Button::new("user-retry")
-                    .label("Retry")
+                    .label(fl!("servers-play-retry"))
                     .kind(ButtonKind::Colored(ButtonColor::Brand))
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.load(cx);
                         cx.notify();
                     }))
                     .into_any_element();
-                empty_state("user-x", "User not found", Some("The user profile could not be loaded."), Some(retry), &t)
+                empty_state("user-x", &fl!("profile-error-not-found"), Some(&fl!("profile-error-load-description")), Some(retry), &t)
             } else {
                 div().py(px(48.)).flex().justify_center().child(spinner("user-loading", px(32.), t.secondary)).into_any_element()
             };
@@ -1154,7 +1154,7 @@ impl Render for UserPage {
         if selected.as_deref() != Some("collection") && projects.is_empty() && (selected.is_some() || data.collections.is_empty()) {
             let action = is_self.then(|| {
                 Button::new("user-create-project")
-                    .label("Create a project")
+                    .label(fl!("profile-button-create-project"))
                     .kind(ButtonKind::Colored(ButtonColor::Brand))
                     .on_click(|_, _, _| {
                         let _ = open::that_detached(format!("{SITE_URL}/dashboard/projects"));
@@ -1163,8 +1163,8 @@ impl Render for UserPage {
             });
             content.push(empty_state(
                 "boxes",
-                "This user has no projects!",
-                is_self.then_some("You don't have any projects yet."),
+                &fl!("profile-label-no-projects"),
+                is_self.then_some(&fl!("profile-label-no-projects-auth-description")),
                 action,
                 &t,
             ));
@@ -1191,7 +1191,7 @@ impl Render for UserPage {
         if selected.as_deref() == Some("collection") && data.collections.is_empty() {
             let action = is_self.then(|| {
                 Button::new("user-create-collection")
-                    .label("Create a collection")
+                    .label(fl!("profile-button-create-collection"))
                     .kind(ButtonKind::Colored(ButtonColor::Brand))
                     .on_click(|_, _, _| {
                         let _ = open::that_detached(format!("{SITE_URL}/dashboard/collections"));
@@ -1200,8 +1200,8 @@ impl Render for UserPage {
             });
             content.push(empty_state(
                 "library",
-                "This user has no collections!",
-                is_self.then_some("You don't have any collections yet."),
+                &fl!("profile-label-no-collections"),
+                is_self.then_some(&fl!("profile-label-no-collections-auth-description")),
                 action,
                 &t,
             ));

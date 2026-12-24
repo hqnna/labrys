@@ -366,7 +366,7 @@ impl Render for ModpackAlreadyInstalledModal {
         let (target, version_id, navigate) = (self.target.clone(), self.version_id.clone(), self.navigate);
         let start = "This modpack is already installed in the ".len();
         let highlight = gpui::HighlightStyle { font_weight: Some(FontWeight::MEDIUM), color: Some(t.contrast), ..Default::default() };
-        ModalFrame::new("Modpack already installed")
+        ModalFrame::new(fl!("app-instance-modpack-already-installed-header"))
             .width(px(500.))
             .child(
                 div().text_color(t.secondary).child(
@@ -384,12 +384,12 @@ impl Render for ModpackAlreadyInstalledModal {
                     .gap(px(8.))
                     .child(
                         Button::new("modpack-dup-cancel")
-                            .label("Cancel")
+                            .label(fl!("app-instance-add-server-cancel"))
                             .icon("x")
                             .kind(ButtonKind::Outlined(None))
                             .on_click(|_, _, cx| close_modal(cx)),
                     )
-                    .child(Button::new("modpack-dup-instance").label("Instance").trailing_icon("right-arrow").on_click(
+                    .child(Button::new("modpack-dup-instance").label(fl!("app-instance-modpack-already-installed-instance")).trailing_icon("right-arrow").on_click(
                         move |_, _, cx| {
                             close_modal(cx);
                             crate::shell::navigate(Route::Instance { id: instance_id.clone(), tab: InstanceTab::Content }, cx);
@@ -397,7 +397,7 @@ impl Render for ModpackAlreadyInstalledModal {
                     ))
                     .child(
                         Button::new("modpack-dup-create")
-                            .label("Create")
+                            .label(fl!("app-instance-modpack-already-installed-create"))
                             .icon("plus")
                             .kind(ButtonKind::Colored(ButtonColor::Orange))
                             .on_click(move |_, _, cx| {
@@ -496,7 +496,7 @@ pub fn install_from_link(project: theseus::data::Project, version_id: Option<Str
 
 impl ContentInstallModal {
     fn new(target: InstallTarget, _window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let search = cx.new(|cx| TextInput::new("Search instance", cx));
+        let search = cx.new(|cx| TextInput::new(fl!("instances-content-install-search-placeholder"), cx));
         let name = cx.new(|cx| TextInput::new("New instance (1)", cx));
         for input in [&search, &name] {
             cx.subscribe(input, |_, _, event: &InputEvent, cx| {
@@ -788,13 +788,13 @@ impl ContentInstallModal {
                         )
                         .child(if installed {
                             Button::new(SharedString::from(format!("installed-{}", c.id)))
-                                .label("Installed")
+                                .label(fl!("instances-content-install-installed-badge"))
                                 .icon("check")
                                 .disabled(true)
                                 .into_any_element()
                         } else {
                             Button::new(SharedString::from(format!("install-{}", c.id)))
-                                .label(if busy { "Installing..." } else { "Install" })
+                                .label(if busy { fl!("app-instance-card-installing") } else { fl!("instances-content-install-install-button") })
                                 .icon("download")
                                 .disabled(busy)
                                 .on_click(cx.listener(move |this, _, _, cx| this.install_existing(&candidate, cx)))
@@ -821,7 +821,7 @@ impl ContentInstallModal {
                         Button::icon_button(
                             "toggle-unavailable",
                             if self.show_unavailable { "eye-off" } else { "eye" },
-                            if self.show_unavailable { "Hide unavailable" } else { "Show unavailable" },
+                            &if self.show_unavailable { fl!("instances-content-install-hide-unavailable") } else { fl!("instances-content-install-show-unavailable") },
                         )
                         .kind(ButtonKind::Outlined(None))
                         .on_click(cx.listener(|this, _, _, cx| {
@@ -843,7 +843,7 @@ impl ContentInstallModal {
                                 .flex()
                                 .justify_center()
                                 .text_color(t.base)
-                                .child("No compatible instances found"),
+                                .child(fl!("instances-content-install-no-instances")),
                         )
                     })
                     .children(rows),
@@ -869,7 +869,7 @@ impl ContentInstallModal {
                             cx.notify();
                         }))
                     })
-                    .when(!supported, |el| el.tooltip_text("This project does not support this loader."))
+                    .when(!supported, |el| el.tooltip_text(fl!("instances-content-install-unsupported-loader-tooltip")))
                     .into_any_element()
             })
             .collect();
@@ -889,16 +889,16 @@ impl ContentInstallModal {
                     .child(Avatar::new(AvatarSource::None, px(124.)).radius(px(20.)))
                     .child(
                         div().flex().flex_col().gap(px(8.)).child(
-                            Button::new("icon-upload").label("Upload").icon("upload").kind(ButtonKind::Outlined(None)),
+                            Button::new("icon-upload").label(fl!("creation-flow-modal-custom-setup-icon-select")).icon("upload").kind(ButtonKind::Outlined(None)),
                         ),
                     ),
             )
-            .child(div().child(label("Name")).child(InputFrame::new(&self.name)))
-            .child(div().child(label("Loader")).child(segmented(loaders, t)))
+            .child(div().child(label(&fl!("instances-content-install-name-label"))).child(InputFrame::new(&self.name)))
+            .child(div().child(label(&fl!("instances-content-install-loader-label"))).child(segmented(loaders, t)))
             .child(
-                div().child(label("Game version")).child(
+                div().child(label(&fl!("app-library-sort-game-version"))).child(
                     Dropdown::new("game-version", options.clone(), selected)
-                        .placeholder("Select game version")
+                        .placeholder(fl!("instances-content-install-game-version-placeholder"))
                         .width(px(288.))
                         .on_select({
                             let weak = cx.weak_entity();
@@ -958,13 +958,13 @@ impl Render for ContentInstallModal {
         let t = cx.theme().clone();
         let tab = self.tab;
         let tabs = vec![
-            segment("tab-existing".into(), "Existing instance", tab == Tab::Existing, true, &t)
+            segment("tab-existing".into(), &fl!("instances-content-install-existing-tab"), tab == Tab::Existing, true, &t)
                 .on_click(cx.listener(|this, _, _, cx| {
                     this.tab = Tab::Existing;
                     cx.notify();
                 }))
                 .into_any_element(),
-            segment("tab-new".into(), "New instance", tab == Tab::New, true, &t)
+            segment("tab-new".into(), &fl!("instances-content-install-new-tab"), tab == Tab::New, true, &t)
                 .on_click(cx.listener(|this, _, _, cx| {
                     this.tab = Tab::New;
                     cx.notify();
@@ -995,7 +995,7 @@ impl Render for ContentInstallModal {
                         .child(icon_sized("box", px(20.), t.base))
                         .child(format!("{compatible} compatible instance{}", if compatible == 1 { "" } else { "s" })),
                 )
-                .child(Button::new("cancel").label("Cancel").icon("x").kind(ButtonKind::Outlined(None)).on_click(|_, _, cx| close_modal(cx)))
+                .child(Button::new("cancel").label(fl!("app-instance-add-server-cancel")).icon("x").kind(ButtonKind::Outlined(None)).on_click(|_, _, cx| close_modal(cx)))
                 .into_any_element(),
             Tab::New => div()
                 .flex()
@@ -1003,10 +1003,10 @@ impl Render for ContentInstallModal {
                 .gap(px(8.))
                 .px(px(16.))
                 .pb(px(16.))
-                .child(Button::new("cancel").label("Cancel").icon("x").kind(ButtonKind::Outlined(None)).on_click(|_, _, cx| close_modal(cx)))
+                .child(Button::new("cancel").label(fl!("app-instance-add-server-cancel")).icon("x").kind(ButtonKind::Outlined(None)).on_click(|_, _, cx| close_modal(cx)))
                 .child(
                     Button::new("install-new")
-                        .label(if self.busy { "Installing..." } else { "Install" })
+                        .label(if self.busy { fl!("app-instance-card-installing") } else { fl!("instances-content-install-install-button") })
                         .icon("download")
                         .kind(ButtonKind::Colored(ButtonColor::Brand))
                         .disabled(self.busy || self.game_version.is_none())
@@ -1017,7 +1017,7 @@ impl Render for ContentInstallModal {
         div()
             .w(px(560.))
             .child(
-                ModalFrame::new("Install project")
+                ModalFrame::new(fl!("instances-content-install-header"))
                     .width(px(560.))
                     .flush_scroll()
                     .child(
@@ -1040,7 +1040,7 @@ impl Render for ContentInstallModal {
                                             .line_height(px(24.))
                                             .font_weight(FontWeight::SEMIBOLD)
                                             .text_color(t.contrast)
-                                            .child("Instance type"),
+                                            .child(fl!("instances-content-install-instance-type")),
                                     )
                                     .child(segmented(tabs, &t)),
                             )

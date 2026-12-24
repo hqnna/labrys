@@ -51,7 +51,7 @@ fn world_key(world: &World) -> String {
 
 impl WorldsTab {
     pub fn new(id: String, cx: &mut Context<Self>) -> Self {
-        let search = cx.new(|cx| TextInput::new("Search...", cx));
+        let search = cx.new(|cx| TextInput::new(fl!("filter-bar-search-placeholder"), cx));
         cx.subscribe(&search, |_, _, event: &InputEvent, cx| {
             if matches!(event, InputEvent::Changed) {
                 cx.notify();
@@ -208,7 +208,7 @@ impl WorldsTab {
         }
         let (name, id) = (world_name(world), self.id.clone());
         Some(
-            MenuItem::new("Create shortcut", move |_, cx| {
+            MenuItem::new(fl!("instance-worlds-create_shortcut"), move |_, cx| {
                 super::header::create_shortcut(name.clone(), id.clone(), server.clone(), singleplayer.clone(), cx)
             })
             .icon("external"),
@@ -222,19 +222,19 @@ impl WorldsTab {
             WorldDetails::Server { address, index, .. } => {
                 let (a, w) = (address.clone(), weak.clone());
                 items.push(
-                    MenuItem::new("Refresh", move |_, cx| {
+                    MenuItem::new(fl!("button-refresh"), move |_, cx| {
                         let _ = w.update(cx, |this, cx| this.ping(a.clone(), cx));
                     })
                     .icon("updated"),
                 );
                 let a = address.clone();
                 items.push(
-                    MenuItem::new("Copy address", move |_, cx| cx.write_to_clipboard(ClipboardItem::new_string(a.clone())))
+                    MenuItem::new(fl!("instance-worlds-copy_address"), move |_, cx| cx.write_to_clipboard(ClipboardItem::new_string(a.clone())))
                         .icon("clipboard-copy"),
                 );
                 let (w, edited) = (weak.clone(), world.clone());
                 items.push(
-                    MenuItem::new("Edit", move |_, cx| {
+                    MenuItem::new(fl!("app-instance-action-edit"), move |_, cx| {
                         let _ = w.update(cx, |this, cx| this.open_server_form(Some(edited.clone()), cx));
                     })
                     .icon("edit"),
@@ -243,13 +243,13 @@ impl WorldsTab {
                 items.push(MenuItem::Divider);
                 let (w, index, name) = (weak.clone(), *index, world_name(world));
                 items.push(
-                    MenuItem::new("Remove", move |_, cx| {
+                    MenuItem::new(fl!("app-synced-content-desync-remove"), move |_, cx| {
                         let w = w.clone();
                         confirm(
-                            "Remove server",
+                            fl!("app-instance-worlds-remove-server-modal-remove-button"),
                             format!("Removing {name}"),
                             "This server will be removed from this instance's server list.".into(),
-                            "Remove server",
+                            fl!("app-instance-worlds-remove-server-modal-remove-button"),
                             move |cx| {
                                 let _ = w.update(cx, |this, cx| {
                                     let id = this.id.clone();
@@ -268,7 +268,7 @@ impl WorldsTab {
             WorldDetails::Singleplayer { path, locked, .. } => {
                 let (id, p) = (self.id.clone(), path.clone());
                 items.push(
-                    MenuItem::new("Open folder", move |_, _| {
+                    MenuItem::new(fl!("app-library-instance-action-open-folder"), move |_, _| {
                         let (id, p) = (id.clone(), p.clone());
                         let _ = crate::backend::run(async move {
                             let dir = theseus::instance::get_full_path(&id).await?.join("saves").join(p);
@@ -280,7 +280,7 @@ impl WorldsTab {
                 );
                 let (w, edited) = (weak.clone(), world.clone());
                 items.push(
-                    MenuItem::new("Edit", move |_, cx| {
+                    MenuItem::new(fl!("app-instance-action-edit"), move |_, cx| {
                         let _ = w.update(cx, |this, cx| this.open_world_form(edited.clone(), cx));
                     })
                     .icon("edit")
@@ -290,13 +290,13 @@ impl WorldsTab {
                 items.push(MenuItem::Divider);
                 let (w, p, name) = (weak.clone(), path.clone(), world_name(world));
                 items.push(
-                    MenuItem::new("Delete", move |_, cx| {
+                    MenuItem::new(fl!("app-library-instance-action-delete"), move |_, cx| {
                         let (w, p) = (w.clone(), p.clone());
                         confirm(
-                            "Delete world",
+                            fl!("app-instance-worlds-delete-world-modal-delete-button"),
                             format!("Deleting {name}"),
-                            "This world will be permanently deleted from this instance. This action cannot be undone.".into(),
-                            "Delete world",
+                            fl!("app-instance-worlds-delete-world-modal-warning-body").into(),
+                            fl!("app-instance-worlds-delete-world-modal-delete-button"),
                             move |cx| {
                                 let p = p.clone();
                                 let _ = w.update(cx, |this, cx| {
@@ -359,14 +359,14 @@ impl WorldsTab {
                 .items_center()
                 .gap(px(4.))
                 .child(icon_sized("user", px(16.), t.secondary))
-                .child("Singleplayer")
+                .child(fl!("project-card-environment-singleplayer"))
                 .into_any_element(),
             (WorldDetails::Server { .. }, Some(Status::Loading)) => div()
                 .flex()
                 .items_center()
                 .gap(px(4.))
                 .child(spinner(SharedString::from(format!("ping-{key}")), px(20.), t.secondary))
-                .child("Loading...")
+                .child(fl!("profile-details-label-loading-github-profile"))
                 .into_any_element(),
             (WorldDetails::Server { .. }, Some(Status::Online(s))) => div()
                 .flex()
@@ -388,7 +388,7 @@ impl WorldsTab {
                 .items_center()
                 .gap(px(4.))
                 .child(icon_sized("no-signal", px(20.), t.secondary))
-                .child("Offline")
+                .child(fl!("app-world-world-item-offline"))
                 .into_any_element(),
         };
 
@@ -399,14 +399,14 @@ impl WorldsTab {
                 .gap(px(4.))
                 .text_color(t.red)
                 .child(icon_sized("skull", px(16.), t.red))
-                .child("Hardcore mode")
+                .child(fl!("instance-worlds-hardcore"))
                 .into_any_element(),
             (WorldDetails::Singleplayer { game_mode, .. }, _) => {
                 let (icon, label) = match game_mode {
-                    SingleplayerGameMode::Survival => ("pickaxe", "Survival mode"),
-                    SingleplayerGameMode::Creative => ("blocks", "Creative mode"),
-                    SingleplayerGameMode::Adventure => ("compass", "Adventure mode"),
-                    SingleplayerGameMode::Spectator => ("eye", "Spectator mode"),
+                    SingleplayerGameMode::Survival => ("pickaxe", fl!("instance-worlds-game_mode-survival")),
+                    SingleplayerGameMode::Creative => ("blocks", fl!("instance-worlds-game_mode-creative")),
+                    SingleplayerGameMode::Adventure => ("compass", fl!("instance-worlds-game_mode-adventure")),
+                    SingleplayerGameMode::Spectator => ("eye", fl!("instance-worlds-game_mode-spectator")),
                 };
                 div()
                     .flex()
@@ -421,20 +421,20 @@ impl WorldsTab {
                 .items_center()
                 .gap(px(4.))
                 .child(spinner(SharedString::from(format!("motd-{key}")), px(20.), t.secondary))
-                .child("Loading...")
+                .child(fl!("profile-details-label-loading-github-profile"))
                 .into_any_element(),
             (WorldDetails::Server { .. }, Some(Status::Online(s))) => div()
                 .font_weight(FontWeight::NORMAL)
                 .line_height(px(20.))
                 .text_color(t.secondary)
                 .line_clamp(2)
-                .child(motd_text(s).unwrap_or_else(|| "A Minecraft Server".into()))
+                .child(motd_text(s).unwrap_or_else(|| fl!("instance-worlds-a_minecraft_server").into()))
                 .into_any_element(),
             (WorldDetails::Server { .. }, _) => div()
                 .font_weight(FontWeight::NORMAL)
                 .line_height(px(20.))
                 .text_color(t.red)
-                .child("Can't connect to server")
+                .child(fl!("instance-worlds-cant_connect"))
                 .into_any_element(),
         };
 
@@ -442,7 +442,7 @@ impl WorldsTab {
         let play: AnyElement = if running {
             let id = self.id.clone();
             Button::new(SharedString::from(format!("stop-{key}")))
-                .label("Stop")
+                .label(fl!("app-library-instance-stop"))
                 .icon("stop-circle")
                 .kind(ButtonKind::Colored(ButtonColor::Red))
                 .size(ButtonSize::Lg)
@@ -452,14 +452,14 @@ impl WorldsTab {
             let w = world.clone();
             let locked = matches!(world.details, WorldDetails::Singleplayer { locked: true, .. });
             let mut b = Button::new(SharedString::from(format!("play-{key}")))
-                .label("Play")
+                .label(fl!("app-library-instance-play"))
                 .icon(if starting { "spinner" } else { "play" })
                 .kind(ButtonKind::Colored(ButtonColor::Brand))
                 .size(ButtonSize::Lg)
                 .disabled(starting || self.starting.is_some() || locked)
                 .on_click(cx.listener(move |this, _, _, cx| this.play(&w, cx)));
             if locked {
-                b = b.tooltip("World is in use");
+                b = b.tooltip(fl!("instance-worlds-world_in_use"));
             }
             b.into_any_element()
         };
@@ -519,7 +519,7 @@ impl WorldsTab {
                     )
                     .child(div().text_base_tw().text_color(t.secondary).child(match world.last_played {
                         Some(time) => time_ago(time),
-                        None => "Not played yet".into(),
+                        None => fl!("app-world-world-item-not-played-yet").into(),
                     })),
             )
             .child(
@@ -535,7 +535,7 @@ impl WorldsTab {
             )
             .child(
                 div().flex().gap(px(4.)).justify_end().child(play).child(
-                    Button::icon_button(SharedString::from(format!("more-{key}")), "more-vertical", "More options")
+                    Button::icon_button(SharedString::from(format!("more-{key}")), "more-vertical", &fl!("instance-worlds-more-options"))
                         .kind(ButtonKind::Quiet(None))
                         .size(ButtonSize::Lg)
                         .on_click(cx.listener(move |this, event: &gpui::ClickEvent, _, cx| {
@@ -608,10 +608,10 @@ fn motd_text(status: &ServerStatus) -> Option<String> {
 }
 
 fn confirm(
-    title: &'static str,
+    title: String,
     heading: String,
     body: String,
-    confirm: &'static str,
+    confirm: String,
     on_confirm: impl Fn(&mut App) + 'static,
     cx: &mut App,
 ) {
@@ -662,8 +662,8 @@ impl Render for WorldsTab {
             let weak = cx.weak_entity();
             let tabs = crate::ui::Tabs::new("quickplay-tabs", if self.tab == Tab::Servers { 0 } else { 1 })
                 .style(TabsStyle::Toolbar)
-                .tab("Servers", None)
-                .tab("Worlds", None)
+                .tab(fl!("app-browse-project-type-servers"), None)
+                .tab(fl!("app-instance-worlds-tab-worlds"), None)
                 .on_select(move |i, _, _, cx| {
                     let _ = weak.update(cx, |this, cx| {
                         this.tab = if i == 0 { Tab::Servers } else { Tab::Worlds };
@@ -694,7 +694,7 @@ impl Render for WorldsTab {
                                 .gap(px(8.))
                                 .child(
                                     Button::new("browse-servers")
-                                        .label("Browse servers")
+                                        .label(fl!("app-instance-worlds-browse-servers"))
                                         .icon("compass")
                                         .kind(ButtonKind::Outlined(None))
                                         .size(ButtonSize::Lg)
@@ -702,7 +702,7 @@ impl Render for WorldsTab {
                                 )
                                 .child(
                                     Button::new("add-server")
-                                        .label("Add server")
+                                        .label(fl!("instance-add-server-add-server"))
                                         .icon("plus")
                                         .kind(ButtonKind::Colored(ButtonColor::Brand))
                                         .size(ButtonSize::Lg)
@@ -719,7 +719,7 @@ impl Render for WorldsTab {
                         .gap(px(8.))
                         .child(div().flex_1().min_w(px(192.)).child(InputFrame::new(&self.search).icon("search").medium()))
                         .child(
-                            Button::icon_button("worlds-refresh", "refresh-cw", if self.refreshing { "Refreshing..." } else { "Refresh" })
+                            Button::icon_button("worlds-refresh", "refresh-cw", &if self.refreshing { fl!("label-refreshing") } else { fl!("button-refresh") })
                                 .kind(ButtonKind::Outlined(None))
                                 .size(ButtonSize::Lg)
                                 .disabled(self.refreshing)
@@ -763,18 +763,18 @@ impl Render for WorldsTab {
         } else if self.tab == Tab::Servers {
             content = content.child(super::empty_state(
                 "server",
-                "No servers added",
-                "Add a server by its address or browse servers to get started.",
+                &fl!("app-instance-worlds-no-servers-heading"),
+                &fl!("app-instance-worlds-no-servers-description"),
                 vec![
                     Button::new("empty-add-server")
-                        .label("Add server")
+                        .label(fl!("instance-add-server-add-server"))
                         .icon("plus")
                         .kind(ButtonKind::Outlined(None))
                         .size(ButtonSize::Lg)
                         .on_click(cx.listener(|this, _, _, cx| this.open_server_form(None, cx)))
                         .into_any_element(),
                     Button::new("empty-browse-servers")
-                        .label("Browse servers")
+                        .label(fl!("app-instance-worlds-browse-servers"))
                         .icon("compass")
                         .kind(ButtonKind::Colored(ButtonColor::Brand))
                         .size(ButtonSize::Lg)
@@ -786,8 +786,8 @@ impl Render for WorldsTab {
         } else {
             content = content.child(super::empty_state(
                 "world",
-                "No worlds yet",
-                "Singleplayer worlds you create in this instance will appear here.",
+                &fl!("app-instance-worlds-no-worlds-heading"),
+                &fl!("app-instance-worlds-no-worlds-description"),
                 Vec::new(),
                 cx,
             ));
@@ -808,7 +808,7 @@ struct ServerForm {
 
 impl ServerForm {
     fn new(editing: Option<World>, tab: gpui::WeakEntity<WorldsTab>, cx: &mut Context<Self>) -> Self {
-        let name = cx.new(|cx| TextInput::new("Minecraft Server", cx));
+        let name = cx.new(|cx| TextInput::new(fl!("instance-server-modal-placeholder-name"), cx));
         let address = cx.new(|cx| TextInput::new("example.modrinth.gg", cx));
         let mut pack = ServerPackStatus::Prompt;
         let mut hide_from_home = false;
@@ -830,7 +830,7 @@ impl ServerForm {
 
     fn submit(&mut self, play: bool, cx: &mut Context<Self>) {
         let name = self.name.read(cx).text().trim().to_string();
-        let name = if name.is_empty() { "Minecraft Server".to_string() } else { name };
+        let name = if name.is_empty() { fl!("instance-server-modal-placeholder-name").to_string() } else { name };
         let address = self.address.read(cx).text().trim().to_string();
         if address.is_empty() {
             return;
@@ -878,7 +878,7 @@ impl Render for ServerForm {
         let selected = packs.iter().position(|p| std::mem::discriminant(p) == std::mem::discriminant(&self.pack));
         let can_submit = !self.address.read(cx).text().trim().is_empty();
         let editing = self.editing.is_some();
-        ModalFrame::new(if editing { "Edit server" } else { "Add a server" })
+        ModalFrame::new(if editing { fl!("instance-edit-server-title") } else { fl!("instance-add-server-title") })
             .width(px(500.))
             .child(
                 div()
@@ -891,7 +891,7 @@ impl Render for ServerForm {
                         div().flex().flex_col().gap(px(8.)).child(label("Resource pack")).child(
                             Dropdown::new(
                                 "server-pack",
-                                vec!["Enabled".into(), "Disabled".into(), "Prompt".into()],
+                                vec![fl!("instance-add-server-resource-pack-enabled").into(), fl!("instance-add-server-resource-pack-disabled").into(), fl!("instance-add-server-resource-pack-prompt").into()],
                                 selected,
                             )
                             .width(px(452.))
@@ -908,7 +908,7 @@ impl Render for ServerForm {
                     )
                     .child(
                         Checkbox::new("hide-from-home", self.hide_from_home)
-                            .label("Hide from the Home page")
+                            .label(fl!("instance-edit-world-hide-from-home"))
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.hide_from_home = !this.hide_from_home;
                                 cx.notify();
@@ -921,11 +921,11 @@ impl Render for ServerForm {
                     .justify_end()
                     .gap(px(8.))
                     .p(px(8.))
-                    .child(Button::new("server-cancel").label("Cancel").icon("x").on_click(|_, _, cx| close_modal(cx)))
+                    .child(Button::new("server-cancel").label(fl!("app-instance-add-server-cancel")).icon("x").on_click(|_, _, cx| close_modal(cx)))
                     .when(!editing, |el| {
                         el.child(
                             Button::new("server-add-play")
-                                .label("Add and play")
+                                .label(fl!("instance-add-server-add-and-play"))
                                 .icon("play")
                                 .disabled(!can_submit)
                                 .on_click(cx.listener(|this, _, _, cx| this.submit(true, cx))),
@@ -933,7 +933,7 @@ impl Render for ServerForm {
                     })
                     .child(
                         Button::new("server-submit")
-                            .label(if editing { "Save" } else { "Add server" })
+                            .label(if editing { fl!("sharing-invite-players-modal-save-button") } else { fl!("instance-add-server-add-server") })
                             .icon(if editing { "save" } else { "plus" })
                             .kind(ButtonKind::Colored(ButtonColor::Brand))
                             .disabled(!can_submit)
@@ -953,7 +953,7 @@ struct WorldForm {
 
 impl WorldForm {
     fn new(world: World, tab: gpui::WeakEntity<WorldsTab>, cx: &mut Context<Self>) -> Self {
-        let name = cx.new(|cx| TextInput::new("Minecraft World", cx));
+        let name = cx.new(|cx| TextInput::new(fl!("instance-edit-world-placeholder-name"), cx));
         name.update(cx, |i, cx| i.set_text(world.name.clone(), cx));
         let hide_from_home = matches!(world.display_status, theseus::worlds::DisplayStatus::Hidden);
         Self { world, name, hide_from_home, tab }
@@ -971,7 +971,7 @@ impl Render for WorldForm {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = cx.theme().clone();
         let icon = world_icon(&self.world);
-        ModalFrame::new("Edit world")
+        ModalFrame::new(fl!("instance-edit-world-title"))
             .width(px(500.))
             .child(
                 div()
@@ -984,7 +984,7 @@ impl Render for WorldForm {
                             .items_center()
                             .gap(px(16.))
                             .child(Avatar::new(icon, px(64.)).radius(px(14.)))
-                            .child(Button::new("world-reset-icon").label("Reset icon").icon("rotate-counter-clockwise").on_click(
+                            .child(Button::new("world-reset-icon").label(fl!("instance-edit-world-reset-icon")).icon("rotate-counter-clockwise").on_click(
                                 cx.listener(|this, _, _, cx| {
                                     let path = this.path();
                                     let _ = this.tab.update(cx, |tab, cx| {
@@ -1004,11 +1004,11 @@ impl Render for WorldForm {
                             .flex()
                             .flex_col()
                             .gap(px(8.))
-                            .child(div().text_lg_tw().font_weight(FontWeight::SEMIBOLD).text_color(t.contrast).child("Name"))
+                            .child(div().text_lg_tw().font_weight(FontWeight::SEMIBOLD).text_color(t.contrast).child(fl!("instance-edit-world-name")))
                             .child(InputFrame::new(&self.name)),
                     )
                     .child(
-                        Checkbox::new("world-hide", self.hide_from_home).label("Hide from the Home page").on_click(cx.listener(
+                        Checkbox::new("world-hide", self.hide_from_home).label(fl!("instance-edit-world-hide-from-home")).on_click(cx.listener(
                             |this, _, _, cx| {
                                 this.hide_from_home = !this.hide_from_home;
                                 cx.notify();
@@ -1022,10 +1022,10 @@ impl Render for WorldForm {
                     .justify_end()
                     .gap(px(8.))
                     .p(px(8.))
-                    .child(Button::new("world-cancel").label("Cancel").icon("x").on_click(|_, _, cx| close_modal(cx)))
+                    .child(Button::new("world-cancel").label(fl!("app-instance-add-server-cancel")).icon("x").on_click(|_, _, cx| close_modal(cx)))
                     .child(
                         Button::new("world-save")
-                            .label("Save")
+                            .label(fl!("sharing-invite-players-modal-save-button"))
                             .icon("save")
                             .kind(ButtonKind::Colored(ButtonColor::Brand))
                             .on_click(cx.listener(|this, _, _, cx| {

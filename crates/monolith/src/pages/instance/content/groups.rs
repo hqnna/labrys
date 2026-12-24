@@ -32,11 +32,11 @@ pub enum GroupBy {
 impl GroupBy {
     pub const ALL: [Self; 3] = [Self::None, Self::Custom, Self::Environment];
 
-    pub fn label(self) -> &'static str {
+    pub fn label(self) -> String {
         match self {
-            Self::None => "No grouping",
-            Self::Custom => "Custom groups",
-            Self::Environment => "Environment",
+            Self::None => fl!("grouping-none"),
+            Self::Custom => fl!("content-page-layout-group-by-custom"),
+            Self::Environment => fl!("content-metadata-filter-environment"),
         }
     }
 }
@@ -89,12 +89,12 @@ impl Env {
         }
     }
 
-    fn label(self) -> &'static str {
+    fn label(self) -> String {
         match self {
-            Self::Client => "Client-side only",
-            Self::Server => "Server-side only",
-            Self::ClientAndServer => "Client and server",
-            Self::Singleplayer => "Singleplayer only",
+            Self::Client => fl!("project-environment-client-only-title"),
+            Self::Server => fl!("project-settings-environment-server_only-title"),
+            Self::ClientAndServer => fl!("project-card-environment-client-and-server"),
+            Self::Singleplayer => fl!("project-environment-singleplayer-only-title"),
         }
     }
 }
@@ -142,7 +142,7 @@ pub fn environment_sections<'a>(items: &[&'a ContentItem]) -> Vec<Section<'a>> {
             Some(Section {
                 id: environment_section_id(env),
                 group_id: None,
-                name: env.map(Env::label).unwrap_or("Unknown environment").to_string(),
+                name: env.map(Env::label).unwrap_or_else(|| "Unknown environment".to_string()),
                 items,
             })
         })
@@ -217,7 +217,7 @@ pub struct ConfirmDeleteGroup {
 impl Render for ConfirmDeleteGroup {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = cx.theme();
-        ModalFrame::new("Delete group")
+        ModalFrame::new(fl!("external-files-permissions-card-remove-group"))
             .width(px(500.))
             .child(div().max_w(px(560.)).text_color(t.base).child(format!(
                 "Content in \"{}\" will become ungrouped. Nothing will be removed from your instance.",
@@ -230,14 +230,14 @@ impl Render for ConfirmDeleteGroup {
                     .gap(px(8.))
                     .child(
                         Button::new("delete-group-cancel")
-                            .label("Cancel")
+                            .label(fl!("app-instance-add-server-cancel"))
                             .icon("x")
                             .kind(ButtonKind::Outlined(None))
                             .on_click(|_, _, cx| close_modal(cx)),
                     )
                     .child(
                         Button::new("delete-group-confirm")
-                            .label("Delete group")
+                            .label(fl!("external-files-permissions-card-remove-group"))
                             .icon("trash")
                             .kind(ButtonKind::Colored(ButtonColor::Red))
                             .on_click(cx.listener(|this, _, _, cx| {

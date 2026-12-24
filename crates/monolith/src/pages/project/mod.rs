@@ -27,7 +27,7 @@ use crate::theme::ActiveTheme as _;
 use crate::ui::{
     Avatar, AvatarSource, Button, ButtonColor, ButtonKind, ButtonSize, InputEvent, MarkdownDoc,
     MarkdownView, MenuItem, TabsStyle, TagItem, TextInput, TextSize as _, TooltipExt as _,
-    compact_number_short, icon_sized, loader_label, open_menu, spinner, thousands,
+    compact_number_short, icon_sized, loader_label, open_menu, spinner,
 };
 
 /// Everything the page shows about the project.
@@ -189,7 +189,7 @@ impl ProjectPage {
                         let count = data.versions.len();
                         this.data = Some(Rc::new(data));
                         this.version_search.update(cx, |input, cx| {
-                            input.set_placeholder(format!("Search {count} versions..."));
+                            input.set_placeholder(fl!("project-versions-search-placeholder", count = count));
                             cx.notify();
                         });
                     }
@@ -325,17 +325,12 @@ impl ProjectPage {
 
     pub fn breadcrumbs(&self, cx: &App) -> Vec<Crumb> {
         let Some(data) = &self.data else {
-            return vec![Crumb::new("Project")];
+            return vec![Crumb::new(fl!("update-all-modal-project"))];
         };
         let project_type = data.project_type().to_string();
-        let plural = match project_type.as_str() {
-            "modpack" => "modpacks",
-            "mod" => "mods",
-            "resourcepack" => "resource packs",
-            "datapack" => "data packs",
-            "shader" => "shaders",
-            "minecraft_java_server" | "server" => "servers",
-            _ => "projects",
+        let discover = match project_type.as_str() {
+            "minecraft_java_server" | "server" => fl!("app-browse-discover-servers"),
+            other => fl!("app-browse-discover-project-type", projectType = crate::i18n::project_type_sentence(other, 2)),
         };
         let browse_type = if project_type == "minecraft_java_server" { "server".into() } else { project_type };
         let mut crumbs = Vec::new();
@@ -347,7 +342,7 @@ impl ProjectPage {
             );
         }
         crumbs.push(
-            Crumb::new(format!("Discover {plural}"))
+            Crumb::new(discover)
                 .icon("compass")
                 .to(Route::Browse { project_type: browse_type.into(), instance: self.instance.clone() }),
         );
@@ -424,7 +419,7 @@ impl ProjectPage {
                 )
                 .child(
                     Button::new("back-to-instance")
-                        .label("Back to instance")
+                        .label(fl!("app-project-install-context-back-to-instance"))
                         .icon("left-arrow")
                         .kind(ButtonKind::Quiet(None))
                         .on_click(move |_, _, cx| {
@@ -439,14 +434,14 @@ impl ProjectPage {
         let url = data.modrinth_url();
         let report = format!("https://modrinth.com/report?item=project&itemID={}", data.project.id);
         vec![
-            MenuItem::new("Follow", |_, _| {}).icon("heart").disabled(true),
-            MenuItem::new("Save", |_, _| {}).icon("bookmark").disabled(true),
-            MenuItem::new("Open in Modrinth", move |_, _| {
+            MenuItem::new(fl!("button-follow"), |_, _| {}).icon("heart").disabled(true),
+            MenuItem::new(fl!("sharing-invite-players-modal-save-button"), |_, _| {}).icon("bookmark").disabled(true),
+            MenuItem::new(fl!("button-open-in-modrinth"), move |_, _| {
                 let _ = open::that_detached(&url);
             })
             .icon("external"),
             MenuItem::Divider,
-            MenuItem::new("Report", move |_, _| {
+            MenuItem::new(fl!("button-report"), move |_, _| {
                 let _ = open::that_detached(&report);
             })
             .icon("report")
@@ -460,11 +455,11 @@ impl ProjectPage {
         let installed = self.installed(cx);
         let installing = self.installing(cx);
         let (label, icon) = if installed {
-            ("Installed", "check")
+            (fl!("instances-content-install-installed-badge"), "check")
         } else if installing {
-            ("Installing...", "")
+            (fl!("app-instance-card-installing"), "")
         } else {
-            ("Install", "download")
+            (fl!("app-modal-install-to-play-install-button"), "download")
         };
         let weak = cx.weak_entity();
         let mut install = Button::new("project-install")
@@ -476,7 +471,7 @@ impl ProjectPage {
                 let _ = weak.update(cx, |this, cx| this.install(None, window, cx));
             });
         if installed {
-            install = install.tooltip("This project is already installed");
+            install = install.tooltip(fl!("app-project-install-button-already-installed"));
         }
         install = if installing {
             install.custom(spinner("install-spin", px(24.), t.accent_contrast))
@@ -491,7 +486,7 @@ impl ProjectPage {
         let action: Option<AnyElement> = if show_switch {
             (!on_versions).then(|| {
                 Button::new("project-switch-version")
-                    .label("Switch version")
+                    .label(fl!("app-project-install-button-switch-version"))
                     .icon("arrow-left-right")
                     .size(ButtonSize::Xl)
                     .on_click(move |_, _, cx| {
@@ -503,7 +498,7 @@ impl ProjectPage {
             Some(install.into_any_element())
         };
         let menu_data = data.clone();
-        let more = Button::icon_button("project-more", "more-vertical", "More options")
+        let more = Button::icon_button("project-more", "more-vertical", &fl!("app-project-more-options"))
             .kind(ButtonKind::Quiet(None))
             .size(ButtonSize::Xl)
             .circular(true)
@@ -535,15 +530,23 @@ impl ProjectPage {
             .child(stat(
                 "header-downloads",
                 "download",
-                format!("{} downloads", compact_number_short(project.downloads as u64)),
-                format!("{} downloads", thousands(project.downloads as u64)),
+                format!(
+                    "{} {}",
+                    compact_number_short(project.downloads as u64),
+                    fl!("project-stats-downloads-label", count = project.downloads)
+                ),
+                crate::i18n::format_number(project.downloads as f64),
             ))
             .child(bullet())
             .child(stat(
                 "header-followers",
                 "heart",
-                format!("{} followers", compact_number_short(project.followers as u64)),
-                format!("{} followers", thousands(project.followers as u64)),
+                format!(
+                    "{} {}",
+                    compact_number_short(project.followers as u64),
+                    fl!("project-stats-followers-label", count = project.followers)
+                ),
+                crate::i18n::format_number(project.followers as f64),
             ))
             .when(!categories.is_empty(), |el| {
                 el.child(bullet()).child(
@@ -584,15 +587,15 @@ impl ProjectPage {
                     event.position,
                     Anchor::TopLeft,
                     vec![
-                        MenuItem::new("Install", move |window, cx| {
+                        MenuItem::new(fl!("app-modal-install-to-play-install-button"), move |window, cx| {
                             let _ = weak.update(cx, |this, cx| this.install(None, window, cx));
                         })
                         .icon("download"),
-                        MenuItem::new("Open in Modrinth", move |_, _| {
+                        MenuItem::new(fl!("button-open-in-modrinth"), move |_, _| {
                             let _ = open::that_detached(&url);
                         })
                         .icon("globe"),
-                        MenuItem::new("Copy link", move |_, cx| {
+                        MenuItem::new(fl!("button-copy-link"), move |_, cx| {
                             cx.write_to_clipboard(gpui::ClipboardItem::new_string(copy.clone()));
                         })
                         .icon("link"),
@@ -634,19 +637,19 @@ impl ProjectPage {
     }
 
     fn tabs(&self, data: &Data, cx: &mut Context<Self>) -> AnyElement {
-        let mut tabs = vec![(ProjectTab::Description, "Description")];
+        let mut tabs = vec![(ProjectTab::Description, fl!("app-project-tab-description"))];
         if data.project_type() != "minecraft_java_server" {
-            tabs.push((ProjectTab::Versions, "Versions"));
+            tabs.push((ProjectTab::Versions, fl!("app-project-tab-versions")));
         }
         if !data.project.gallery.is_empty() {
-            tabs.push((ProjectTab::Gallery, "Gallery"));
+            tabs.push((ProjectTab::Gallery, fl!("app-project-tab-gallery")));
         }
         let on_version = matches!(self.tab, ProjectTab::Version(_));
         let current = if on_version { ProjectTab::Versions } else { self.tab.clone() };
         let selected = tabs.iter().position(|(t, _)| *t == current).unwrap_or(0);
         let mut bar = crate::ui::Tabs::new("project-tabs", selected).style(TabsStyle::Nav).subpage(on_version);
         for (_, label) in &tabs {
-            bar = bar.tab(*label, None);
+            bar = bar.tab(label.clone(), None);
         }
         let weak = cx.weak_entity();
         let ids: Vec<ProjectTab> = tabs.iter().map(|(t, _)| t.clone()).collect();
@@ -681,7 +684,7 @@ impl Render for ProjectPage {
         let root = div().id("project-page").size_full().overflow_y_scroll();
         let Some(data) = self.data.clone() else {
             let body: AnyElement = if self.error {
-                div().text_color(t.base).child("Project data could not be loaded.").into_any_element()
+                div().text_color(t.base).child(fl!("app-project-load-error")).into_any_element()
             } else {
                 div().py(px(48.)).flex().justify_center().child(spinner("project-loading", px(32.), t.secondary)).into_any_element()
             };

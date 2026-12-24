@@ -50,7 +50,7 @@ pub fn pick_icon(id: &str, cx: &mut App) {
         files: true,
         directories: false,
         multiple: false,
-        prompt: Some("Select icon".into()),
+        prompt: Some(fl!("instance-settings-tabs-general-edit-icon-select").into()),
     });
     cx.spawn(async move |cx| {
         let Ok(Ok(Some(paths))) = receiver.await else { return };
@@ -127,16 +127,16 @@ enum Tab {
 }
 
 impl Tab {
-    fn label(self) -> &'static str {
+    fn label(self) -> String {
         match self {
-            Tab::General => "General",
-            Tab::Installation => "Installation",
-            Tab::Troubleshooting => "Troubleshooting",
-            Tab::Sandboxing => "Sandboxing",
-            Tab::Java => "Java and memory",
-            Tab::Window => "Window",
-            Tab::Hooks => "Launch hooks",
-            Tab::Syncing => "Syncing",
+            Tab::General => fl!("instance-settings-tabs-general"),
+            Tab::Installation => fl!("instance-settings-tabs-installation"),
+            Tab::Troubleshooting => fl!("app-settings-tabs-troubleshooting"),
+            Tab::Sandboxing => fl!("instance-settings-tabs-sandbox"),
+            Tab::Java => fl!("instance-settings-tabs-java-label"),
+            Tab::Window => fl!("instance-settings-tabs-window-label"),
+            Tab::Hooks => fl!("instance-settings-tabs-hooks-label"),
+            Tab::Syncing => fl!("instance-settings-tabs-syncing"),
         }
     }
 
@@ -309,15 +309,15 @@ impl InstanceSettings {
                 lo.and_then(|l| l.java_path.clone()).unwrap_or_default(),
                 cx,
             ),
-            java_args: input("Enter Java arguments...", java_args, cx),
-            env_vars: input("Enter environmental variables...", join_env(&env), cx),
+            java_args: input(&fl!("app-settings-default-instance-options-java-arguments-placeholder"), java_args, cx),
+            env_vars: input(&fl!("instance-settings-tabs-java-enter-environment-variables"), join_env(&env), cx),
             memory_input: input("", memory_mb.to_string(), cx),
-            width: input("Enter width...", resolution.0.to_string(), cx),
-            height: input("Enter height...", resolution.1.to_string(), cx),
-            pre_launch: input("Enter pre-launch command...", hooks.pre_launch.clone().unwrap_or_default(), cx),
-            wrapper: input("Enter wrapper command...", hooks.wrapper.clone().unwrap_or_default(), cx),
-            post_exit: input("Enter post-exit command...", hooks.post_exit.clone().unwrap_or_default(), cx),
-            extra_path: input("Path to folder...", String::new(), cx),
+            width: input(&fl!("app-settings-default-instance-options-width-placeholder"), resolution.0.to_string(), cx),
+            height: input(&fl!("app-settings-default-instance-options-height-placeholder"), resolution.1.to_string(), cx),
+            pre_launch: input(&fl!("app-settings-default-instance-options-pre-launch-hook-placeholder"), hooks.pre_launch.clone().unwrap_or_default(), cx),
+            wrapper: input(&fl!("app-settings-default-instance-options-wrapper-hook-placeholder"), hooks.wrapper.clone().unwrap_or_default(), cx),
+            post_exit: input(&fl!("app-settings-default-instance-options-post-exit-hook-placeholder"), hooks.post_exit.clone().unwrap_or_default(), cx),
+            extra_path: input(&fl!("app-settings-sandbox-folders-placeholder"), String::new(), cx),
             memory_mb,
             max_memory_mb: 16384,
             fullscreen,
@@ -734,7 +734,7 @@ impl InstanceSettings {
         let buttons = if custom {
             div().flex_none().child(
                 Button::new("source-reset")
-                    .label("Reset to app defaults")
+                    .label(fl!("instance-settings-source-reset-to-defaults"))
                     .icon("rotate-clockwise")
                     .on_click(cx.listener(move |this, _, _, cx| this.reset(group, cx))),
             )
@@ -744,13 +744,13 @@ impl InstanceSettings {
                 .flex_none()
                 .items_center()
                 .gap(px(8.))
-                .child(Button::new("source-app").label("App settings").icon("settings").on_click(|_, window, cx| {
+                .child(Button::new("source-app").label(fl!("instance-settings-source-app-settings")).icon("settings").on_click(|_, window, cx| {
                     close_modal(cx);
                     crate::pages::settings::open(window, cx);
                 }))
                 .child(
                     Button::new("source-customize")
-                        .label("Customize")
+                        .label(fl!("app-instance-duplicate-modal-icon-customize"))
                         .icon("edit")
                         .kind(ButtonKind::Colored(ButtonColor::Brand))
                         .on_click(cx.listener(move |this, _, _, cx| this.customize(group, cx))),
@@ -772,9 +772,9 @@ impl InstanceSettings {
                     .min_w_0()
                     .child(title(heading, cx))
                     .child(div().text_color(t.secondary).child(if custom {
-                        "Using custom settings for this instance"
+                        fl!("instance-settings-source-using-custom")
                     } else {
-                        "Using the defaults from your app settings."
+                        fl!("instance-settings-source-using-app-defaults")
                     })),
             )
             .child(buttons)
@@ -884,7 +884,7 @@ impl InstanceSettings {
                                     .line_height(px(16.))
                                     .font_weight(FontWeight::BOLD)
                                     .text_color(t.brand)
-                                    .child("Beta"),
+                                    .child(fl!("instance-settings-tabs-general-update-channel-beta")),
                             )
                         }),
                 );
@@ -950,9 +950,9 @@ impl Render for InstanceSettings {
                             .text_color(t.base)
                             .child(div().min_w_0().truncate().child(meta.instance.name.clone()))
                             .child(icon_sized("chevron-right", px(24.), t.base))
-                            .child(div().text_color(t.contrast).child("Settings")),
+                            .child(div().text_color(t.contrast).child(fl!("app-library-instance-action-settings"))),
                     )
-                    .child(Button::icon_button("settings-close", "x", "Close").on_click(|_, _, cx| close_modal(cx))),
+                    .child(Button::icon_button("settings-close", "x", &fl!("image-viewer-close")).on_click(|_, _, cx| close_modal(cx))),
             )
             .child(
                 div()
@@ -1020,7 +1020,7 @@ impl InstanceSettings {
                                 .invisible()
                                 .group_hover("icon-preview", |s| s.visible())
                                 .child(
-                                    Button::icon_button("icon-remove", "x", "Remove image")
+                                    Button::icon_button("icon-remove", "x", &fl!("external-files-permissions-card-editor-proof-image-remove"))
                                         .on_click(move |_, _, _| remove_icon(&id)),
                                 ),
                         )
@@ -1034,7 +1034,7 @@ impl InstanceSettings {
                     .child({
                         let id = id.clone();
                         Button::new("icon-upload")
-                            .label("Upload")
+                            .label(fl!("app-instance-duplicate-modal-icon-upload"))
                             .icon("upload")
                             .kind(ButtonKind::Outlined(None))
                             .on_click(move |_, _, cx| pick_icon(&id, cx))
@@ -1042,7 +1042,7 @@ impl InstanceSettings {
                     .child({
                         let id = id.clone();
                         Button::new("icon-randomize")
-                            .label("Randomize")
+                            .label(fl!("app-instance-duplicate-modal-icon-randomize"))
                             .icon("refresh-cw")
                             .kind(ButtonKind::Outlined(None))
                             .on_click(move |_, _, cx| randomize_icon(&id, cx))
@@ -1050,7 +1050,7 @@ impl InstanceSettings {
                     .child({
                         let id = id.clone();
                         Button::new("icon-customize")
-                            .label("Customize")
+                            .label(fl!("app-instance-duplicate-modal-icon-customize"))
                             .icon("palette")
                             .kind(ButtonKind::Outlined(None))
                             .on_click(move |_, _, cx| customize_icon(&id, cx))
@@ -1095,7 +1095,7 @@ impl InstanceSettings {
         let mut col = div()
             .flex_1()
             .min_w_0()
-            .child(title("Name", cx))
+            .child(title(&fl!("app-instance-duplicate-modal-name-label"), cx))
             .child(div().flex().child(div().w_full().max_w(px(448.)).child(InputFrame::new(&self.name))));
         if !groups.is_empty() {
             col = col.child(section(vec![
@@ -1105,14 +1105,14 @@ impl InstanceSettings {
         }
         if installed {
             let dup_tooltip = if installing {
-                Some("Cannot duplicate while installing.")
+                Some(fl!("instance-settings-tabs-general-duplicate-button-tooltip-installing"))
             } else if meta.quarantined {
-                Some("Locked instances cannot be duplicated.")
+                Some(fl!("instance-settings-tabs-general-duplicate-button-tooltip-locked"))
             } else {
                 None
             };
             let mut button = Button::new("duplicate")
-                .label("Duplicate")
+                .label(fl!("instance-settings-tabs-general-duplicate-button"))
                 .icon("copy")
                 .disabled(installing || meta.quarantined || self.duplicating)
                 .on_click(cx.listener(|this, _, _, cx| {
@@ -1138,21 +1138,21 @@ impl InstanceSettings {
                 button = button.tooltip(tip);
             }
             col = col.child(section(vec![
-                title("Duplicate", cx).into_any_element(),
+                title(&fl!("instance-settings-tabs-general-duplicate-button"), cx).into_any_element(),
                 div().flex().child(button).into_any_element(),
-                para("Creates a copy of this instance, including worlds, configs, mods, etc.", cx).into_any_element(),
+                para(&fl!("instance-settings-tabs-general-duplicate-instance-description"), cx).into_any_element(),
             ]));
         }
         let channel_desc = match channel {
-            ReleaseChannel::Release => "Only release versions will be shown as available updates.",
-            ReleaseChannel::Beta => "Release and beta versions will be shown as available updates.",
-            ReleaseChannel::Alpha => "Release, beta, and alpha versions will be shown as available updates.",
+            ReleaseChannel::Release => fl!("instance-settings-tabs-general-update-channel-release-description"),
+            ReleaseChannel::Beta => fl!("instance-settings-tabs-general-update-channel-beta-description"),
+            ReleaseChannel::Alpha => fl!("instance-settings-tabs-general-update-channel-alpha-description"),
         };
         col = col.child(section(vec![
-            title("Update channel", cx).into_any_element(),
+            title(&fl!("instance-settings-tabs-general-update-channel"), cx).into_any_element(),
             segmented(
                 "update-channel",
-                &["Release", "Beta", "Alpha"],
+                &[&fl!("instance-settings-tabs-general-update-channel-release"), &fl!("instance-settings-tabs-general-update-channel-beta"), &fl!("instance-settings-tabs-general-update-channel-alpha")],
                 channel_index,
                 {
                     let weak = weak.clone();
@@ -1165,16 +1165,16 @@ impl InstanceSettings {
                 },
                 cx,
             ),
-            para(channel_desc, cx).into_any_element(),
+            para(&channel_desc, cx).into_any_element(),
         ]));
         let delete_id = self.id.clone();
         col = col.child(section(vec![
-            title("Delete instance", cx).into_any_element(),
+            title(&fl!("instance-settings-tabs-general-delete"), cx).into_any_element(),
             div()
                 .flex()
                 .child(
                     Button::new("delete-instance")
-                        .label(if self.deleting { "Deleting..." } else { "Delete instance" })
+                        .label(if self.deleting { fl!("instance-settings-tabs-general-deleting-button") } else { fl!("instance-settings-tabs-general-delete") })
                         .icon("trash")
                         .kind(ButtonKind::Colored(ButtonColor::Red))
                         .disabled(self.deleting)
@@ -1182,7 +1182,7 @@ impl InstanceSettings {
                 )
                 .into_any_element(),
             para(
-                "Permanently deletes an instance from your device, including your worlds, configs, and all installed content. Be careful, as once you delete a instance there is no way to recover it.",
+                &fl!("instance-settings-tabs-general-delete-description"),
                 cx,
             )
             .into_any_element(),
@@ -1345,7 +1345,7 @@ impl InstanceSettings {
             let weak = cx.weak_entity();
             let platform = segmented(
                 "edit-platform",
-                &["Vanilla", "Fabric", "Forge", "NeoForge", "Quilt"],
+                &[&fl!("app-instance-worlds-filter-vanilla"), &fl!("instance-icon-editor-symbol-fabric"), &fl!("instance-icon-editor-symbol-forge"), &fl!("instance-icon-editor-symbol-neoforge"), &fl!("instance-icon-editor-symbol-quilt")],
                 LOADERS.iter().position(|l| *l == loader).unwrap_or(0),
                 {
                     let weak = weak.clone();
@@ -1374,7 +1374,7 @@ impl InstanceSettings {
                 let weak = weak.clone();
                 let options: Vec<SharedString> = versions.iter().map(|v| v.clone().into()).collect();
                 Dropdown::new("edit-game-version", options, game_index)
-                    .placeholder("Select game version")
+                    .placeholder(fl!("instances-content-install-game-version-placeholder"))
                     .width(px(448.))
                     .on_select(move |i, _, cx| {
                         let version = versions.get(i).cloned();
@@ -1403,8 +1403,8 @@ impl InstanceSettings {
                 .rounded(px(20.))
                 .border_1()
                 .border_color(t.surface_5)
-                .child(label("Platform", platform))
-                .child(label("Game version", game_dropdown.into_any_element()));
+                .child(label(&fl!("label-platform"), platform))
+                .child(label(&fl!("content-diff-modal-game-version-updated"), game_dropdown.into_any_element()));
             if loader != ModLoader::Vanilla {
                 let weak = weak.clone();
                 let options: Vec<SharedString> = loader_options.iter().map(|v| v.clone().into()).collect();
@@ -1412,7 +1412,7 @@ impl InstanceSettings {
                 form = form.child(label(
                     &format!("{} version", loader.display_name()),
                     Dropdown::new("edit-loader-version", options, loader_index)
-                        .placeholder("Select loader version")
+                        .placeholder(fl!("creation-flow-modal-custom-setup-loader-version-placeholder"))
                         .width(px(448.))
                         .on_select(move |i, _, cx| {
                             let version = list.get(i).cloned();
@@ -1437,13 +1437,13 @@ impl InstanceSettings {
                     .gap(px(8.))
                     .child(
                         Button::new("install-save")
-                            .label(if saving { "Saving..." } else { "Save" })
+                            .label(if saving { fl!("app-skins-modal-saving-tooltip") } else { fl!("sharing-invite-players-modal-save-button") })
                             .icon("save")
                             .kind(ButtonKind::Colored(ButtonColor::Brand))
                             .disabled(saving || !can_save)
                             .on_click(cx.listener(|this, _, _, cx| this.save_installation(cx))),
                     )
-                    .child(Button::new("install-cancel").label("Cancel").icon("x").kind(ButtonKind::Outlined(None)).disabled(saving).on_click(
+                    .child(Button::new("install-cancel").label(fl!("app-library-group-create-cancel")).icon("x").kind(ButtonKind::Outlined(None)).disabled(saving).on_click(
                         cx.listener(|this, _, _, cx| {
                             this.install_edit = None;
                             cx.notify();
@@ -1451,17 +1451,17 @@ impl InstanceSettings {
                     )),
             );
             col = col.child(
-                div().flex().flex_col().gap(px(10.)).child(title("Edit installation", cx)).child(form),
+                div().flex().flex_col().gap(px(10.)).child(title(&fl!("installation-settings-edit-installation-title"), cx)).child(form),
             );
         } else {
             let mut rows = vec![
-                Self::info_row("Platform", set.loader.display_name().to_string(), cx),
-                Self::info_row("Game version", set.game_version.clone(), cx),
+                Self::info_row(&fl!("label-platform"), set.loader.display_name().to_string(), cx),
+                Self::info_row(&fl!("content-diff-modal-game-version-updated"), set.game_version.clone(), cx),
             ];
             if set.loader != ModLoader::Vanilla {
                 rows.push(Self::info_row(
                     &format!("{} version", set.loader.display_name()),
-                    set.loader_version.clone().unwrap_or_else(|| "Unknown".into()),
+                    set.loader_version.clone().unwrap_or_else(|| fl!("content-diff-modal-unknown-project").into()),
                     cx,
                 ));
             }
@@ -1475,13 +1475,13 @@ impl InstanceSettings {
                 .border_1()
                 .border_color(t.surface_5)
                 .children(rows);
-            let mut info = div().flex().flex_col().gap(px(10.)).child(title("Installation info", cx)).child(card);
+            let mut info = div().flex().flex_col().gap(px(10.)).child(title(&fl!("label-installation-info"), cx)).child(card);
             if !linked {
                 info = info
                     .child(
                         div().flex().gap(px(8.)).child(
                             Button::new("install-edit")
-                                .label("Edit")
+                                .label(fl!("app-instance-action-edit"))
                                 .icon("pencil")
                                 .kind(ButtonKind::Colored(ButtonColor::Orange))
                                 .disabled(locked)
@@ -1506,7 +1506,7 @@ impl InstanceSettings {
                             .gap(px(8.))
                             .child(div().mt(px(2.)).child(icon_sized("circle-alert", px(20.), t.orange)))
                             .child(div().flex_1().min_w_0().child(para(
-                                "We don't recommend editing your installation settings after installing content. If you want to edit them, be cautious as it may cause issues.",
+                                &fl!("installation-settings-edit-warning-instance"),
                                 cx,
                             ))),
                     );
@@ -1524,11 +1524,11 @@ impl InstanceSettings {
                 .flex()
                 .flex_col()
                 .gap(px(10.))
-                .child(title("Repair instance", cx))
+                .child(title(&fl!("installation-settings-repair-instance-title"), cx))
                 .child(
                     div().flex().child(
                         Button::new("repair")
-                            .label(if repairing { "Repairing..." } else { "Repair" })
+                            .label(if repairing { fl!("button-repairing") } else { fl!("app-library-instance-repair") })
                             .icon("hammer")
                             .disabled(repairing || meta.quarantined)
                             .on_click(move |_, _, cx| {
@@ -1546,7 +1546,7 @@ impl InstanceSettings {
                     ),
                 )
                 .child(para(
-                    "Reinstalls Minecraft dependencies and checks for corruption. This may resolve issues if your game is not launching due to launcher-related errors.",
+                    &fl!("installation-settings-repair-instance-description"),
                     cx,
                 )),
         );
@@ -1617,13 +1617,13 @@ impl InstanceSettings {
         let copy_icon = if self.copied_list { "check" } else { "copy" };
         let split = div().flex().child(super::split_button(
             Button::new("copy-content-list")
-                .label("Copy content list")
+                .label(fl!("instance-settings-tabs-troubleshooting-content-list-copy"))
                 .icon(copy_icon)
                 .disabled(self.copying_list)
                 .on_click(cx.listener(|this, _, _, cx| this.copy_content_list(ContentListFormat::Detailed, cx))),
             Button::new("content-list-formats")
                 .icon("chevron-down")
-                .tooltip("More list formats")
+                .tooltip(fl!("instance-settings-tabs-troubleshooting-content-list-more-options"))
                 .disabled(self.copying_list)
                 .on_click(move |event: &ClickEvent, _, cx| {
                     let item = |label: &str, format: ContentListFormat| {
@@ -1636,10 +1636,10 @@ impl InstanceSettings {
                         event.position(),
                         gpui::Anchor::TopLeft,
                         vec![
-                            item("Project names", ContentListFormat::Names),
-                            item("File names", ContentListFormat::FileNames),
-                            item("Project links", ContentListFormat::Urls),
-                            item("Markdown links", ContentListFormat::Markdown),
+                            item(&fl!("instance-settings-tabs-troubleshooting-content-list-project-names"), ContentListFormat::Names),
+                            item(&fl!("instance-settings-tabs-troubleshooting-content-list-file-names"), ContentListFormat::FileNames),
+                            item(&fl!("instance-settings-tabs-troubleshooting-content-list-project-links"), ContentListFormat::Urls),
+                            item(&fl!("instance-settings-tabs-troubleshooting-content-list-markdown-links"), ContentListFormat::Markdown),
                         ],
                         cx,
                     );
@@ -1655,10 +1655,10 @@ impl InstanceSettings {
                     .flex()
                     .flex_col()
                     .gap(px(10.))
-                    .child(title("Content list", cx))
+                    .child(title(&fl!("instance-settings-tabs-troubleshooting-content-list-title"), cx))
                     .child(split)
                     .child(description(
-                        "Copy a link listing everything installed in this instance, handy when asking for help.",
+                        &fl!("instance-settings-tabs-troubleshooting-content-list-description"),
                         cx,
                     )),
             )
@@ -1667,17 +1667,17 @@ impl InstanceSettings {
                     .flex()
                     .flex_col()
                     .gap(px(10.))
-                    .child(title("Debug info", cx))
+                    .child(title(&fl!("app-settings-resource-management-debug-info-title"), cx))
                     .child(
                         div().flex().child(
                             Button::new("export-debug")
-                                .label("Export debug info")
+                                .label(fl!("app-settings-resource-management-debug-info-export"))
                                 .icon(if self.exporting_debug { "spinner" } else { "download" })
                                 .disabled(self.exporting_debug)
                                 .on_click(cx.listener(|this, _, _, cx| this.export_debug_info(cx))),
                         ),
                     )
-                    .child(description("Export this instance's logs and diagnostic data to a ZIP file to share.", cx)),
+                    .child(description(&fl!("instance-settings-tabs-troubleshooting-debug-info-description"), cx)),
             )
             .into_any_element()
     }
@@ -1748,7 +1748,7 @@ impl InstanceSettings {
                                     "https://support.modrinth.com/en/articles/18689688-understanding-sandboxing",
                                 );
                             })
-                            .child("Learn more")
+                            .child(fl!("unknown-file-sandbox-notice-learn-more"))
                             .child(icon_sized("external", px(16.), t.blue)),
                     ),
             );
@@ -1756,8 +1756,8 @@ impl InstanceSettings {
         let mode_weak = cx.weak_entity();
         let mode = toggle_row(
             "sandbox-mode",
-            "Sandbox instance",
-            "Launch this instance in a sandbox to restrict what mods can access.",
+            &fl!("app-settings-sandbox-instance-title"),
+            &fl!("app-settings-sandbox-instance-description"),
             sandboxed,
             false,
             move |_, _, cx| {
@@ -1790,7 +1790,7 @@ impl InstanceSettings {
                             .text_color(t.base)
                             .child(path.clone()),
                     )
-                    .child(Button::icon_button(("sandbox-path-remove", i), "x", "Remove").on_click(cx.listener(
+                    .child(Button::icon_button(("sandbox-path-remove", i), "x", &fl!("app-synced-content-desync-remove")).on_click(cx.listener(
                         move |this, _, _, cx| this.update_sandbox(|s| { s.extra_paths.remove(i); }, cx),
                     ))),
             );
@@ -1802,14 +1802,14 @@ impl InstanceSettings {
             .gap(px(8.))
             .child(div().flex_1().min_w_0().child(InputFrame::new(&self.extra_path).medium()))
             .child(
-                Button::icon_button("sandbox-browse", "folder-search", "Browse for a folder")
+                Button::icon_button("sandbox-browse", "folder-search", &fl!("app-settings-sandbox-folders-browse"))
                     .size(crate::ui::ButtonSize::Lg)
                     .on_click(cx.listener(|_, _, _, cx| {
                         let receiver = cx.prompt_for_paths(PathPromptOptions {
                             files: false,
                             directories: true,
                             multiple: false,
-                            prompt: Some("Browse for a folder".into()),
+                            prompt: Some(fl!("app-settings-sandbox-folders-browse").into()),
                         });
                         cx.spawn(async move |this, cx| {
                             let Ok(Ok(Some(paths))) = receiver.await else { return Ok(()) };
@@ -1825,7 +1825,7 @@ impl InstanceSettings {
             )
             .child(
                 Button::new("sandbox-add")
-                    .label("Add")
+                    .label(fl!("app-library-group-instance-add"))
                     .icon("plus")
                     .kind(ButtonKind::Colored(ButtonColor::Brand))
                     .size(crate::ui::ButtonSize::Lg)
@@ -1845,8 +1845,8 @@ impl InstanceSettings {
             .flex_col()
             .gap(px(10.))
             .child(
-                div().flex().flex_col().gap(px(4.)).child(title("Access other folders", cx)).child(para(
-                    "Allows mods to read or modify files you choose. Only add folders you’re comfortable giving them access to.",
+                div().flex().flex_col().gap(px(4.)).child(title(&fl!("app-settings-sandbox-folders"), cx)).child(para(
+                    &fl!("app-settings-sandbox-folders-description"),
                     cx,
                 )),
             )
@@ -1866,7 +1866,7 @@ impl InstanceSettings {
                             .line_height(px(28.))
                             .font_weight(FontWeight::SEMIBOLD)
                             .text_color(t.contrast)
-                            .child("Sandbox settings"),
+                            .child(fl!("app-settings-sandbox-settings-title")),
                     )
                     .child(
                         div()
@@ -1876,22 +1876,22 @@ impl InstanceSettings {
                             .gap(px(24.))
                             .child(toggle(
                                 "sandbox-network",
-                                "Access network",
-                                "Allows connections to the internet, multiplayer servers, and online services.",
+                                &fl!("app-settings-sandbox-network"),
+                                &fl!("app-settings-sandbox-network-description"),
                                 s.allow_network,
                                 |s| s.allow_network = !s.allow_network,
                             ))
                             .child(toggle(
                                 "sandbox-downloads",
-                                "Read-only access to downloads folder",
-                                "Allows mods to read files in your Downloads folder.",
+                                &fl!("app-settings-sandbox-downloads"),
+                                &fl!("app-settings-sandbox-downloads-description"),
                                 s.allow_downloads,
                                 |s| s.allow_downloads = !s.allow_downloads,
                             ))
                             .child(toggle(
                                 "sandbox-documents",
-                                "Read-only access to documents folder",
-                                "Allows mods to read files in your Documents folder.",
+                                &fl!("app-settings-sandbox-documents"),
+                                &fl!("app-settings-sandbox-documents-description"),
                                 s.allow_documents,
                                 |s| s.allow_documents = !s.allow_documents,
                             ))
@@ -1902,7 +1902,7 @@ impl InstanceSettings {
             div().flex().flex_col().gap(px(16.)).child(admonition).child(mode).into_any_element(),
             permissions.into_any_element(),
         ];
-        self.sourced(Group::Sandbox, "Sandboxing settings", px(24.), fields, cx)
+        self.sourced(Group::Sandbox, &fl!("instance-settings-tabs-sandbox-settings-heading"), px(24.), fields, cx)
     }
 
     fn set_memory(&mut self, mb: u32, cx: &mut Context<Self>) {
@@ -2044,7 +2044,7 @@ impl InstanceSettings {
 
     fn java_menu(&mut self, position: gpui::Point<Pixels>, cx: &mut Context<Self>) {
         let weak = cx.weak_entity();
-        let mut items = vec![MenuItem::new("Browse", {
+        let mut items = vec![MenuItem::new(fl!("app-java-selector-browse"), {
             let weak = weak.clone();
             move |_, cx| {
                 let receiver = cx.prompt_for_paths(PathPromptOptions {
@@ -2085,7 +2085,7 @@ impl InstanceSettings {
     fn java(&mut self, cx: &mut Context<Self>) -> AnyElement {
         let t = cx.theme().clone();
         let mut install = div().flex().flex_col().gap(px(10.)).child(
-            div().flex().flex_col().gap(px(4.)).child(title("Java installation", cx)).when_some(
+            div().flex().flex_col().gap(px(4.)).child(title(&fl!("instance-settings-tabs-java-java-installation"), cx)).when_some(
                 self.recommended_java,
                 |el, version| {
                     el.child(description(
@@ -2102,7 +2102,7 @@ impl InstanceSettings {
                 .gap(px(6.))
                 .text_color(t.green)
                 .child(icon_sized("check-circle", px(16.), t.green))
-                .child("Valid")
+                .child(fl!("app-java-selector-valid"))
                 .into_any_element(),
             Some(false) => div()
                 .flex()
@@ -2110,7 +2110,7 @@ impl InstanceSettings {
                 .gap(px(6.))
                 .text_color(t.red)
                 .child(icon_sized("x-circle", px(16.), t.red))
-                .child("Invalid")
+                .child(fl!("app-java-selector-invalid"))
                 .into_any_element(),
             None => div().into_any_element(),
         };
@@ -2127,14 +2127,14 @@ impl InstanceSettings {
                 .child(
                     div().flex().items_center().justify_between().child(status).child(super::split_button(
                         Button::new("java-detect")
-                            .label("Detect")
+                            .label(fl!("app-java-selector-detect"))
                             .icon("search")
                             .on_click(cx.listener(|this, event: &ClickEvent, _, cx| {
                                 this.detect_java(event.position(), cx)
                             })),
                         Button::new("java-more")
                             .icon("chevron-down")
-                            .tooltip("More options")
+                            .tooltip(fl!("app-behavior-settings-hidden-instances-more-options"))
                             .on_click(cx.listener(|this, event: &ClickEvent, _, cx| this.java_menu(event.position(), cx))),
                     )),
                 ),
@@ -2144,14 +2144,14 @@ impl InstanceSettings {
                 .flex()
                 .flex_col()
                 .gap(px(10.))
-                .child(title("Memory allocation", cx))
+                .child(title(&fl!("app-settings-default-instance-options-memory-allocation-title"), cx))
                 .child(self.memory_slider(cx))
                 .into_any_element(),
             install.into_any_element(),
-            field("Java arguments", None, InputFrame::new(&self.java_args).medium(), cx),
-            field("Environment variables", None, InputFrame::new(&self.env_vars).medium(), cx),
+            field(&fl!("app-settings-default-instance-options-java-arguments-title"), None, InputFrame::new(&self.java_args).medium(), cx),
+            field(&fl!("app-settings-default-instance-options-environment-variables-title"), None, InputFrame::new(&self.env_vars).medium(), cx),
         ];
-        self.sourced(Group::Java, "Java and memory settings", px(24.), fields, cx)
+        self.sourced(Group::Java, &fl!("instance-settings-tabs-java-settings-heading"), px(24.), fields, cx)
     }
 
     /// A label and description on the left, `control` on the right (`flex items-center justify-between`).
@@ -2187,8 +2187,8 @@ impl InstanceSettings {
         let fields = vec![
             toggle_row(
                 "window-fullscreen",
-                "Fullscreen",
-                "Make the game start in full screen when launched (using options.txt).",
+                &fl!("app-settings-game-options-setting-fullscreen-label"),
+                &fl!("instance-settings-tabs-window-fullscreen-description"),
                 fullscreen,
                 false,
                 cx.listener(|this, _, _, cx| {
@@ -2199,21 +2199,21 @@ impl InstanceSettings {
                 }),
                 cx,
             ),
-            Self::setting_row("Width", "The width of the game window when launched.", size_input(&self.width), cx),
-            Self::setting_row("Height", "The height of the game window when launched.", size_input(&self.height), cx),
+            Self::setting_row(&fl!("app-settings-default-instance-options-width-title"), &fl!("app-settings-default-instance-options-width-description"), size_input(&self.width), cx),
+            Self::setting_row(&fl!("app-settings-default-instance-options-height-title"), &fl!("app-settings-default-instance-options-height-description"), size_input(&self.height), cx),
         ];
-        self.sourced(Group::Window, "Window settings", px(24.), fields, cx)
+        self.sourced(Group::Window, &fl!("instance-settings-tabs-window-settings-heading"), px(24.), fields, cx)
     }
 
     fn hooks(&mut self, cx: &mut Context<Self>) -> AnyElement {
         let t = cx.theme().clone();
         let vars = [
-            "$INST_NAME: The name of the instance",
-            "$INST_ID: The name of the instance's folder",
-            "$INST_DIR: The absolute path to the instance's folder",
-            "$INST_MC_DIR: An alias for $INST_DIR",
-            "$INST_JAVA: The absolute path to the java binary",
-            "$INST_JAVA_ARGS: The JVM Arguments provided to the game",
+            fl!("instance-settings-tabs-hooks-variables-inst-name-description"),
+            fl!("instance-settings-tabs-hooks-variables-inst-id-description"),
+            fl!("instance-settings-tabs-hooks-variables-inst-dir-description"),
+            fl!("instance-settings-tabs-hooks-variables-inst-mc-dir-description"),
+            fl!("instance-settings-tabs-hooks-variables-inst-java-description"),
+            fl!("instance-settings-tabs-hooks-variables-inst-java-args-description"),
         ];
         let hook = |label: &str, input: &Entity<TextInput>, desc: &str| {
             div()
@@ -2226,15 +2226,15 @@ impl InstanceSettings {
                 .into_any_element()
         };
         let fields = vec![
-            hook("Pre-launch", &self.pre_launch, "Ran before the instance is launched."),
-            hook("Wrapper", &self.wrapper, "Wrapper command for launching Minecraft."),
-            hook("Post-exit", &self.post_exit, "Ran after the game closes."),
+            hook(&fl!("instance-settings-tabs-hooks-pre-launch"), &self.pre_launch, &fl!("instance-settings-tabs-hooks-pre-launch-description")),
+            hook(&fl!("instance-settings-tabs-hooks-wrapper"), &self.wrapper, &fl!("instance-settings-tabs-hooks-wrapper-description")),
+            hook(&fl!("instance-settings-tabs-hooks-post-exit"), &self.post_exit, &fl!("instance-settings-tabs-hooks-post-exit-description")),
             div()
                 .flex()
                 .flex_col()
                 .gap(px(4.))
                 .text_color(t.base)
-                .child("Hooks run in the working directory of the instance, with the following variables:")
+                .child(fl!("instance-settings-tabs-hooks-variables-description"))
                 .child(
                     div().flex().flex_col().pl(px(24.)).children(vars.iter().map(|v| {
                         div()
@@ -2248,7 +2248,7 @@ impl InstanceSettings {
                 )
                 .into_any_element(),
         ];
-        self.sourced(Group::Hooks, "Launch hooks settings", px(24.), fields, cx)
+        self.sourced(Group::Hooks, &fl!("instance-settings-tabs-hooks-settings-heading"), px(24.), fields, cx)
     }
 
     fn syncing(&mut self, meta: &InstanceMetadata, cx: &mut Context<Self>) -> AnyElement {
@@ -2265,8 +2265,8 @@ impl InstanceSettings {
             let name = meta.instance.name.clone();
             let row = toggle_row(
                 ["sync-0", "sync-1", "sync-2", "sync-3", "sync-4", "sync-5", "sync-6"][i],
-                label,
-                if global { desc } else { off_in_app },
+                &label,
+                if global { &desc } else { &off_in_app },
                 on,
                 !global,
                 move |_, _, cx| {
@@ -2283,7 +2283,7 @@ impl InstanceSettings {
             rows.push(row);
         }
         let _ = t;
-        self.sourced(Group::Sync, "Syncing settings", px(16.), rows, cx)
+        self.sourced(Group::Sync, &fl!("instance-settings-tabs-synced-options-heading"), px(16.), rows, cx)
     }
 }
 
@@ -2370,11 +2370,11 @@ impl Render for ResyncModal {
     fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
         let names: Vec<&str> = self.options.iter().map(|o| sync_list_name(*o)).collect();
         let (id, options) = (self.instance_id.clone(), self.options.clone());
-        crate::ui::ModalFrame::new("Resync this instance?")
+        crate::ui::ModalFrame::new(fl!("instance-settings-tabs-synced-options-resync-title"))
             .width(px(500.))
             .child(
                 crate::ui::Admonition::new(crate::ui::AdmonitionKind::Warning)
-                    .header("This instance's synced data will be replaced")
+                    .header(fl!("instance-settings-tabs-synced-options-resync-warning-header"))
                     .child(format!(
                         "It will go back to using your synced {}, and any changes made in this instance since it stopped syncing will be overwritten.",
                         join_list(&names)
@@ -2388,14 +2388,14 @@ impl Render for ResyncModal {
                     .gap(px(8.))
                     .child(
                         Button::new("resync-cancel")
-                            .label("Cancel")
+                            .label(fl!("app-library-group-create-cancel"))
                             .icon("x")
                             .kind(ButtonKind::Outlined(None))
                             .on_click(|_, _, cx| close_modal(cx)),
                     )
                     .child(
                         Button::new("resync-confirm")
-                            .label("Resync")
+                            .label(fl!("instance-settings-tabs-synced-options-resync-button"))
                             .icon("rotate-clockwise")
                             .kind(ButtonKind::Colored(ButtonColor::Orange))
                             .on_click(move |_, _, cx| {
@@ -2424,7 +2424,7 @@ impl Render for HotbarConflictModal {
                 set_synced(id.clone(), options, true, Some(resolution), cx);
             }
         };
-        crate::ui::ModalFrame::new("Choose creative hotbars")
+        crate::ui::ModalFrame::new(fl!("instance-settings-tabs-synced-options-hotbars-conflict-title"))
             .width(px(560.))
             .child(
                 div()
@@ -2439,7 +2439,7 @@ impl Render for HotbarConflictModal {
                     .child(
                         div()
                             .text_color(t.secondary)
-                            .child("The version being replaced will be backed up before anything changes."),
+                            .child(fl!("instance-settings-tabs-synced-options-hotbars-conflict-backup-description")),
                     ),
             )
             .actions(
@@ -2450,14 +2450,14 @@ impl Render for HotbarConflictModal {
                     .gap(px(8.))
                     .child(
                         Button::new("hotbars-cancel")
-                            .label("Cancel")
+                            .label(fl!("app-library-group-create-cancel"))
                             .icon("x")
                             .kind(ButtonKind::Outlined(None))
                             .on_click(|_, _, cx| close_modal(cx)),
                     )
                     .child(
                         Button::new("hotbars-use-instance")
-                            .label("Overwrite others")
+                            .label(fl!("instance-settings-tabs-synced-options-hotbars-conflict-use-instance"))
                             .icon("edit")
                             .kind(ButtonKind::Colored(ButtonColor::Orange))
                             .on_click(resolve(
@@ -2468,7 +2468,7 @@ impl Render for HotbarConflictModal {
                     )
                     .child(
                         Button::new("hotbars-use-synced")
-                            .label("Use synced")
+                            .label(fl!("instance-settings-tabs-synced-options-hotbars-conflict-use-synced"))
                             .icon("rotate-counter-clockwise")
                             .kind(ButtonKind::Colored(ButtonColor::Brand))
                             .on_click(resolve(
@@ -2496,7 +2496,7 @@ impl Render for DisableSandboxModal {
             ("Take over your Minecraft account", "Someone could gain access to your account, impersonate you, or lock you out."),
         ];
         let mut risks = div().flex().flex_col().gap(px(10.)).child(
-            div().font_weight(FontWeight::SEMIBOLD).line_height(px(24.)).text_color(t.contrast).child("A malicious mod could:"),
+            div().font_weight(FontWeight::SEMIBOLD).line_height(px(24.)).text_color(t.contrast).child(fl!("app-settings-sandbox-disable-risks-title")),
         );
         for (i, (title, desc)) in RISKS.into_iter().enumerate() {
             let checked = self.acknowledged[i];
@@ -2551,7 +2551,7 @@ impl Render for DisableSandboxModal {
         };
         let all = self.acknowledged.iter().all(|a| *a);
         let settings = self.settings.clone();
-        crate::ui::ModalFrame::new("Disable the sandbox?")
+        crate::ui::ModalFrame::new(fl!("app-settings-sandbox-disable-header"))
             .width(px(544.))
             .child(
                 div()
@@ -2559,7 +2559,7 @@ impl Render for DisableSandboxModal {
                     .flex_col()
                     .gap(px(24.))
                     .child(div().line_height(px(24.)).text_color(t.base).child(
-                        "If someone online or a mod asks you to disable the sandbox, they may be trying to gain access to your personal data. Before disabling it, confirm that you understand the risks below.",
+                        fl!("app-settings-sandbox-disable-description"),
                     ))
                     .child(risks)
                     .child(
@@ -2586,14 +2586,14 @@ impl Render for DisableSandboxModal {
                     .gap(px(8.))
                     .child(
                         Button::new("sandbox-keep")
-                            .label("Cancel")
+                            .label(fl!("app-library-group-create-cancel"))
                             .icon("x")
                             .kind(ButtonKind::Outlined(None))
                             .on_click(|_, _, cx| close_modal(cx)),
                     )
                     .child(
                         Button::new("sandbox-disable")
-                            .label("Disable sandbox")
+                            .label(fl!("app-settings-sandbox-disable-confirm"))
                             .icon("shield-off")
                             .kind(ButtonKind::Colored(ButtonColor::Red))
                             .disabled(!all)
@@ -2607,43 +2607,43 @@ impl Render for DisableSandboxModal {
 }
 
 /// The syncing rows in the original's order: option, label, description, "off in app settings" note.
-fn sync_rows() -> [(InstanceSyncedOption, &'static str, &'static str, &'static str); 6] {
+fn sync_rows() -> [(InstanceSyncedOption, String, String, String); 6] {
     [
         (
             InstanceSyncedOption::GameOptions,
-            "Sync game settings",
-            "Use the synced options.txt for this instance.",
-            "Game settings syncing is turned off in app settings.",
+            fl!("app-settings-synced-options-game-settings-sync-title"),
+            fl!("instance-settings-tabs-synced-options-sync-game-settings-description"),
+            fl!("instance-settings-tabs-synced-options-game-settings-disabled-in-app"),
         ),
         (
             InstanceSyncedOption::MultiplayerServers,
-            "Sync multiplayer servers",
-            "Use your synced server list in this instance.",
-            "Multiplayer server syncing is turned off in app settings.",
+            fl!("instance-settings-tabs-synced-options-sync-multiplayer-servers"),
+            fl!("instance-settings-tabs-synced-options-sync-multiplayer-servers-description"),
+            fl!("instance-settings-tabs-synced-options-multiplayer-servers-disabled-in-app"),
         ),
         (
             InstanceSyncedOption::ResourcePacks,
-            "Sync resource packs",
-            "Use your synced resource packs in this instance.",
-            "Resource pack syncing is turned off in app settings.",
+            fl!("instance-settings-tabs-synced-options-sync-resource-packs"),
+            fl!("instance-settings-tabs-synced-options-sync-resource-packs-description"),
+            fl!("instance-settings-synced-options-resource-packs-disabled"),
         ),
         (
             InstanceSyncedOption::DataPacks,
-            "Sync data packs",
-            "Use your synced data packs in this instance.",
-            "Data pack syncing is turned off in app settings.",
+            fl!("instance-settings-tabs-synced-options-sync-data-packs"),
+            fl!("instance-settings-tabs-synced-options-sync-data-packs-description"),
+            fl!("instance-settings-synced-options-data-packs-disabled"),
         ),
         (
             InstanceSyncedOption::CommandHistory,
-            "Sync command history",
-            "Use your synced command history in this instance.",
-            "Command history syncing is turned off in app settings.",
+            fl!("instance-settings-tabs-synced-options-sync-command-history"),
+            fl!("instance-settings-tabs-synced-options-sync-command-history-description"),
+            fl!("instance-settings-tabs-synced-options-command-history-disabled-in-app"),
         ),
         (
             InstanceSyncedOption::CreativeHotbars,
-            "Sync saved creative hotbars",
-            "Use your synced creative hotbars in this instance.",
-            "Saved creative hotbar syncing is turned off in app settings.",
+            fl!("instance-settings-tabs-synced-options-sync-creative-hotbars"),
+            fl!("instance-settings-tabs-synced-options-sync-creative-hotbars-description"),
+            fl!("instance-settings-tabs-synced-options-creative-hotbars-disabled-in-app"),
         ),
     ]
 }

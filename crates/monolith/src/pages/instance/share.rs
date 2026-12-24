@@ -37,10 +37,10 @@ enum Method {
 }
 
 impl Method {
-    fn label(self) -> &'static str {
+    fn label(self) -> String {
         match self {
-            Self::Direct => "Direct invite",
-            Self::Link => "Share link",
+            Self::Direct => fl!("servers-play-players-method-direct"),
+            Self::Link => fl!("servers-play-players-method-link"),
         }
     }
 }
@@ -668,39 +668,14 @@ fn preserve_order(rows: Vec<Row>, previous: &[Row]) -> Vec<Row> {
     ordered
 }
 
-/// `useRelativeTime({ style: 'narrow' })` in English ("now", "5m ago", "yesterday", "3d ago").
+/// `useRelativeTime({ style: 'narrow' })`: "now", "5m ago", "yesterday", "3d ago".
 fn relative_time(time: DateTime<Utc>) -> String {
-    let diff = (time - Utc::now()).num_milliseconds() as f64;
-    let seconds = (diff / 1000.).round() as i64;
-    let minutes = (diff / 60_000.).round() as i64;
-    let hours = (diff / 3_600_000.).round() as i64;
-    let days = (diff / 86_400_000.).trunc() as i64;
-    let weeks = (diff / 604_800_000.).trunc() as i64;
-    let months = (diff / 2_629_746_000.).trunc() as i64;
-    let years = (diff / 31_556_952_000.).trunc() as i64;
-    let format = |n: i64, unit: &str| {
-        if n < 0 { format!("{}{unit} ago", -n) } else { format!("in {n}{unit}") }
-    };
-    if seconds.abs() < 60 {
-        if seconds == 0 { "now".into() } else { format(seconds, "s") }
-    } else if minutes.abs() < 60 {
-        format(minutes, "m")
-    } else if hours.abs() < 48 {
-        format(hours, "h")
-    } else if months.abs() < 1 {
-        format(days, "d")
-    } else if months.abs() < 3 {
-        format(weeks, "w")
-    } else if months.abs() < 24 {
-        format(months, "mo")
-    } else {
-        format(years, "y")
-    }
+    crate::i18n::relative_time(time, true)
 }
 
 /// `useFormatDateTime({ dateStyle: 'medium', timeStyle: 'short' })`: "Dec 23, 2026, 4:05 PM".
 fn format_date_time(time: DateTime<Utc>) -> String {
-    time.with_timezone(&Local).format("%b %-d, %Y, %-I:%M %p").to_string()
+    crate::i18n::format_date(time, crate::i18n::DateStyle::MediumWithTime)
 }
 
 /// `EmptyState.vue` with a custom description element.
@@ -748,8 +723,8 @@ impl ShareTab {
                 if query.is_empty() {
                     return true;
                 }
-                let joined = if row.pending { "Pending".to_string() } else { row.joined.map(relative_time).unwrap_or_default() };
-                let played = row.last_played.map(relative_time).unwrap_or_else(|| "Never".into());
+                let joined = if row.pending { fl!("servers-play-players-pending").to_string() } else { row.joined.map(relative_time).unwrap_or_default() };
+                let played = row.last_played.map(relative_time).unwrap_or_else(|| fl!("servers-play-players-never").into());
                 [row.username.clone(), played, joined].iter().any(|v| v.to_lowercase().contains(&query))
             })
             .cloned()
@@ -777,7 +752,7 @@ impl ShareTab {
         cx.notify();
     }
 
-    fn filter_chip(&self, id: &'static str, label: &'static str, active: bool, on: Option<Method>, cx: &mut Context<Self>) -> AnyElement {
+    fn filter_chip(&self, id: &'static str, label: String, active: bool, on: Option<Method>, cx: &mut Context<Self>) -> AnyElement {
         let t = cx.theme().clone();
         div()
             .id(id)
@@ -815,7 +790,7 @@ impl ShareTab {
         let invite_pending = self.link_pending;
 
         let push = Button::new("share-push-update")
-            .label("Push update")
+            .label(fl!("app-instance-admonitions-shared-instance-publish-button"))
             .size(ButtonSize::Lg)
             .kind(ButtonKind::Outlined(None))
             .disabled(push_disabled || publishing)
@@ -823,7 +798,7 @@ impl ShareTab {
             .when(!publishing, |b| b.icon("upload"))
             .on_click(cx.listener(|this, _, _, cx| this.push_update(cx)));
         let invite = Button::new("share-invite")
-            .label("Invite friends")
+            .label(fl!("app-instance-share-empty-invite-friends-button"))
             .size(ButtonSize::Lg)
             .kind(ButtonKind::Colored(ButtonColor::Brand))
             .disabled(invite_disabled || invite_pending)
@@ -839,7 +814,7 @@ impl ShareTab {
                 .items_center()
                 .gap(px(6.))
                 .child(icon_sized("filter", px(20.), t.secondary))
-                .child(self.filter_chip("share-filter-all", "All", self.method_filter.is_none(), None, cx))
+                .child(self.filter_chip("share-filter-all", "All".to_string(), self.method_filter.is_none(), None, cx))
                 .child(self.filter_chip(
                     "share-filter-direct",
                     Method::Direct.label(),
@@ -907,7 +882,7 @@ impl ShareTab {
                                 .justify_end()
                                 .font_weight(FontWeight::SEMIBOLD)
                                 .text_color(t.base)
-                                .child("Actions"),
+                                .child(fl!("servers-play-players-actions")),
                         )
                     }),
             );
@@ -925,7 +900,7 @@ impl ShareTab {
                     .border_t_1()
                     .border_color(t.surface_4)
                     .text_color(t.secondary)
-                    .child(if self.rows.is_empty() { "No users have joined yet" } else { "No users match your filters." }),
+                    .child(if self.rows.is_empty() { fl!("app-instance-share-members-empty") } else { fl!("app-instance-share-members-no-filter-results") }),
             );
         }
         let busy = self.exclusive_pending;
@@ -949,7 +924,7 @@ impl ShareTab {
                             .text_size(px(14.))
                             .font_weight(FontWeight::SEMIBOLD)
                             .text_color(t.secondary)
-                            .child("Pending"),
+                            .child(fl!("servers-play-players-pending")),
                     )
                     .into_any_element()
             } else if let Some(joined) = row.joined {
@@ -967,7 +942,7 @@ impl ShareTab {
                     let tip = format_date_time(played);
                     div().id(("share-played", i)).tooltip_text(tip).child(relative_time(played)).into_any_element()
                 }
-                None => div().child("Never").into_any_element(),
+                None => div().child(fl!("servers-play-players-never")).into_any_element(),
             };
             table = table.child(
                 div()
@@ -1009,9 +984,9 @@ impl ShareTab {
                     .when(can_manage, |el| {
                         el.child(
                             div().flex_none().px(px(16.)).w(px(88.)).flex().justify_end().child(
-                                Button::icon_button(("share-revoke", i), "x", "Revoke access")
+                                Button::icon_button(("share-revoke", i), "x", &fl!("app-instance-share-remove-user-modal-header"))
                                     .kind(ButtonKind::Quiet(None))
-                                    .tooltip("Revoke access")
+                                    .tooltip(fl!("app-instance-share-remove-user-modal-header"))
                                     .disabled(busy)
                                     .on_click(cx.listener(move |this, _, _, cx| this.show_remove(remove_row.clone(), cx))),
                             ),
@@ -1057,7 +1032,7 @@ impl ShareTab {
                 .child(Avatar::new(AvatarSource::from_icon(avatar.as_deref()), px(20.)).circle().tint_by(self.linked_lookup.clone().unwrap_or_default()))
                 .child(div().min_w_0().truncate().child(username.clone()))
                 .into_any_element(),
-            None => div().font_weight(FontWeight::SEMIBOLD).text_color(t.base).child("the linked account").into_any_element(),
+            None => div().font_weight(FontWeight::SEMIBOLD).text_color(t.base).child(fl!("app-instance-share-locked-linked-account-fallback")).into_any_element(),
         };
         let description = div()
             .flex()
@@ -1066,19 +1041,19 @@ impl ShareTab {
             .justify_center()
             .gap_x(px(6.))
             .gap_y(px(4.))
-            .child("You need to sign in as")
+            .child(fl!("app-instance-share-locked-empty-description-prefix"))
             .child(account)
-            .child("to access this page.")
+            .child(fl!("app-instance-share-locked-empty-description-suffix"))
             .into_any_element();
         let button = Button::new("share-locked-sign-in")
-            .label(if signed_in { "Switch account" } else { "Sign in" })
+            .label(if signed_in { fl!("button-switch-account") } else { fl!("app-instance-share-sign-in-button") })
             .icon("log-in")
             .size(ButtonSize::Lg)
             .kind(ButtonKind::Colored(ButtonColor::Brand))
             .on_click(cx.listener(|this, _, _, cx| this.sign_in_to_share(cx)));
         empty_state_with(
             "user-lock",
-            if signed_in { "Wrong account" } else { "Not signed in" },
+            &if signed_in { fl!("app-instance-share-locked-wrong-account-heading") } else { fl!("app-instance-share-locked-signed-out-heading") },
             Some(description),
             vec![button.into_any_element()],
             cx,
@@ -1098,8 +1073,8 @@ impl Render for ShareTab {
         if self.api_unavailable {
             return super::empty_state(
                 "unplug",
-                "Unable to connect",
-                "The shared instances service is not accessible at the moment, please try again later",
+                &fl!("app-instance-share-unable-to-connect-heading"),
+                &fl!("app-instance-share-unable-to-connect-description"),
                 Vec::new(),
                 cx,
             );
@@ -1118,16 +1093,16 @@ impl Render for ShareTab {
         }
         if self.limit_error && !shared {
             let manage = Button::new("share-manage")
-                .label("Manage shared instances")
+                .label(fl!("app-instance-share-limit-reached-manage-button"))
                 .icon("library")
                 .size(ButtonSize::Lg)
                 .kind(ButtonKind::Colored(ButtonColor::Brand))
                 .on_click(|_, _, cx| crate::shell::navigate(crate::router::Route::Home, cx));
-            return empty_state_with("circle-slash", "Shared instance limit reached", None, vec![manage.into_any_element()], cx);
+            return empty_state_with("circle-slash", &fl!("app-instance-share-limit-reached-heading"), None, vec![manage.into_any_element()], cx);
         }
         let pending = self.link_pending;
         let invite = Button::new("share-invite-empty")
-            .label("Invite friends")
+            .label(fl!("app-instance-share-empty-invite-friends-button"))
             .size(ButtonSize::Lg)
             .kind(ButtonKind::Colored(ButtonColor::Brand))
             .disabled(pending || self.remaining_slots() == 0)
@@ -1136,8 +1111,8 @@ impl Render for ShareTab {
             .on_click(cx.listener(|this, _, _, cx| this.show_invite(cx)));
         super::empty_state(
             "users",
-            "No friends invited",
-            "You can share this instance with your friends!",
+            &fl!("app-instance-share-empty-heading"),
+            &fl!("app-instance-share-empty-description"),
             vec![invite.into_any_element()],
             cx,
         )
@@ -1168,7 +1143,7 @@ struct InviteModal {
 
 impl InviteModal {
     fn new(tab: Entity<ShareTab>, name: String, cx: &mut Context<Self>) -> Self {
-        let search = cx.new(|cx| TextInput::new("Enter Modrinth username", cx));
+        let search = cx.new(|cx| TextInput::new(fl!("sharing-invite-players-modal-search-placeholder"), cx));
         cx.subscribe(&search, |this: &mut Self, _, event: &InputEvent, cx| match event {
             InputEvent::Changed => this.search_input(cx),
             InputEvent::Submit => {}
@@ -1320,7 +1295,7 @@ impl InviteModal {
             })
             .collect();
         let empty = rows.is_empty();
-        let message = if self.lookup != Lookup::Loaded { "Searching..." } else { "No matching users found." };
+        let message = if self.lookup != Lookup::Loaded { fl!("label-searching") } else { fl!("sharing-invite-players-modal-no-search-results") };
         Some(
             deferred(
                 anchored().attach(bounds, gpui::Anchor::BottomLeft).offset(point(px(0.), px(8.))).child(
@@ -1364,12 +1339,12 @@ impl InviteModal {
         let tab = self.tab.clone();
         let button = match status {
             Status::Added => Button::new(("invite-friend-action", i))
-                .label("Added")
+                .label(fl!("sharing-invite-players-modal-added"))
                 .icon("check")
                 .kind(ButtonKind::Quiet(None))
                 .disabled(true),
             Status::Pending => Button::new(("invite-friend-action", i))
-                .label("Cancel")
+                .label(fl!("sharing-invite-players-modal-cancel"))
                 .kind(ButtonKind::Outlined(None))
                 .disabled(!can_invite)
                 .on_click(move |_, _, cx| {
@@ -1381,7 +1356,7 @@ impl InviteModal {
                     });
                 }),
             Status::Available => Button::new(("invite-friend-action", i))
-                .label("Invite")
+                .label(fl!("sharing-invite-players-modal-invite"))
                 .kind(ButtonKind::Quiet(None))
                 .disabled(!can_invite)
                 .on_click(move |_, _, cx| {
@@ -1474,15 +1449,15 @@ impl Render for InviteModal {
             Some(if remaining == 0 {
                 format!("This instance has reached the {USER_LIMIT}-user limit.")
             } else {
-                "This user has already been invited.".to_string()
+                fl!("sharing-invite-players-modal-already-invited").to_string()
             })
         } else if already {
-            Some("This user has already been invited.".to_string())
+            Some(fl!("sharing-invite-players-modal-already-invited").to_string())
         } else {
             None
         };
         let add = Button::new("invite-add")
-            .label("Add")
+            .label(fl!("sharing-invite-players-modal-add"))
             .icon("plus")
             .kind(ButtonKind::Colored(ButtonColor::Brand))
             .disabled(!can_add)
@@ -1503,7 +1478,7 @@ impl Render for InviteModal {
         let mut friend_list = div().flex().flex_col();
         if sorted.is_empty() {
             friend_list = friend_list.child(
-                div().min_h(px(128.)).flex().items_center().justify_center().text_color(t.secondary).child("No friends found."),
+                div().min_h(px(128.)).flex().items_center().justify_center().text_color(t.secondary).child(fl!("sharing-invite-players-modal-no-friends")),
             );
         } else {
             let mut rows = div().mx(px(-24.)).flex().flex_col();
@@ -1525,7 +1500,7 @@ impl Render for InviteModal {
                 .flex()
                 .flex_col()
                 .gap(px(8.))
-                .child(div().font_weight(FontWeight::SEMIBOLD).text_color(t.contrast).child("Or use an invite link"))
+                .child(div().font_weight(FontWeight::SEMIBOLD).text_color(t.contrast).child(fl!("sharing-invite-players-modal-invite-link-heading")))
                 .child(
                     Button::new("invite-link-copy")
                         .size(ButtonSize::Lg)
@@ -1546,7 +1521,7 @@ impl Render for InviteModal {
                             cx.write_to_clipboard(ClipboardItem::new_string(copy.clone()));
                             notify(
                                 cx,
-                                Toast::new(ToastKind::Success, "Link copied").text("The invite link has been copied to your clipboard."),
+                                Toast::new(ToastKind::Success, fl!("sharing-invite-players-modal-link-copied-title")).text(fl!("sharing-invite-players-modal-link-copied-text")),
                             );
                         }),
                 )
@@ -1568,7 +1543,7 @@ impl Render for InviteModal {
                                         LinkEditorModal::open(tab, window, cx);
                                     }
                                 })
-                                .child("Edit invite link."),
+                                .child(fl!("sharing-invite-players-modal-edit-invite-link")),
                         ),
                 )
         });
@@ -1792,7 +1767,7 @@ impl LinkEditorModal {
                     Ok(()) => close_modal(cx),
                     Err(error) => notify(
                         cx,
-                        Toast::new(ToastKind::Error, "Failed to update invite link").text(shared::error_message(&error)),
+                        Toast::new(ToastKind::Error, fl!("sharing-invite-players-modal-update-invite-link-failed-title")).text(shared::error_message(&error)),
                     ),
                 }
                 cx.notify();
@@ -1897,7 +1872,7 @@ impl LinkEditorModal {
                             .items_center()
                             .justify_between()
                             .child(nav("link-prev-month", "chevron-left", can_prev, prev, cx))
-                            .child(div().font_weight(FontWeight::SEMIBOLD).text_color(t.contrast).child(month.format("%B %Y").to_string()))
+                            .child(div().font_weight(FontWeight::SEMIBOLD).text_color(t.contrast).child(crate::i18n::format_date(month.and_hms_opt(12, 0, 0).unwrap_or_default().and_utc(), crate::i18n::DateStyle::MonthYear)))
                             .child(nav("link-next-month", "chevron-right", can_next, next, cx)),
                     )
                     .child(grid)
@@ -1920,7 +1895,7 @@ impl LinkEditorModal {
                     .pt(px(4.))
                     .child(
                         Button::new("link-custom-cancel")
-                            .label("Cancel")
+                            .label(fl!("sharing-invite-players-modal-cancel"))
                             .kind(ButtonKind::Outlined(None))
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.custom_open = false;
@@ -1930,7 +1905,7 @@ impl LinkEditorModal {
                     )
                     .child(
                         Button::new("link-custom-apply")
-                            .label("Apply")
+                            .label(fl!("sharing-invite-players-modal-apply-button"))
                             .kind(ButtonKind::Colored(ButtonColor::Brand))
                             .disabled(!can_apply)
                             .on_click(cx.listener(|this, _, _, cx| this.apply_custom(cx))),
@@ -1997,7 +1972,7 @@ impl LinkEditorModal {
                             this.custom_open = true;
                             cx.notify();
                         }))
-                        .child("Custom..."),
+                        .child(fl!("sharing-invite-players-modal-custom-expiry")),
                 )
                 .into_any_element()
         };
@@ -2072,7 +2047,7 @@ impl Render for LinkEditorModal {
             .child(chevron);
         let can_save = self.can_save(cx);
         let list = self.picker_list(cx);
-        ModalFrame::new("Edit invite link")
+        ModalFrame::new(fl!("sharing-invite-players-modal-edit-invite-link-title"))
             .width(px(420.))
             .child(
                 div()
@@ -2084,7 +2059,7 @@ impl Render for LinkEditorModal {
                             .flex()
                             .flex_col()
                             .gap(px(8.))
-                            .child(div().font_weight(FontWeight::SEMIBOLD).text_color(t.contrast).child("Expiry date"))
+                            .child(div().font_weight(FontWeight::SEMIBOLD).text_color(t.contrast).child(fl!("sharing-invite-players-modal-expiry-label")))
                             .child(trigger),
                     )
                     .child(
@@ -2092,7 +2067,7 @@ impl Render for LinkEditorModal {
                             .flex()
                             .flex_col()
                             .gap(px(8.))
-                            .child(div().font_weight(FontWeight::SEMIBOLD).text_color(t.contrast).child("Maximum uses"))
+                            .child(div().font_weight(FontWeight::SEMIBOLD).text_color(t.contrast).child(fl!("sharing-invite-players-modal-max-uses-label")))
                             .child(InputFrame::new(&self.max_uses).disabled(saving || self.max_uses_limit == 0)),
                     )
                     .children(list),
@@ -2104,14 +2079,14 @@ impl Render for LinkEditorModal {
                     .gap(px(8.))
                     .child(
                         Button::new("link-cancel")
-                            .label("Cancel")
+                            .label(fl!("sharing-invite-players-modal-cancel"))
                             .icon("x")
                             .disabled(saving)
                             .on_click(|_, _, cx| close_modal(cx)),
                     )
                     .child(
                         Button::new("link-save")
-                            .label("Save")
+                            .label(fl!("sharing-invite-players-modal-save-button"))
                             .kind(ButtonKind::Colored(ButtonColor::Brand))
                             .disabled(!can_save)
                             .when(saving, |b| b.custom(spinner("link-save-spinner", px(20.), t.accent_contrast)))
@@ -2136,14 +2111,14 @@ impl Render for RemoveMemberModal {
         let user_id = self.row.id.clone();
         let username = self.row.username.clone();
         let mut effects = vec![
-            "They will no longer receive updates for this shared instance",
-            "Any copy they already installed will stay on their device",
-            "You can invite them again later",
+            fl!("app-instance-share-remove-user-modal-effect-access"),
+            fl!("app-instance-share-remove-user-modal-effect-installed-copy"),
+            fl!("app-instance-share-remove-user-modal-effect-invite-again"),
         ];
         if self.member_count == 1 {
-            effects.push("This is the last user, sharing will be turned off for this instance");
+            effects.push(fl!("app-instance-share-remove-user-modal-effect-last-user"));
         }
-        ModalFrame::new("Revoke access").width(px(470.)).child(
+        ModalFrame::new(fl!("app-instance-share-remove-user-modal-header")).width(px(470.)).child(
             div()
                 .w_full()
                 .flex()
@@ -2176,7 +2151,7 @@ impl Render for RemoveMemberModal {
                         .flex()
                         .flex_col()
                         .gap(px(8.))
-                        .child(div().font_weight(FontWeight::SEMIBOLD).text_color(t.contrast).child("What happens?"))
+                        .child(div().font_weight(FontWeight::SEMIBOLD).text_color(t.contrast).child(fl!("app-instance-share-remove-user-modal-effects-label")))
                         .children(effects.into_iter().map(|effect| {
                             div()
                                 .flex()
@@ -2196,14 +2171,14 @@ impl Render for RemoveMemberModal {
                         .pt(px(4.))
                         .child(
                             Button::new("revoke-cancel")
-                                .label("Cancel")
+                                .label(fl!("sharing-invite-players-modal-cancel"))
                                 .icon("x")
                                 .kind(ButtonKind::Outlined(None))
                                 .on_click(|_, _, cx| close_modal(cx)),
                         )
                         .child(
                             Button::new("revoke-confirm")
-                                .label("Revoke access")
+                                .label(fl!("app-instance-share-remove-user-modal-header"))
                                 .icon("user-x")
                                 .kind(ButtonKind::Colored(ButtonColor::Orange))
                                 .on_click(move |_, _, cx| {
@@ -2301,7 +2276,7 @@ impl UnlinkModal {
                 ))
                 .child(div().flex().items_center().gap(px(8.)).child(match self.backup {
                     Backup::Idle | Backup::BackingUp => Button::new("unlink-backup")
-                        .label(if backing_up { "Creating backup..." } else { "Create backup" })
+                        .label(if backing_up { fl!("content-inline-backup-backing-up") } else { fl!("content-inline-backup-create-backup") })
                         .disabled(backing_up)
                         .when(backing_up, |b| b.custom(spinner("unlink-backup-spinner", px(20.), t.base)))
                         .when(!backing_up, |b| b.icon("plus"))
@@ -2315,16 +2290,16 @@ impl UnlinkModal {
                         .font_weight(FontWeight::MEDIUM)
                         .text_color(t.green)
                         .child(icon_sized("check-circle", px(20.), t.green))
-                        .child("Backup created successfully")
+                        .child(fl!("content-inline-backup-backup-complete"))
                         .into_any_element(),
                     Backup::Failed => div()
                         .text_size(px(14.))
                         .text_color(t.red)
-                        .child("Backup creation failed. You can still proceed.")
+                        .child(fl!("content-inline-backup-backup-failed"))
                         .into_any_element(),
                 }))
             })
-            .child(div().text_color(t.secondary).child("Hold Shift while clicking to skip confirmation."))
+            .child(div().text_color(t.secondary).child(fl!("content-inline-backup-shift-click-hint")))
             .into_any_element()
     }
 }
@@ -2333,7 +2308,7 @@ impl Render for UnlinkModal {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let tab = self.tab.clone();
         let backing_up = self.backup == Backup::BackingUp;
-        ModalFrame::new("Unlink modpack")
+        ModalFrame::new(fl!("content-confirm-unlink-header"))
             .width(px(500.))
             .child(
                 div()
@@ -2342,8 +2317,8 @@ impl Render for UnlinkModal {
                     .gap(px(24.))
                     .child(
                         Admonition::new(AdmonitionKind::Warning)
-                            .header("Sharing requires unlinking")
-                            .child("You must unlink this modpack to share your instance"),
+                            .header(fl!("app-instance-share-unlink-header"))
+                            .child(fl!("app-instance-share-unlink-body")),
                     )
                     .child(self.backup_creator(cx)),
             )
@@ -2354,14 +2329,14 @@ impl Render for UnlinkModal {
                     .gap(px(8.))
                     .child(
                         Button::new("unlink-cancel")
-                            .label("Cancel")
+                            .label(fl!("sharing-invite-players-modal-cancel"))
                             .icon("x")
                             .kind(ButtonKind::Outlined(None))
                             .on_click(|_, _, cx| close_modal(cx)),
                     )
                     .child(
                         Button::new("unlink-confirm")
-                            .label("Unlink")
+                            .label(fl!("content-confirm-unlink-unlink-button"))
                             .icon("unlink")
                             .kind(ButtonKind::Colored(ButtonColor::Orange))
                             .disabled(backing_up)

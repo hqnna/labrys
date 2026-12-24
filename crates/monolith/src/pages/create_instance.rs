@@ -121,17 +121,17 @@ pub struct CreateInstanceModal {
 impl CreateInstanceModal {
     fn new(stage: Stage, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let project_search =
-            cx.new(|cx| Combobox::new("", "Search mods, modpacks, and more...", cx).search_field());
-        let name = cx.new(|cx| TextInput::new("Enter instance name", cx));
-        let game_version_combo = cx.new(|cx| Combobox::new("Select game version", "Search game version...", cx));
+            cx.new(|cx| Combobox::new("", fl!("creation-flow-modal-project-search-placeholder"), cx).search_field());
+        let name = cx.new(|cx| TextInput::new(fl!("creation-flow-modal-custom-setup-name-placeholder"), cx));
+        let game_version_combo = cx.new(|cx| Combobox::new("Select game version", fl!("input-search-game-version-placeholder"), cx));
         let loader_version_combo =
-            cx.new(|cx| Combobox::new("Select loader version", "Search loader version...", cx));
-        let import_search = cx.new(|cx| TextInput::new("Search instance name", cx));
-        let launcher_path = cx.new(|cx| TextInput::new("Path to launcher...", cx));
+            cx.new(|cx| Combobox::new("Select loader version", fl!("creation-flow-modal-custom-setup-loader-version-search-placeholder"), cx));
+        let import_search = cx.new(|cx| TextInput::new(fl!("creation-flow-modal-import-instance-search-placeholder"), cx));
+        let launcher_path = cx.new(|cx| TextInput::new(fl!("creation-flow-modal-import-instance-launcher-path-placeholder"), cx));
 
         let weak = cx.entity().downgrade();
         game_version_combo.update(cx, |combo, cx| {
-            combo.set_no_options("Loading...", cx);
+            combo.set_no_options(fl!("label-loading"), cx);
             combo.set_footer(move |_, cx| {
                 let show = weak.upgrade().is_some_and(|m| m.read(cx).show_snapshots);
                 let weak = weak.clone();
@@ -234,7 +234,7 @@ impl CreateInstanceModal {
             params.push_str("&query=");
             params.extend(url::form_urlencoded::byte_serialize(query.as_bytes()));
         }
-        self.project_search.update(cx, |c, cx| c.set_no_options("Loading...", cx));
+        self.project_search.update(cx, |c, cx| c.set_no_options(fl!("label-loading"), cx));
         let task = crate::backend::run(async move { theseus::cache::get_search_results(&params, None).await });
         cx.spawn(async move |this, cx| {
             let result = task.await;
@@ -257,9 +257,9 @@ impl CreateInstanceModal {
                         let mut option = ComboOption::new(hit.project_id.clone(), hit.title.clone());
                         option.image = (!hit.icon_url.is_empty()).then(|| hit.icon_url.clone().into());
                         option.hover_suffix = Some(if modpack {
-                            ("Install modpack".into(), "download".into())
+                            (fl!("creation-flow-modal-project-search-install-modpack").into(), "download".into())
                         } else {
-                            ("Create instance".into(), "right-arrow".into())
+                            (fl!("creation-flow-modal-project-search-create-instance").into(), "right-arrow".into())
                         });
                         option
                     })
@@ -278,7 +278,7 @@ impl CreateInstanceModal {
                     .collect();
                 this.project_search.update(cx, |c, cx| {
                     c.set_options(options, cx);
-                    c.set_no_options("No results found", cx);
+                    c.set_no_options(fl!("label-no-results-found"), cx);
                 });
             });
         })
@@ -380,7 +380,7 @@ impl CreateInstanceModal {
             files: true,
             directories: false,
             multiple: false,
-            prompt: Some("Select icon".into()),
+            prompt: Some(fl!("instance-settings-tabs-general-edit-icon-select").into()),
         });
         cx.spawn_in(window, async move |this, cx| {
             let Ok(Ok(Some(paths))) = paths.await else { return };
@@ -500,7 +500,7 @@ impl CreateInstanceModal {
         self.game_version_combo.update(cx, |combo, cx| {
             combo.set_options(options.iter().map(|v| ComboOption::new(v.clone(), v.clone())).collect(), cx);
             combo.set_selected(selected, cx);
-            combo.set_no_options(if loading { "Loading..." } else { "No versions available" }, cx);
+            combo.set_no_options(if loading { fl!("label-loading") } else { fl!("label-no-versions-available") }, cx);
         });
         self.resolve_loader_versions(cx);
     }
@@ -575,7 +575,7 @@ impl CreateInstanceModal {
         self.loader_version_combo.update(cx, |combo, cx| {
             combo.set_options(options, cx);
             combo.set_selected(selected, cx);
-            combo.set_no_options("No versions available", cx);
+            combo.set_no_options(fl!("label-no-versions-available"), cx);
         });
         cx.notify();
     }
@@ -755,7 +755,7 @@ impl CreateInstanceModal {
             .flex()
             .flex_col()
             .gap(px(16.))
-            .child(div().text_size(px(16.)).line_height(px(19.5)).font_weight(FontWeight::SEMIBOLD).text_color(t.contrast).child("Already know what you want to play?"))
+            .child(div().text_size(px(16.)).line_height(px(19.5)).font_weight(FontWeight::SEMIBOLD).text_color(t.contrast).child(fl!("creation-flow-modal-project-known-project-prompt")))
             .child(self.project_search.clone())
             .child(
                 div()
@@ -763,10 +763,10 @@ impl CreateInstanceModal {
                     .items_center()
                     .gap(px(12.))
                     .child(div().flex_1().h(px(1.)).bg(t.surface_5))
-                    .child(div().text_size(px(14.)).line_height(px(17.)).text_color(t.secondary).child("or"))
+                    .child(div().text_size(px(14.)).line_height(px(17.)).text_color(t.secondary).child(fl!("label-or")))
                     .child(div().flex_1().h(px(1.)).bg(t.surface_5)),
             )
-            .child(div().text_size(px(16.)).line_height(px(19.5)).font_weight(FontWeight::SEMIBOLD).text_color(t.contrast).child("Choose instance type"))
+            .child(div().text_size(px(16.)).line_height(px(19.5)).font_weight(FontWeight::SEMIBOLD).text_color(t.contrast).child(fl!("creation-flow-modal-setup-type-title-instance")))
             .child(
                 div()
                     .flex()
@@ -776,8 +776,8 @@ impl CreateInstanceModal {
                         BigOptionButton::new(
                             "setup-custom",
                             "boxes",
-                            "Custom setup",
-                            "Start from scratch by picking a loader and game version.",
+                            fl!("creation-flow-modal-setup-type-option-custom-setup-title"),
+                            fl!("creation-flow-modal-setup-type-option-custom-setup-description"),
                         )
                         .disabled(busy)
                         .on_click(cx.listener(|this, _, _, cx| this.set_stage(Stage::Custom, cx))),
@@ -786,8 +786,8 @@ impl CreateInstanceModal {
                         BigOptionButton::new(
                             "setup-modpack",
                             "compass",
-                            "Start from a mod or modpack",
-                            "Choose a project and we\u{2019}ll use its latest version.",
+                            fl!("creation-flow-modal-setup-type-option-modpack-base-title"),
+                            fl!("creation-flow-modal-setup-type-option-modpack-base-description"),
                         )
                         .disabled(busy)
                         .on_click(|_, _, cx| {
@@ -799,8 +799,8 @@ impl CreateInstanceModal {
                         BigOptionButton::new(
                             "setup-upload",
                             "upload",
-                            "Upload a modpack",
-                            "Install a modpack from an .mrpack file on your device.",
+                            fl!("creation-flow-modal-setup-type-option-upload-modpack-title"),
+                            fl!("creation-flow-modal-setup-type-option-upload-modpack-description"),
                         )
                         .disabled(busy)
                         .on_click(cx.listener(|this, _, window, cx| this.upload_modpack(window, cx))),
@@ -809,8 +809,8 @@ impl CreateInstanceModal {
                         BigOptionButton::new(
                             "setup-import",
                             "box-import",
-                            "Import instance",
-                            "Import an instance from Prism, CurseForge, or similar.",
+                            fl!("creation-flow-modal-setup-type-option-import-instance-title"),
+                            fl!("creation-flow-modal-setup-type-option-import-instance-description"),
                         )
                         .disabled(busy)
                         .on_click(cx.listener(|this, _, _, cx| this.set_stage(Stage::Import, cx))),
@@ -821,10 +821,10 @@ impl CreateInstanceModal {
 
     fn render_custom(&mut self, cx: &mut Context<Self>) -> AnyElement {
         let t = cx.theme().clone();
-        let label = |text: &'static str| div().text_size(px(16.)).line_height(px(19.5)).font_weight(FontWeight::SEMIBOLD).text_color(t.contrast).child(text);
+        let label = |text: String| div().text_size(px(16.)).line_height(px(19.5)).font_weight(FontWeight::SEMIBOLD).text_color(t.contrast).child(text);
         let auto_name = self.auto_name(cx);
         self.name.update(cx, |input, _| {
-            input.set_placeholder(if auto_name.is_empty() { "Enter instance name".to_string() } else { auto_name });
+            input.set_placeholder(if auto_name.is_empty() { fl!("creation-flow-modal-custom-setup-name-placeholder").to_string() } else { auto_name });
         });
 
         let icon = Avatar::new(AvatarSource::from_icon(self.icon_path.as_deref()), px(124.));
@@ -868,14 +868,14 @@ impl CreateInstanceModal {
                     .gap(px(6.))
                     .child(
                         Button::new("icon-upload")
-                            .label("Upload")
+                            .label(fl!("creation-flow-modal-custom-setup-icon-select"))
                             .icon("upload")
                             .kind(ButtonKind::Outlined(None))
                             .on_click(cx.listener(|this, _, window, cx| this.upload_icon(window, cx))),
                     )
                     .child(
                         Button::new("icon-randomize")
-                            .label("Randomize")
+                            .label(fl!("creation-flow-modal-custom-setup-icon-randomize"))
                             .icon(if self.randomizing { "spinner" } else { "refresh-cw" })
                             .kind(ButtonKind::Outlined(None))
                             .disabled(self.randomizing)
@@ -883,7 +883,7 @@ impl CreateInstanceModal {
                     )
                     .child(
                         Button::new("icon-customize")
-                            .label("Customize")
+                            .label(fl!("creation-flow-modal-custom-setup-icon-customize"))
                             .icon("palette")
                             .kind(ButtonKind::Outlined(None))
                             .on_click(cx.listener(|this, _, _, cx| this.customize_icon(cx))),
@@ -901,9 +901,9 @@ impl CreateInstanceModal {
             .flex_col()
             .gap(px(24.))
             .child(icon_picker)
-            .child(div().flex().flex_col().gap(px(8.)).child(label("Name")).child(InputFrame::new(&self.name).clearable(false)))
+            .child(div().flex().flex_col().gap(px(8.)).child(label(fl!("creation-flow-modal-custom-setup-name-label"))).child(InputFrame::new(&self.name).clearable(false)))
             .child(
-                div().flex().flex_col().items_start().gap(px(8.)).child(label("Loader")).child(
+                div().flex().flex_col().items_start().gap(px(8.)).child(label(fl!("creation-flow-modal-custom-setup-loader-label"))).child(
                     SegmentedControl::new("loader", loaders, Some(self.loader)).on_select(move |index, _, cx| {
                         let _ = weak.update(cx, |this, cx| {
                             this.loader = index;
@@ -919,7 +919,7 @@ impl CreateInstanceModal {
                     .flex()
                     .flex_col()
                     .gap(px(8.))
-                    .child(label("Game version"))
+                    .child(label(fl!("label-game-version")))
                     .child(div().max_w(px(288.)).child(self.game_version_combo.clone())),
             )
             .when(show_loader_version, |el| {
@@ -929,11 +929,11 @@ impl CreateInstanceModal {
                         .flex_col()
                         .gap(px(8.))
                         .items_start()
-                        .child(label("Loader version"))
+                        .child(label(fl!("creation-flow-modal-custom-setup-loader-version-label")))
                         .child(
                             SegmentedControl::new(
                                 "loader-version-type",
-                                vec!["Stable".into(), "Latest".into(), "Other".into()],
+                                vec![fl!("creation-flow-modal-custom-setup-loader-version-type-stable").into(), fl!("creation-flow-modal-custom-setup-loader-version-type-latest").into(), fl!("creation-flow-modal-custom-setup-loader-version-type-other").into()],
                                 Some(self.loader_version_type),
                             )
                             .disabled_items(if no_stable { vec![0] } else { Vec::new() }, "No such versions available")
@@ -962,11 +962,11 @@ impl CreateInstanceModal {
             .items_center()
             .justify_between()
             .h(px(24.))
-            .child(div().text_size(px(16.)).line_height(px(19.5)).font_weight(FontWeight::SEMIBOLD).text_color(t.contrast).child("Launcher instances"))
+            .child(div().text_size(px(16.)).line_height(px(19.5)).font_weight(FontWeight::SEMIBOLD).text_color(t.contrast).child(fl!("creation-flow-modal-import-instance-launcher-instances-title")))
             .child(
                 div().when(total == 0, |el| el.invisible()).child(
                     Button::new("import-clear")
-                        .label("Clear all")
+                        .label(fl!("button-clear-all"))
                         .kind(ButtonKind::Quiet(None))
                         .size(ButtonSize::Xs)
                         .on_click(cx.listener(|this, _, _, cx| {
@@ -987,7 +987,7 @@ impl CreateInstanceModal {
                         .py(px(32.))
                         .text_size(px(14.))
                         .text_color(t.secondary)
-                        .child("Detecting launcher instances..."),
+                        .child(fl!("creation-flow-modal-import-instance-detecting-launcher-instances")),
                 )
                 .into_any_element();
         }
@@ -1117,13 +1117,13 @@ impl CreateInstanceModal {
                     .child(div().flex_1().child(InputFrame::new(&self.launcher_path)))
                     .child(
                         Button::new("add-launcher")
-                            .label("Add")
+                            .label(fl!("creation-flow-modal-import-instance-action-add"))
                             .disabled(empty)
                             .on_click(cx.listener(|this, _, _, cx| this.add_launcher_path(cx))),
                     ),
             );
         } else {
-            body = body.child(Button::new("show-add-path").label("Add launcher path").full_width().on_click(
+            body = body.child(Button::new("show-add-path").label(fl!("creation-flow-modal-import-instance-launcher-path-add")).full_width().on_click(
                 cx.listener(|this, _, _, cx| {
                     this.show_add_path = true;
                     cx.notify();
@@ -1140,7 +1140,7 @@ impl CreateInstanceModal {
         let busy = self.busy;
         let back = |stage: Stage| {
             Button::new("stage-back")
-                .label("Back")
+                .label(fl!("button-back"))
                 .icon("left-arrow")
                 .kind(ButtonKind::Outlined(None))
                 .on_click(cx.listener(move |this, _, _, cx| this.set_stage(stage, cx)))
@@ -1154,7 +1154,7 @@ impl CreateInstanceModal {
                     row.child(back(Stage::SetupType))
                         .child(
                             Button::new("create-instance")
-                                .label("Create instance")
+                                .label(fl!("creation-flow-modal-project-search-create-instance"))
                                 .icon(if busy { "spinner" } else { "plus" })
                                 .kind(ButtonKind::Colored(ButtonColor::Brand))
                                 .disabled(busy || !ready)
@@ -1166,7 +1166,7 @@ impl CreateInstanceModal {
             Stage::Import => {
                 let count = self.selected_count();
                 let label = match count {
-                    0 => "Import".to_string(),
+                    0 => fl!("creation-flow-button-import").to_string(),
                     1 => "Import 1 instance".to_string(),
                     n => format!("Import {n} instances"),
                 };
@@ -1190,9 +1190,9 @@ impl CreateInstanceModal {
 impl Render for CreateInstanceModal {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let (title, body) = match self.stage {
-            Stage::SetupType => ("Create instance", self.render_setup_type(cx)),
-            Stage::Custom => ("Create instance", self.render_custom(cx)),
-            Stage::Import => ("Import instance", self.render_import(cx)),
+            Stage::SetupType => (fl!("creation-flow-modal-project-search-create-instance"), self.render_setup_type(cx)),
+            Stage::Custom => (fl!("creation-flow-modal-project-search-create-instance"), self.render_custom(cx)),
+            Stage::Import => (fl!("creation-flow-modal-setup-type-option-import-instance-title"), self.render_import(cx)),
         };
         let actions = self.render_actions(cx);
         let busy = self.busy && self.stage == Stage::SetupType;

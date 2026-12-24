@@ -8,7 +8,7 @@ use std::path::PathBuf;
 use gpui::{
     AnyElement, App, AppContext as _, ClipboardItem, Context, Entity, FontWeight, Hsla,
     InteractiveElement, IntoElement, ParentElement, PathPromptOptions, Render, SharedString,
-    Focusable as _, StatefulInteractiveElement, Styled, Subscription, Window, div, img, prelude::FluentBuilder as _, px,
+    Focusable as _, StatefulInteractiveElement, Styled, StyledImage as _, Subscription, Window, div, img, prelude::FluentBuilder as _, px,
 };
 use theseus::instance::GlobalSyncedOptions;
 use theseus::prelude::{JavaVersion, SandboxMode, Settings, Theme as ThemeSetting};
@@ -922,40 +922,179 @@ impl SettingsModal {
             .into_any_element()
     }
 
-    fn language(&mut self, cx: &mut Context<Self>) -> AnyElement {
+    /// `LanguageSettings` (`packages/ui/src/layouts/wrapped/settings/language-settings`).
+    fn language(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let t = cx.theme().clone();
-        div()
+        let search = window.use_keyed_state("language-search", cx, |_, cx| {
+            TextInput::new(fl!("settings-language-languages-search-field-placeholder"), cx)
+        });
+        let placeholder = fl!("settings-language-languages-search-field-placeholder");
+        search.update(cx, |input, _| input.set_placeholder(placeholder));
+        let query = search.read(cx).text().trim().to_string();
+        let active = self.settings.as_ref().map(|s| s.locale.clone()).unwrap_or_else(|| crate::i18n::current_code().to_string());
+        let platform = fl!("settings-language-platform-app");
+
+        struct Entry {
+            code: &'static str,
+            display_name: String,
+            translated_name: String,
+            coverage: u8,
+        }
+        let mut locales: Vec<Entry> = crate::i18n::available()
+            .iter()
+            .map(|code| {
+                let display_name = crate::i18n::native_name(code);
+                Entry {
+                    code: code.as_str(),
+                    translated_name: crate::i18n::translated_name(code).unwrap_or_else(|| display_name.clone()),
+                    display_name,
+                    coverage: crate::i18n::coverage(code),
+                }
+            })
+            .collect();
+        locales.sort_by_key(|l| std::cmp::Reverse(l.coverage));
+        let (category, shown): (String, Vec<&Entry>) = if query.is_empty() {
+            (fl!("settings-language-categories-default"), locales.iter().collect())
+        } else {
+            let mut scored: Vec<(f64, &Entry)> = locales
+                .iter()
+                .filter_map(|l| {
+                    std::iter::once(l.code)
+                        .chain([l.display_name.as_str(), l.translated_name.as_str()])
+                        .filter_map(|key| crate::i18n::fuzzy_score(&query, key))
+                        .min_by(|a, b| a.total_cmp(b))
+                        .map(|score| (score, l))
+                })
+                .collect();
+            scored.sort_by(|a, b| a.0.total_cmp(&b.0));
+            (fl!("settings-language-categories-search-result"), scored.into_iter().map(|(_, l)| l).collect())
+        };
+
+        let link = t.link;
+        let description = crate::i18n::rich_text(
+            "language-description",
+            crate::i18n::rich(&fl!("settings-language-description", platform = platform.clone())),
+            move |_| gpui::HighlightStyle { color: Some(link), ..Default::default() },
+            |_, _, cx| cx.open_url("https://translate.modrinth.com"),
+        );
+
+        let mut list = div()
             .flex()
             .flex_col()
-            .gap(px(16.))
-            .child(h2("Language", &t))
-            .child(description("Choose your preferred language for the app.", &t))
-            .child(div().font_weight(FontWeight::SEMIBOLD).text_color(t.contrast).child("Standard languages"))
-            .child(
+            .gap(px(4.))
+            .child(div().pt(px(12.)).pb(px(4.)).line_height(px(20.)).font_weight(FontWeight::SEMIBOLD).text_color(t.contrast).child(category));
+        if !query.is_empty() && shown.is_empty() {
+            list = list.child(
+                div().p(px(16.)).text_color(t.secondary).child(fl!("settings-language-languages-search-no-results")),
+            );
+        }
+        for entry in shown {
+            let checked = entry.code == active;
+            let code = entry.code;
+            let show_translated = entry.translated_name.to_lowercase() != entry.display_name.to_lowercase();
+            let region = match code {
+                "es-419" => Some("mx".to_string()),
+                "sr-CS" => Some("rs".to_string()),
+                _ => code.rsplit('-').next().filter(|r| r.len() == 2 && r.chars().all(|c| c.is_ascii_alphabetic())).map(str::to_lowercase),
+            };
+            list = list.child(
                 div()
+                    .id(SharedString::from(format!("language-{code}")))
                     .flex()
                     .items_center()
-                    .gap(px(8.))
-                    .h(px(38.))
+                    .justify_between()
+                    .gap(px(16.))
+                    .h(px(40.))
                     .px(px(8.))
-                    .rounded(px(12.))
+                    .rounded(px(14.))
                     .border_1()
-                    .border_color(t.brand)
-                    .bg(t.brand_highlight)
-                    .child(div().flex_1().font_weight(FontWeight::SEMIBOLD).text_color(t.contrast).child("English (United States)"))
-                    .child(div().text_size(px(14.)).text_color(t.secondary).child("100%"))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(t.contrast)
+                    .map(|el| {
+                        if checked {
+                            el.border_color(t.brand).bg(t.brand_highlight)
+                        } else {
+                            el.border_color(gpui::transparent_black()).cursor_pointer().hover(|s| s.bg(t.surface_3))
+                        }
+                    })
+                    .on_click(cx.listener(move |this, _, _, cx| this.set_locale(code, cx)))
                     .child(
+                        div()
+                            .flex()
+                            .flex_1()
+                            .min_w_0()
+                            .items_center()
+                            .gap(px(8.))
+                            .when_some(region, |el, region| {
+                                el.child(img(format!("https://flagcdn.com/{region}.svg")).w(px(24.)).h(px(16.)).flex_shrink_0().rounded(px(2.)).object_fit(gpui::ObjectFit::Cover))
+                            })
+                            .child(
+                                div()
+                                    .flex()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .items_baseline()
+                                    .gap(px(8.))
+                                    .overflow_hidden()
+                                    .child(div().truncate().text_size(px(16.)).child(entry.display_name.clone()))
+                                    .when(show_translated, |el| {
+                                        el.child(
+                                            div()
+                                                .truncate()
+                                                .text_size(px(14.))
+                                                .font_weight(FontWeight::NORMAL)
+                                                .text_color(t.secondary)
+                                                .child(entry.translated_name.clone()),
+                                        )
+                                    }),
+                            )
+                            .when_some(Some(entry.coverage), |el, percentage| {
+                                el.child(
+                                    div()
+                                        .id(SharedString::from(format!("language-coverage-{code}")))
+                                        .ml_auto()
+                                        .flex_shrink_0()
+                                        .text_size(px(14.))
+                                        .font_weight(FontWeight::NORMAL)
+                                        .text_color(t.secondary)
+                                        .tooltip_text(fl!("settings-language-coverage-app-tooltip", percentage = percentage))
+                                        .child(format!("{percentage}%")),
+                                )
+                            }),
+                    )
+                    .child(if checked {
                         div()
                             .flex()
                             .items_center()
                             .justify_center()
                             .size(px(24.))
+                            .flex_shrink_0()
                             .rounded_full()
                             .bg(t.brand)
-                            .child(icon_sized("check", px(16.), t.accent_contrast)),
-                    ),
+                            .child(icon_sized("check", px(16.), t.accent_contrast))
+                    } else {
+                        div().size(px(24.)).flex_shrink_0().rounded_full().border_1().border_color(t.surface_5)
+                    }),
+            );
+        }
+
+        div()
+            .flex()
+            .flex_col()
+            .child(h2(fl!("settings-language-title"), &t))
+            .child(
+                div().mt(px(8.)).mb(px(16.)).child(Admonition::new(AdmonitionKind::Warning).child(fl!("settings-language-warning", platform = platform))),
             )
+            .child(div().mb(px(16.)).text_size(px(16.)).line_height(px(20.)).text_color(t.secondary).child(description))
+            .child(div().flex().flex_col().gap(px(16.)).child(div().mb(px(-16.)).child(InputFrame::new(&search).icon("search"))).child(list))
             .into_any_element()
+    }
+
+    fn set_locale(&mut self, code: &'static str, cx: &mut Context<Self>) {
+        crate::i18n::set_locale(code, cx);
+        if self.settings.as_ref().is_some_and(|s| s.locale != code) {
+            self.update(|s| s.locale = code.to_string(), cx);
+        }
     }
 }
 
@@ -1628,7 +1767,7 @@ impl Render for SettingsModal {
             Tab::Appearance => self.appearance(cx),
             Tab::Features => self.features(cx),
             Tab::Behavior => self.behavior(cx),
-            Tab::Language => self.language(cx),
+            Tab::Language => self.language(window, cx),
             Tab::Profile => self.account_page(false, cx),
             Tab::Social => self.account_page(true, cx),
             Tab::Privacy => self.privacy(cx),
@@ -1642,9 +1781,33 @@ impl Render for SettingsModal {
         };
         let tabs = TABS
             .iter()
-            .map(|(tab, name, icon, category)| {
-                let tab_entry = ModalTab::new(*name, icon, *category);
-                if *tab == Tab::Sandboxing { tab_entry.badge("Beta") } else { tab_entry }
+            .map(|(tab, _, icon, _)| {
+                let name = match tab {
+                    Tab::Appearance => fl!("app-settings-tabs-appearance"),
+                    Tab::Features => fl!("app-settings-tabs-features"),
+                    Tab::Behavior => fl!("app-settings-tabs-behavior"),
+                    Tab::Language => fl!("app-settings-tabs-language"),
+                    Tab::Profile => fl!("settings-profile-navigation-title"),
+                    Tab::Social => fl!("settings-social-title"),
+                    Tab::Privacy => fl!("app-settings-tabs-privacy"),
+                    Tab::Sandboxing => fl!("app-settings-tabs-sandbox"),
+                    Tab::JavaMemory => fl!("app-settings-tabs-java-and-memory"),
+                    Tab::Window => fl!("app-settings-tabs-window"),
+                    Tab::LaunchHooks => fl!("app-settings-tabs-launch-hooks"),
+                    Tab::Syncing => fl!("app-settings-tabs-syncing"),
+                    Tab::Resources => fl!("app-settings-tabs-resources"),
+                    Tab::Troubleshooting => fl!("app-settings-tabs-troubleshooting"),
+                };
+                let category = match tab {
+                    Tab::Appearance | Tab::Features | Tab::Behavior | Tab::Language => fl!("settings-sidebar-label-display"),
+                    Tab::Profile | Tab::Social | Tab::Privacy => fl!("settings-sidebar-label-account"),
+                    Tab::Sandboxing | Tab::JavaMemory | Tab::Window | Tab::LaunchHooks | Tab::Syncing => {
+                        fl!("app-settings-sidebar-label-instance-defaults")
+                    }
+                    Tab::Resources | Tab::Troubleshooting => fl!("app-settings-sidebar-label-system"),
+                };
+                let tab_entry = ModalTab::new(name, icon, category);
+                if *tab == Tab::Sandboxing { tab_entry.badge(fl!("badge-beta")) } else { tab_entry }
             })
             .collect();
         let weak = cx.entity().downgrade();
@@ -1663,7 +1826,7 @@ impl Render for SettingsModal {
                     .child(format!("Monolith {}", env!("CARGO_PKG_VERSION")))
                     .child(std::env::consts::OS.chars().next().map(|c| c.to_uppercase().collect::<String>() + &std::env::consts::OS[1..]).unwrap_or_default()),
             );
-        TabbedModal::new("Settings", tabs, self.tab)
+        TabbedModal::new(fl!("label-settings"), tabs, self.tab)
             .on_select(move |index, _, cx| {
                 let _ = weak.update(cx, |this, cx| {
                     this.tab = index;

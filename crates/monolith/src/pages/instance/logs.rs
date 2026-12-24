@@ -27,13 +27,13 @@ enum Level {
 }
 
 impl Level {
-    fn label(self) -> &'static str {
+    fn label(self) -> String {
         match self {
-            Self::Error => "Error",
-            Self::Warn => "Warn",
-            Self::Info => "Info",
-            Self::Debug => "Debug",
-            Self::Trace => "Trace",
+            Self::Error => "Error".to_string(),
+            Self::Warn => "Warn".to_string(),
+            Self::Info => "Info".to_string(),
+            Self::Debug => "Debug".to_string(),
+            Self::Trace => "Trace".to_string(),
         }
     }
 }
@@ -353,7 +353,7 @@ impl LogsTab {
             .into_iter()
             .map(|level| {
                 let on = self.filters.contains(&level);
-                super::quick_filter(SharedString::from(format!("level-{}", level.label())), level.label(), None, on, cx)
+                super::quick_filter(SharedString::from(format!("level-{}", level.label())), &level.label(), None, on, cx)
                     .on_click(cx.listener(move |this, _, _, cx| {
                         if !this.filters.remove(&level) {
                             this.filters.insert(level);
@@ -373,7 +373,7 @@ impl LogsTab {
             .when(live && has_logs, |el| {
                 el.child(
                     Button::new("log-clear")
-                        .label("Clear")
+                        .label(fl!("button-clear"))
                         .icon("x")
                         .kind(ButtonKind::Quiet(None))
                         .size(ButtonSize::Lg)
@@ -386,7 +386,7 @@ impl LogsTab {
             })
             .when(!live, |el| {
                 let mut b = Button::new("log-delete")
-                    .label("Delete")
+                    .label(fl!("label-delete"))
                     .icon("trash")
                     .kind(ButtonKind::QuietFilled(ButtonColor::Red))
                     .size(ButtonSize::Lg)
@@ -412,7 +412,7 @@ impl LogsTab {
             })
             .child(
                 Button::new("log-expand")
-                    .label(if fullscreen { "Collapse" } else { "Expand" })
+                    .label(if fullscreen { fl!("console-actions-collapse") } else { fl!("console-actions-expand") })
                     .icon(if fullscreen { "contract" } else { "expand" })
                     .kind(ButtonKind::Quiet(None))
                     .size(ButtonSize::Lg)
@@ -636,14 +636,14 @@ impl Render for DeleteLogModal {
                     .p(px(8.))
                     .child(
                         Button::new("log-delete-cancel")
-                            .label("Cancel")
+                            .label(fl!("button-cancel"))
                             .icon("x")
                             .kind(ButtonKind::Outlined(None))
                             .on_click(|_, _, cx| close_modal(cx)),
                     )
                     .child(
                         Button::new("log-delete-confirm")
-                            .label("Delete")
+                            .label(fl!("label-delete"))
                             .icon("trash")
                             .kind(ButtonKind::Colored(ButtonColor::Red))
                             .on_click(cx.listener(|this, _, _, cx| {

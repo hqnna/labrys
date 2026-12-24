@@ -1,0 +1,682 @@
+## Monolith: Srpski (Latinica). Messages missing here fall back to en-US.
+## See locales/README.md for how to add or change a translation.
+
+language-name = Srpski (Latinica)
+app-action-bar-downloads = Instalacije
+app-action-bar-hide-downloads = Sakrij aktivna preuzimanja
+app-action-bar-hide-more-running-instances = Sakrij više pokrenutih instanca
+app-action-bar-install-copied-details = Kopirano
+app-action-bar-install-inspect-details = Ispitaj detalje
+app-action-bar-install-retry = Probaj ponovo
+app-action-bar-install-summary-app-closing = Otkazano zbog zatvaranja aplikacije
+app-action-bar-install-summary-bad-modpack-file = Nije moglo pročitati modpack
+app-action-bar-install-summary-canceled = Otkazano
+app-action-bar-install-summary-cleanup-incomplete = Čišćenje nije završeno
+app-action-bar-install-summary-content-download-failed = Nije bilo moguće instalirati datoteke
+app-action-bar-install-summary-corrupt-download = Preuzeta datoteka je oštećena
+app-action-bar-install-summary-could-not-save-files = Nije bilo moguće spremiti datoteke
+app-action-bar-install-summary-download-failed = Preuzimanje nije završeno
+app-action-bar-install-summary-instance-error = Nije moguće pripremiti instancu
+app-action-bar-install-summary-invalid-file-path = Put do datoteke nije ispravan
+app-action-bar-install-summary-invalid-modpack = Podaci modpaka su nevažeći
+app-action-bar-install-summary-invalid-modpack-files = Datoteke modpaka sadrže nevažeće metapodatke
+app-action-bar-install-summary-java-setup-failed = Podešavanje Jave nije moglo biti završeno
+app-action-bar-install-summary-loader-setup-failed = Podešavanje učitavača nije uspelo
+app-action-bar-install-summary-local-data-error = Nije bilo moguće ažurirati lokalne podatke
+app-action-bar-install-summary-minecraft-setup-failed = Podešavanje Minecrafta nije uspelo
+app-action-bar-install-summary-modrinth-unreachable = Nije bilo moguće povezati se sa Modrinth-om
+app-action-bar-install-summary-no-write-permission = Nema dozvole za pisanje
+app-action-bar-install-summary-pack-download-failed = Nije bilo moguće instalirati datoteku
+app-action-bar-install-summary-unexpected-error = Nešto je pošlo po zlu
+app-action-bar-install-unknown-instance = Nepoznata instanca
+app-action-bar-install-updating-shared-content = Ažuriranje deljenog sadržaja
+app-action-bar-make-primary-instance = Učini primarnom instancom
+app-action-bar-no-instances-running = Nema pokrenutih instanca
+app-action-bar-offline = Oflajn
+app-action-bar-primary-instance = Primarna instanca
+app-action-bar-show-downloads = Vidi aktivna preuzimanja
+app-action-bar-show-more-running-instances = Pokaži više pokrenutih instanca
+app-action-bar-stop-instance = Prekini instancu
+app-action-bar-update = Ažuiraj
+app-action-bar-view-instance = Vidi instancu
+app-action-bar-view-logs = Pregledaj dnevnike
+app-browse-add-to-an-instance = Dodaj u instancu
+app-browse-discover-servers = Otkrij servere
+app-browse-project-type-modpacks = Modpackovi
+app-browse-project-type-mods = Mod
+app-browse-project-type-resource-packs = Resurs paketi
+app-browse-project-type-servers = Serveri
+app-browse-project-type-shaders = Shaderi
+app-download-manager-active = Aktivno
+app-download-manager-attention = Potrebna je pažnja
+app-download-manager-paused = Pauzirano
+app-download-manager-shared-instance = Deljena instanca
+app-download-manager-tasks = Radnje
+app-export-modal-description-placeholder = Ukucaj opis modpacka...
+app-export-modal-export-button = Izvoz
+app-export-modal-header = Izvezi modpack
+app-export-modal-modpack-name-label = Ime modpacka
+app-home-jump-back-in-more-options = Više opcija
+app-home-jump-back-in-never-played = Nikada igrano
+app-install-phase-downloading_content = Instaliranje sadržaja
+app-install-phase-downloading_minecraft = Instaliranja Minecraft-a
+app-install-phase-downloading_pack_file = Instaliranje paket datoteke
+app-install-phase-extracting_overrides = Ekstrahovanje prečica
+app-install-phase-finalizing = Finaliziranje
+app-install-phase-preparing_instance = Na čekanju za instalaciju
+app-install-phase-preparing_java = Pripremanje Jave
+app-install-phase-reading_pack_manifest = Čitanje manifesta paketa
+app-install-phase-resolving_loader = Rešavanje učitavača
+app-install-phase-resolving_minecraft = Rešavanje Minecrafta
+app-install-phase-resolving_pack = Rešavanje sadržaja
+app-install-phase-rolling_back = Vraćanje
+app-install-phase-running_loader_processors = Pokret procesora za učitavanje
+app-instance-action-edit = Uredi
+app-instance-add-server-cancel = Otkaži
+app-instance-card-installing = Instaliranje...
+app-instance-modpack-already-installed-create = Napravi
+app-instance-modpack-already-installed-header = Modpack je već instaliran
+app-instance-modpack-already-installed-instance = Instanca
+app-instance-mods-freeze-content = Zamrzni verziju
+app-instance-mods-unfreeze-content = Odmrzni verziju
+app-instance-share-empty-description = Možeš dijeliti ovu instancu sa prijateljima!
+app-instance-share-empty-heading = Nema pozvanih prijatelja
+app-instance-share-empty-invite-friends-button = Pozovi prijatelje
+app-instance-share-locked-empty-description-prefix = Logiraj se kao
+app-instance-share-locked-empty-description-suffix = za pristup ove stranice.
+app-instance-share-locked-linked-account-fallback = povezan račun
+app-instance-share-locked-signed-out-heading = Nisi prijavljen
+app-instance-share-locked-wrong-account-heading = Krivi nalog
+app-instance-share-remove-user-modal-effect-access = Neće više primat ažuriranja za ovu instancu
+app-instance-share-remove-user-modal-effect-installed-copy = Instalirane kopije će ostat na njihovim uređajima
+app-instance-share-remove-user-modal-effect-invite-again = Možeš ih pozvat kasnije
+app-instance-share-remove-user-modal-effect-last-user = Ovo je zadnji korsnik, delenje će biti onemogućeno za ovu instancu
+app-instance-share-remove-user-modal-effects-label = Šta se desi?
+app-instance-share-remove-user-modal-header = Opozvi dostup
+app-instance-share-sign-in-button = Prijavi se
+app-instance-worlds-browse-servers = Pretraži servere
+app-instance-worlds-delete-world-modal-delete-button = Obriši svet
+app-instance-worlds-delete-world-modal-warning-body = Ovaj svet će biti trajno izbrisan iz ove instance. Ova radnja se ne može poništiti.
+app-instance-worlds-filter-vanilla = Vanila
+app-instance-worlds-remove-server-modal-remove-button = Ukloni server
+app-library-group-create-cancel = Otkaži
+app-library-group-instance-add = Dodaj
+app-library-instance-action-delete = Obriši
+app-library-instance-action-open-folder = Otvori folder
+app-library-instance-action-play = Igraj
+app-library-instance-action-stop = Zaustavi
+app-library-instance-installing = Instaliranje...
+app-library-instance-play = Igraj
+app-library-instance-repair = Popravi
+app-library-instance-stop = Zaustavi
+app-library-search-no-results-title = Nijedna instanca se ne podudara sa pretragom.
+app-library-sort-date-created = Datum kreiranja
+app-library-sort-date-modified = Datum izmene
+app-library-sort-game-version = Verzija igre
+app-library-sort-last-played = Poslednjem igranju
+app-library-sort-name = Imenu
+app-library-title = Biblioteka
+app-modal-install-to-play-install-button = Instaliraj
+app-project-install-button-already-installed = Ovaj projekat je već instaliran
+app-project-install-button-switch-version = Promeni verziju
+app-project-version-all-versions = Sve verzije
+app-project-version-download-in-browser = Preuzmi u pregledaču
+app-project-version-installing = Instaliranje
+app-settings-tabs-appearance = Izgled
+app-settings-tabs-language = Jezik
+app-settings-tabs-privacy = Privatnost
+app-skins-apply-button = Primeni
+app-skins-delete-button = Obriši skin
+app-skins-delete-modal-description = Ovim ćeš trajno obrisati izabrani skin. Ova radnja se ne može poništiti.
+app-skins-delete-modal-title = Da li si siguran da želiš da obrišeš ovaj skin?
+app-skins-dropped-file-error-title = Greška pri obradi datoteke
+app-skins-edit-button = Uredite skin
+app-skins-modal-add-skin-button = Dodaj skin
+app-skins-modal-add-title = Dodavanje skina
+app-skins-modal-cape-section = Ogrtač
+app-skins-modal-edit-title = Uređivanje skina
+app-skins-modal-make-edit-first-tooltip = Prvo napravi izmene na skinu!
+app-skins-modal-no-cape-tooltip = Bez ogrtača
+app-skins-modal-none-cape-option = Bez
+app-skins-modal-replace-texture-button = Zameni teksturu
+app-skins-modal-save-skin-button = Sačuvaj kožu
+app-skins-modal-saving-tooltip = Sačuvavanje...
+app-skins-modal-upload-skin-first-tooltip = Prvo otpremite skin!
+app-skins-previewing-badge = Pregled
+app-skins-rate-limit-title = Uspori!
+app-skins-reorder-error-title = Neuspešno preuređivanje skinova
+app-skins-section-saved-skins = Sačuvani skinovi
+app-skins-title = Selektor skina
+app-update-popup-changelog = Spisak promena
+app-world-world-item-not-played-yet = Još nije igrano
+app-world-world-item-offline = Oflajn
+browse-no-results = Nema rezultata za tvoju potragu!
+browse-offline = Upravo si oflajn. Poveži se na internet da pretražuješ Modrinth!
+browse-search-placeholder = Traži { $projectType }...
+button-back = Nazad
+button-cancel = Odustaj
+button-clear = Očisti
+button-close = Zatvori
+button-copy-filename = Kopiraj ime datoteke
+button-copy-full-path = Kopiraj kompletan put
+button-copy-link = Kopiraj link
+button-disable = Onemogući
+button-downloading = Instaliranje
+button-enable = Omogući
+button-extract = Raspakuj
+button-follow = Prati
+button-move = Pomeri
+button-next = Dalje
+button-open-in-browser = Ovtori u pregledaču
+button-open-in-folder = Ovtori u folderu
+button-open-in-modrinth = Otvori u Modrinthu
+button-refresh = Osveži
+button-repairing = Popravljanje...
+button-report = Prijavi
+button-show-file = Pokaži datoteku
+button-sign-out = Odjavi se
+button-switch-to-version = Promeni na verziju
+changelog-product-web = Platforma
+collection-widget-search-placeholder = Traži projekte
+console-actions-collapse = Zatvori
+console-actions-expand = Proširi
+content-card-frozen = Ovaj projekat je zaključan na svoju trenutnu verziju dok se ne odmrzne.
+content-confirm-unlink-header = Ukloni vezu za modpak
+content-confirm-unlink-unlink-button = Ukloni vezu
+content-diff-modal-game-version-updated = Verzija igre
+content-diff-modal-unknown-project = Nepoznato
+content-inline-backup-backing-up = Pravljenje backupa...
+content-inline-backup-backup-complete = Backup je uspešno napravljen
+content-inline-backup-backup-failed = Kreiranje backupa nije uspelo. Ipak možeš nastaviti.
+content-inline-backup-create-backup = Napravi backup
+content-inline-backup-shift-click-hint = Drži Shift dok klikneš da preskočis potvrdu.
+content-managed-card-provided-by = Obezbedio/la
+content-managed-card-settings = Podešavanja instaliacije
+content-managed-card-summary-no-provided-content = Nije naveden sadržaj
+content-managed-card-switch-version = Promeni verziju
+content-managed-card-updating = Aktualizacija je u toku...
+content-managed-card-view-content = Pogledaj sadržaj
+content-metadata-filter-environment = Okruženje
+content-metadata-filter-source-external = Eksterni
+content-metadata-filter-state = Status
+content-metadata-filter-state-disabled = Onemogućeno
+content-metadata-filter-state-enabled = Omogućeno
+content-metadata-filter-update-available = Dostupno jе ažuriranjе
+content-page-layout-additional-content = Dodatni sadržaj
+content-page-layout-empty-no-content-installed = Nije instaliran sadržaj
+content-page-layout-empty-no-extra-content-installed = Nije instaliran dodatni sadržaj
+content-page-layout-failed-to-load = Greška sa pokazivanjem sadržaja
+content-page-layout-no-content-found = Nema pronađenog sadržaja.
+content-page-layout-search-placeholder = Traži { $count } { $contentType }...
+content-page-layout-update-all = Ažuiraj sve
+content-selection-bar-all-already-disabled = Sav izabrani sadržaj je već onemogućen
+content-selection-bar-all-already-enabled = Sav izabrani sadržaj je već omogućen
+content-selection-bar-selected-count-simple = { $count } izabrano
+creation-flow-button-import = Uvedi
+creation-flow-modal-custom-setup-icon-customize = Prilagodite
+creation-flow-modal-custom-setup-icon-randomize = Nasumično
+creation-flow-modal-custom-setup-icon-select = Otpremi
+creation-flow-modal-custom-setup-loader-label = Učitavač
+creation-flow-modal-custom-setup-loader-version-label = Verzija učitavača
+creation-flow-modal-custom-setup-loader-version-placeholder = Izaberi verziju učitavača
+creation-flow-modal-custom-setup-loader-version-search-placeholder = Traži verziju učitavača...
+creation-flow-modal-custom-setup-loader-version-type-latest = Najnovija
+creation-flow-modal-custom-setup-loader-version-type-other = Druga
+creation-flow-modal-custom-setup-loader-version-type-stable = Stabilna
+creation-flow-modal-custom-setup-name-label = Ime
+creation-flow-modal-custom-setup-name-placeholder = Ukucaj ime instance
+creation-flow-modal-import-instance-action-add = Dodaj
+creation-flow-modal-import-instance-detecting-launcher-instances = Detekcija instanci pokretača...
+creation-flow-modal-import-instance-launcher-instances-title = Instance pokretača
+creation-flow-modal-import-instance-launcher-path-add = Dodaj put pokretača
+creation-flow-modal-import-instance-launcher-path-placeholder = Put do pokretača...
+creation-flow-modal-import-instance-search-placeholder = Traži ime instance
+creation-flow-modal-project-known-project-prompt = Već znaš šta želiš da igraš?
+creation-flow-modal-project-search-create-instance = Kreiraj instancu
+creation-flow-modal-project-search-install-modpack = Instaliraj modpack
+creation-flow-modal-project-search-placeholder = Pretražite modove. modpack-ove i još mnoštvo toga...
+creation-flow-modal-setup-type-option-custom-setup-description = Počni od nule tako što izabereš pokretač i verziju igre.
+creation-flow-modal-setup-type-option-custom-setup-title = Prilagođeno podešavanje
+creation-flow-modal-setup-type-option-import-instance-description = Uvezi instancu iz Prism-a, CurseForge-a ili sličnog.
+creation-flow-modal-setup-type-option-import-instance-title = Uvozi instancu
+creation-flow-modal-setup-type-option-modpack-base-description = Izaberi projekat i mi ćemo koristiti njegovu poslednju verziju.
+creation-flow-modal-setup-type-option-modpack-base-title = Započni od moda ili modpacka
+creation-flow-modal-setup-type-option-upload-modpack-description = Preuzmi modpack iz .mrpack fajla koji se nalazi na tvom uređaju.
+creation-flow-modal-setup-type-option-upload-modpack-title = Otpremi modpack
+creation-flow-modal-setup-type-title-instance = Izaberi tip instance
+external-files-permissions-card-editor-proof-image-remove = Smakni sliku
+external-files-permissions-card-remove-group = Izbriši grupu
+files-conflict-modal-header = Raspakuj rezime
+files-conflict-modal-warning-header = Datoteke će biti prepisane
+files-create-modal-placeholder-directory = za primer moj-folder
+files-create-modal-placeholder-file = za primer config.yml
+files-delete-modal-header = Isbriši datoteku
+files-delete-modal-warning-file = Ova datoteka biće trajno izbrisana. Ova radnja se ne može opozvati.
+files-delete-modal-warning-folder = Ovaj folder i sav njegov sadržaj biće trajno izbrisani. Ova radnja se ne može opozvati.
+files-editor-failed-to-open-title = Otvaranje datoteke nije uspelo
+files-editor-find-in-file = Pronađi
+files-editor-find-next-match = Sledeći odgovor
+files-editor-find-no-results = Nema rezultata
+files-editor-find-previous-match = Prošli odgovor
+files-editor-find-toggle-replace = Prebaci zamenu
+files-editor-replace-all = Zameni sve
+files-editor-replace-in-file = Zameni
+files-editor-save-failed-title = Sačuvavanje nije uspelo
+files-image_viewer-load_failed = Učitavanje slike nije uspelo
+files-image_viewer-zoom_in = Uvećaj
+files-image_viewer-zoom_out = Umanji
+files-layout-empty-folder-description = Nema datoteka ili foldera.
+files-layout-empty-folder-title = Ovaj folder je prazan
+files-layout-error-message = Folder ne postoji.
+files-layout-error-title = Učitavanje datoteka nije uspelo
+files-layout-unsaved-changes = Imaš nesačuvane promene.
+files-move-modal-current-location = Trenutna lokacija
+files-move-modal-destination-path = Odredišni put
+files-move-modal-destination-placeholder = za primer /moj-folder
+files-navbar-back-to-home = Nazad na početnu stranicu
+files-navbar-find-in-file = Nađi u datoteki
+files-navbar-new-file = Nova datoteka
+files-navbar-new-folder = Novi folder
+files-navbar-search-files = Traži datoteke
+files-row-parent-folder = Nadređeni folder
+files-table-header-modified = Modifikovano
+files-table-header-name = Ime
+files-table-header-size = Veličina
+files-unsaved-changes-modal-discard = Odbaci
+files-unsaved-changes-modal-header = Nesačuvane promene
+files-validation-name-invalid-directory = Ime mora da sadrži samo alfanumeričke znakove, crtice, donje crte ili razmake.
+files-validation-name-invalid-file = Ime mora da sadrži samo alfanumeričke znakove, crtice, donje crte, tačke ili razmake.
+files-validation-name-required = Potrebno je ime.
+files-zip-url-modal-install-button = Instaliraj
+filter-bar-clear = Obriši
+filter-bar-search-placeholder = Pretraži...
+friends-action-add-friend = Dodaj prijatelja/prijateljicu
+friends-friend-cancel-request = Otkaži zahtev
+friends-friend-remove-friend = Ukloni prijatelja
+friends-friend-request-sent = Zahtev za prijateljstvo poslat
+friends-friend-view-profile = Pogledaj profil
+friends-heading = Prijatelji
+friends-search-friends-placeholder = Traži prijatelje...
+hosting-content-managed-content-modpack-header = Sadržaj modpacka
+image-viewer-close = Zatvori
+image-viewer-edit = Izmeni
+image-viewer-editor-colour = Boja
+image-viewer-editor-crop-reset = Resetuj sečenje
+image-viewer-editor-delete-selection = Obriši izabranu napomenu
+image-viewer-editor-eraser-area = Oblast
+image-viewer-editor-more-save-options = Više opcija za čuvanje
+image-viewer-editor-overwrite = Prebriši
+image-viewer-editor-redo = Vrati poništeno
+image-viewer-editor-save-as-new = Sačuvaj kopiju
+image-viewer-editor-size = Veličina
+image-viewer-editor-tool-text = Tekst
+image-viewer-editor-undo = Opozovi
+image-viewer-editor-zoom-fit = Podesiti
+image-viewer-editor-zoom-fit-workspace = Podesiti prema radnoj površini
+installation-settings-edit-installation-title = Podešavaj instalaciju
+installation-settings-edit-warning-instance = Ne preporučujemo uređivanje podešavanja instalacije nakon instaliranja sadržaja. Ako želiš da ih izmeniš, budi oprezan jer to može prouzrokovati probleme.
+installation-settings-repair-instance-description = Ponovo instalira zavisnosti Minecrafta i proverava da li ima oštećenja. Ovo može rešiti probleme ako se vaša igra ne pokreće zbog grešaka povezanih sa pokretačem.
+installation-settings-repair-instance-title = Popravi instancu
+instance-add-server-add-and-play = Dodaj i igraj
+instance-add-server-add-server = Dodaj server
+instance-add-server-resource-pack-disabled = Onemogućeno
+instance-add-server-resource-pack-enabled = Omogućeno
+instance-add-server-resource-pack-prompt = Upit
+instance-add-server-title = Dodaj server
+instance-edit-server-title = Izmeni server
+instance-edit-world-hide-from-home = Sakrij sa početne stranice
+instance-edit-world-name = Ime
+instance-edit-world-placeholder-name = Minecraft svet
+instance-edit-world-reset-icon = Resetiraj ikonu
+instance-edit-world-title = Promeni svet
+instance-files-save-as = Sačuvaj kao...
+instance-settings-tabs-general = Generalno
+instance-settings-tabs-general-delete = Izbriši instancu
+instance-settings-tabs-general-delete-description = Trajno briše instancu sa vašeg uređaja, uključujući vaše svetove, konfiguracije i sav instalirani sadržaj. Budi oprezan, jer kada jednom obrišeš instancu, ne postoji način da je oporaviš.
+instance-settings-tabs-general-deleting-button = Brisanje...
+instance-settings-tabs-general-duplicate-button = Dupliciraj
+instance-settings-tabs-general-duplicate-button-tooltip-installing = Nije moguće napraviti kopiju tokom instalacije.
+instance-settings-tabs-general-duplicate-instance-description = Pravi kopiju ove instance, uključujući svetove, konfiguracije, modove itd.
+instance-settings-tabs-general-edit-icon-select = Izaberi ikonu
+instance-settings-tabs-general-update-channel = Kanal ažuiranja
+instance-settings-tabs-general-update-channel-alpha = Alfa
+instance-settings-tabs-general-update-channel-alpha-description = Izdanja, beta i alfa verzije biće prikazane kao dostupna ažuriranja.
+instance-settings-tabs-general-update-channel-beta-description = Izdanja i beta verzije biće prikazane kao dostupna ažuriranja.
+instance-settings-tabs-general-update-channel-release = Izdanje
+instance-settings-tabs-general-update-channel-release-description = Samo izdanja će biti prikazana kao dostupna ažuriranja.
+instance-settings-tabs-hooks-post-exit = Poslje izlaza
+instance-settings-tabs-hooks-post-exit-description = Pokrenuto nakon zatvaranja igre.
+instance-settings-tabs-hooks-pre-launch = Pre lansiranje
+instance-settings-tabs-hooks-pre-launch-description = Pokrenuto pre nego što je instanca pokrenuta.
+instance-settings-tabs-hooks-wrapper = Omotač
+instance-settings-tabs-hooks-wrapper-description = Komanda omotača za pokretanje Minecrafta.
+instance-settings-tabs-installation = Instalacija
+instance-settings-tabs-java-enter-environment-variables = Unesi promenljive sredine...
+instance-settings-tabs-window-fullscreen-description = Napravite da se igra pokrene preko celog ekrana prilikom pokretanja (koristeći options.txt).
+instance-worlds-a_minecraft_server = Minecraft server
+instance-worlds-cant_connect = Ne može se povezati sa serverom
+instance-worlds-copy_address = Kopiraj adresu
+instance-worlds-create_shortcut = Kreiraj prečicu
+instance-worlds-game_mode-adventure = Avanturistički režim
+instance-worlds-game_mode-creative = Kreativni režim
+instance-worlds-game_mode-spectator = Režim gledaoca
+instance-worlds-game_mode-survival = Režim preživljavanja
+instance-worlds-hardcore = Hardcore mod
+instance-worlds-world_in_use = Svetovi je korišten
+instances-content-install-existing-tab = Postojeća instanca
+instances-content-install-game-version-placeholder = Izaberi verziju igre
+instances-content-install-header = Instaliraj projekat
+instances-content-install-hide-unavailable = Sakriji nedostupno
+instances-content-install-install-button = Instaliraj
+instances-content-install-installed-badge = Instalirano
+instances-content-install-instance-type = Tip instance
+instances-content-install-loader-label = Učitavač
+instances-content-install-name-label = Ime
+instances-content-install-new-tab = Nova instancu
+instances-content-install-no-instances = Nema pronađenih kompatibilnih instanca
+instances-content-install-search-placeholder = Pretraži instancu
+instances-content-install-show-unavailable = Prikaži nedostupno
+instances-managed-content-modal-disabled = Isključeno
+instances-managed-content-modal-empty-description = Ovaj izvor ne sadrži sadržaj kojim se upravlja.
+instances-managed-content-modal-empty-title = Sadržaj nije pronađen
+instances-managed-content-modal-enabled = Uključeno
+instances-managed-content-modal-loading = Učitavanje sadržaja...
+instances-managed-content-modal-no-results = Nijedan projekat ne odgovara vašoj pretrazi.
+instances-updater-modal-badge-current = Upravo
+instances-updater-modal-badge-incompatible = Nekompatibilno
+instances-updater-modal-header = Ažuriraj verziju
+instances-updater-modal-header-modpack = Promeni verziju modpacka
+instances-updater-modal-header-switch = Promeni verziju
+instances-updater-modal-hide-incompatible = Sakrij nekompatibilne
+instances-updater-modal-incompatibility-warning = Ova verzija nije označena kao kompatibilna sa ovom instancom. Zavisnosti se neće automatski instalirati.
+instances-updater-modal-incompatibility-warning-header = Izaberi verziju
+instances-updater-modal-install-anyway = Svejedno instaliraj
+instances-updater-modal-loading-changelog = Učitavanje spisak promena...
+instances-updater-modal-loading-versions = Učitavanje verzija...
+instances-updater-modal-no-changelog = Za ovu verziju nije naveden spisak promena.
+instances-updater-modal-no-versions = Nema pronađenih verzija
+instances-updater-modal-search-placeholder = Traži verziju...
+instances-updater-modal-select-version = Izaberi verziju da bi vidio njen spisak promena
+instances-updater-modal-show-incompatible = Pokaži nekompatibilne
+instances-updater-modal-warning-app = Ažuriranje može da pokvari tvoju instancu. Prvo pregledaj spisak promena verzije i napravi rezervnu kopiju.
+label-delete = Izbriši
+label-details = Detalji
+label-discover-content = Istraži sadržaj
+label-download-failed = Instalacija nije uspela
+label-extract-failed = Neuspešno raspakovanje
+label-game-version = Verzija igre
+label-installation-info = Informacija instaliacije
+label-loading = Učitavanje...
+label-or = ili
+label-platform = Platforma
+label-settings = Podešavanja
+label-upload-failed = Postavljanje neuspešno
+label-validating = Potvrđivanje
+label-version = Verzija
+locale-cs-CZ = Češki
+locale-da-DK = Danski
+locale-de-CH = Nemački (Švajcarska)
+locale-de-DE = Nemački (Nemačka)
+locale-en-US = Engleski (Sjedinjene Američke Države)
+locale-es-419 = Španski (Latinska Amerika)
+locale-es-ES = Španski (Španija)
+locale-fi-FI = Finski
+locale-fil-PH = Filipinski
+locale-fr-FR = Francuski
+locale-he-IL = Hebrejski
+locale-hu-HU = Mađarski
+locale-id-ID = Indonezijski
+locale-it-IT = Italijanski (Italija)
+locale-ja-JP = Japanski
+locale-ko-KR = Korejski
+locale-ms-MY = Malajski
+locale-nl-NL = Holandski
+locale-no-NO = Norveški Bukmol
+locale-pl-PL = Poljski
+locale-pt-BR = Portugalski (Brazil)
+locale-pt-PT = Portugalski (Portugal)
+locale-ro-RO = Rumunski
+locale-ru-RU = Ruski
+locale-sr-CS = Srpski (Latinski)
+locale-sv-SE = Švedski
+locale-th-TH = Tajski
+locale-tr-TR = Turski
+locale-uk-UA = Ukrajinski
+locale-vi-VN = Vijetnamski
+locale-zh-CN = Kineski (Pojednostavljeno)
+locale-zh-TW = Kineski (Tradicionalni)
+minecraft-account-add-account = Dodaj račun
+minecraft-account-label = Minecraft račun
+minecraft-account-not-signed-in = Nisi prijavljen
+minecraft-account-remove-account = Uklonite račun
+minecraft-account-sign-in = Prijavi se na Minecraft
+notifications-close = Zatvori
+omorphia-component-badge-label-listed = Javan
+omorphia-component-badge-label-private = Privatan
+omorphia-component-badge-label-rejected = Odbijen
+omorphia-component-badge-label-unlisted = Nenavedeno
+profile-bio-fallback-creator = Modrinth kreator.
+profile-bio-fallback-user = Modrinth korisnik.
+profile-block-user-admonition-title = Da li ste sigurni da želite blokirati ovog korisnika?
+profile-button-block = Blokiraj
+profile-button-create-collection = Napravi kolekciju
+profile-button-create-project = Napravi projekat
+profile-button-manage-projects = Upravljaj projektima
+profile-button-unblock = Deblokiraj
+profile-details-label-loading-github-profile = Učitavanje...
+profile-error-load-description = Korisnikova slika nije bila moguća da se učita.
+profile-error-not-found = Korisnik nije pronađen
+profile-label-badges = Bedževi
+profile-label-collection = Kolekcija
+profile-label-no-collections = Ovaj korisnik nema nijednu kolekciju!
+profile-label-no-collections-auth-description = Ti nemaš trenutno nijednu kolekciju.
+profile-label-no-projects = Ovaj korisnik nema nijedan projekat!
+profile-label-no-projects-auth-description = Ti trenutno nemaš nijedan projekat.
+profile-label-organizations = Organizacije
+profile-official-account = Zvanični Modrinth nalog
+project-about-compatibility-environments = Podržana okruženja
+project-about-compatibility-environments-client-and-server = Klijent i server
+project-about-compatibility-environments-client-side = Klijent
+project-about-compatibility-environments-dedicated-servers-only = Samo namenski serveri
+project-about-compatibility-environments-server-side = Server
+project-about-compatibility-environments-singleplayer = Samostalna igra
+project-about-compatibility-environments-singleplayer-only = Samo samostalna igra
+project-about-compatibility-game-minecraftJava = Minecraft: Java Edicija
+project-about-compatibility-platforms = Platforme
+project-about-creators-organization = Organizacija
+project-about-creators-owner = Vlasnik projekta
+project-about-creators-title = Kreatori
+project-about-details-created = Kreirano { $date }
+project-about-details-licensed = Licencirano { $license }
+project-about-details-published = Objavljeno { $date }
+project-about-details-updated = Ažurirano { $date }
+project-about-links-discord = Pridruži se Discord serveru
+project-about-links-donate-bmac = Kupi mi kafu
+project-about-links-donate-generic = Doniraj
+project-about-links-donate-github = Sponzor na GitHubu
+project-about-links-donate-kofi = Doniraj na Ko-fi
+project-about-links-donate-patreon = Doniraj na Patreonu
+project-about-links-donate-paypal = Doniraj na PayPalu
+project-about-links-issues = Prijavi probleme
+project-about-links-site = Posjeti veb stranicu
+project-about-links-source = Vidi izvor
+project-about-links-store = Poseti stranicu prodavnice
+project-about-links-title = Linkovi
+project-about-links-wiki = Posjeti viki
+project-about-tags-title = Oznake
+project-card-environment-client = Klijent
+project-card-environment-client-and-server = Klijent i server
+project-card-environment-client-or-server = Klijent ili server
+project-card-environment-dedicated-server = Dedikovan server
+project-download-count-tooltip =
+    { $count } { $count ->
+         [one] preuzimanje
+        *[other] preuzimanja
+    }
+project-environment-client-only-title = Samo klijent
+project-environment-singleplayer-only-title = Samo samostalna igra
+project-follower-count-tooltip =
+    { $count } { $count ->
+         [one] pratilac
+        *[other] pratioca
+    }
+project-license-error = Tekst licence nije mogao biti preuzet.
+project-license-loading = Učitavnje teksta licence...
+project-license-title = Licenca
+project-online-player-count = { $count } onlajn
+project-settings-disclosures-telemetry-consent-always-active = Uvek aktivno
+project-settings-disclosures-telemetry-consent-opt-in = Omogući
+project-settings-disclosures-telemetry-consent-opt-out = Odustati
+project-settings-environment-server_only-title = Samo server
+project-type-all = Sve
+project-type-collection-plural = Kolekcije
+project-type-datapack-capital =
+    { $count ->
+         [one] Data pack
+        *[other] Data packovi
+    }
+project-type-datapack-category = Data packovi
+project-type-datapack-lowercase =
+    { $count ->
+         [one] data pack
+        *[other] data packovi
+    }
+project-type-mod-capital =
+    { $count ->
+         [one] Mod
+        *[other] Modovi
+    }
+project-type-mod-category = Modovi
+project-type-mod-lowercase =
+    { $count ->
+         [one] mod
+        *[other] modovi
+    }
+project-type-modpack-capital =
+    { $count ->
+         [one] Modpack
+        *[other] Modpackovi
+    }
+project-type-modpack-category = Modpackovi
+project-type-modpack-lowercase =
+    { $count ->
+         [one] modpack
+        *[other] modpackovi
+    }
+project-type-plugin-capital =
+    { $count ->
+         [one] Plugin
+        *[other] Plugini
+    }
+project-type-plugin-category = Plugini
+project-type-plugin-lowercase =
+    { $count ->
+         [one] plugin
+        *[other] plugini
+    }
+project-type-project-capital =
+    { $count ->
+         [one] Projekat
+         [few] Projekta
+        *[other] Projekata
+    }
+project-type-project-category = Projekti
+project-type-project-lowercase =
+    { $count ->
+         [one] projekat
+         [few] projekta
+        *[other] projekata
+    }
+project-type-resourcepack-capital =
+    { $count ->
+         [one] Resurs paket
+        *[other] Resurs paketi
+    }
+project-type-resourcepack-category = Resurs paketi
+project-type-resourcepack-lowercase =
+    { $count ->
+         [one] resurs paket
+        *[other] resurs paketi
+    }
+project-type-server-capital =
+    { $count ->
+         [one] { $count } server
+        *[other] { $count } servera
+    }
+project-type-server-category = Serveri
+project-type-server-lowercase =
+    { $count ->
+         [one] { $count } server
+        *[other] { $count } servera
+    }
+project-type-shader-capital =
+    { $count ->
+         [one] Shader
+        *[other] Shaderi
+    }
+project-type-shader-category = Shaderi
+project-type-shader-lowercase =
+    { $count ->
+         [one] shader
+        *[other] shaderi
+    }
+project-versions-filter-channel = Kanal
+search-filter-locked-instance = Obezbeđeno od instance
+search-filter-locked-instance-game-version-title = Verzija igre je obezbeđena od instance
+search-filter-locked-instance-loader-title = Učitavač je obezbeđen od instance
+search-filter-locked-instance-sync = Sinhroniziraj sa instancom
+search-filter-option-search-placeholder = Pretraži...
+search-filter_type-advanced-disclosure-telemetry = Telementarija
+search-filter_type-compatible_dependency_project_ids = Zavisi od
+search-filter_type-environment = Okruže
+search-filter_type-environment-client = Klijent
+search-filter_type-game_version = Verzija igre
+search-filter_type-included_content = Uključeni sadržaji
+search-filter_type-mod_loader = Učitavač
+servers-listing-copy-id-label = Kopiraj ID
+servers-manage-handle-error-title = Došlo je do greške
+settings-language-categories-default = Standardni jezici
+settings-language-categories-search-result = Rezultati pretrage
+settings-language-description = Izaberi željeni jezik za { $platform }. Prevode doprinose volonteri <crowdin-link>na Crowdin-u</crowdin-link>.
+settings-language-languages-search-field-placeholder = Pretraži jezik...
+settings-language-languages-search-no-results = Nijedan jezik ne odgovara tvojoj pretrazi.
+settings-language-platform-app = aplikacija
+settings-language-title = Jezik
+settings-language-warning = Promena jezika { $platform } može dovesti do toga da se neki sadržaj prikaže na engleskom jeziku ako prevod nije dostupan. { $platform } još uvek nije u potpunosti prevedena, tako da neki sadržaj može ostati na engleskom jeziku za određene jezike.
+time-frame-picker-clear-range = Obriši
+user-profile-badge-alpha-about-1 = Ovaj koristnik je tu od Modrinth Alfa, koji je završio u novembru 2020.
+user-profile-badge-beta-about-1 = Ovaj koristnik je tu od Modrinth Beta, koji je završio u februaru 2022.
+user-profile-badge-beta-link = Klikni da pročitaš o pokretu Modrinth Bete.
+user-profile-badge-early-datapack-adopter-about-1 = Ovaj koristnik nam je pomogao sa testiranjem data packe na Modrinthu pre nego što smo ih lansirali u januaru 2023.
+user-profile-badge-early-modpack-adopter-about-1 = Ovaj koristnik nam je pomogao sa testiranjem modpacka na Modrinthu pre nego što smo ih lansirali u maju 2022.
+user-profile-badge-early-plugin-adopter-about-1 = Ovaj koristnik nam je pomogao sa testiranjem projekate plugina na Modrinthu pre nego što smo ih lansirali u august 2022.
+user-profile-badge-early-resourcepack-adopter-about-1 = Ovaj koristnik nam je pomogao sa testiranjem resurs paketa na Modrinthu pre nego što smo ih lansirali u augustu 2022.
+user-profile-badge-early-shader-adopter-about-1 = Ovaj koristnik nam je pomogao sa testiranjem shader packe na Modrinthu pre nego što smo ih lansirali u januaru 2023.
+user-profile-badge-moderator-about-1 = Ovaj koristnik radi za Modrinth kao moderator sadržaja.
+user-profile-badge-moderator-about-2 = Moderatori sadržaja na Modrinthu pregledaju projekate, obrađuju izveštaje, i pomože u održavanju bezbednosti Modrintha.
+user-profile-badge-pride-about-1 = Ovaj koristnik je učestvovao u barem jednoj od Modrinthovih akcija prikupljanja sredstava za LGBT+ zajednicu povodom ponosa.
+user-profile-badge-pride-link = Klikni da posjetiš našu najnoviju akciju prikupljanja sredstava za ponos.
+user-profile-badge-staff-about-1 = Ovaj korstnik radi za Modrinth.
+version-content-name = Ime
+version-content-version = Verzija
+version-file-type-optional-resource-pack = Opcionalni paket resursa
+version-file-type-required-resource-pack = Potreban paket resursa
+version-section-changes = Promene
+version-section-compatibility = Kompatibilnost
+version-section-content = Sadržaji
+version-section-content-search-placeholder = Traži sadržaje...
+version-section-dependencies-any-compatible-version = Bilokoja kompatibilna verzija
+version-section-dependencies-any-version = Bilokoja verzija
+version-section-dependencies-unavailable-version = Nedostupna verzija
+version-section-dependencies-unavailable-version-description = Ova verzija je možda obrisana ili je pregledaju moderatori.
+version-section-dependencies-unavailable-version-description-required = Potrebna verzija je možda obrisana ili je pregledaju moderatori.
+version-section-included-content = Uključeni sadržaji
+version-section-known-incompatibilities = Poznate nekompatibilnosti
+version-section-no-changes = Nema spiska promena.
+version-section-no-modpack-mod-loader = Bez učitavača modova
+version-section-optional-dependencies = Opcionalne zavisnosti
+version-section-required-content = Potreban sadržaj
+version-section-supplementary-resources = Dodatni resursi
+version-supplementary-resources-file = Datoteka
+version-supplementary-resources-size = Veličina
+version-supplementary-resources-type = Tip

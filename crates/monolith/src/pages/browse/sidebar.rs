@@ -69,7 +69,7 @@ fn section(id: &str, title: &str, clearable: bool, action: Option<AnyElement>, b
                             .cursor_pointer()
                             .hover(|s| s.text_color(t.contrast))
                             .on_click(cx.listener(move |this, _, _, cx| this.clear_section(&kind, cx)))
-                            .child("Clear"),
+                            .child(fl!("filter-bar-clear")),
                     )
                 }),
         )
@@ -163,7 +163,7 @@ fn filter_chip(
                     .text_color(if state == ChipState::Off { t.secondary } else { fg })
                     .rounded_r(px(7.))
                     .hover(|s| s.bg(t.surface_4).text_color(t.red))
-                    .tooltip_text(format!("Exclude {}", option.label))
+                    .tooltip_text(fl!("browse-filters-exclude", option = option.label.clone()))
                     .child(icon_sized("ban", px(16.), if state == ChipState::Off { t.secondary } else { fg }))
                     .on_click(cx.listener(move |this, _, _, cx| this.toggle_option(&k2, &o2, true, cx))),
             )
@@ -235,7 +235,7 @@ fn chips(page: &BrowsePage, kind: &FilterType, t: &Theme, cx: &mut Context<Brows
     }
     if collapsible {
         let id = kind.id.clone();
-        let label = if expanded { "Show less".to_string() } else { format!("{} more", hidden.len()) };
+        let label = if expanded { fl!("button-show-less") } else { fl!("button-show-more-count", count = hidden.len()) };
         children.push(
             toggle_button(SharedString::from(format!("more-{}", kind.id)), label, t)
                 .on_click(cx.listener(move |this, _, _, cx| {
@@ -288,11 +288,11 @@ fn locked(page: &BrowsePage, kind: &FilterType, t: &Theme, cx: &mut Context<Brow
         .map(|p| kind.option(&p.option).map(|o| o.label.clone()).unwrap_or(p.option))
         .collect();
     let tooltip = if kind.id == "game_version" {
-        "Game version is provided by the instance"
+        fl!("search-filter-locked-instance-game-version-title")
     } else if kind.is_loader() {
-        "Loader is provided by the instance"
+        fl!("search-filter-locked-instance-loader-title")
     } else {
-        "Provided by the instance"
+        fl!("search-filter-locked-instance")
     };
     let id = kind.id.clone();
     div()
@@ -315,7 +315,7 @@ fn locked(page: &BrowsePage, kind: &FilterType, t: &Theme, cx: &mut Context<Brow
                 .text_size(px(14.))
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(t.brand)
-                .tooltip_text(tooltip)
+                .tooltip_text(tooltip.clone())
                 .child(icon_sized("lock", px(16.), t.brand))
                 .child(label)
         }))
@@ -323,7 +323,7 @@ fn locked(page: &BrowsePage, kind: &FilterType, t: &Theme, cx: &mut Context<Brow
             toggle_button(SharedString::from(format!("unlock-{}", kind.id)), String::new(), t)
                 .gap(px(4.))
                 .child(icon_sized("lock-open", px(16.), t.secondary))
-                .child("Unlock")
+                .child(fl!("browse-filters-unlock"))
                 .on_click(cx.listener(move |this, _, _, cx| this.unlock(&id, cx))),
         )
         .into_any_element()
@@ -377,7 +377,7 @@ fn game_versions(page: &BrowsePage, kind: &FilterType, window: &mut Window, t: &
         .collect();
     if has_more && !expanded {
         cells.push(
-            toggle_button("gv-more".into(), "More".into(), t)
+            toggle_button("gv-more".into(), fl!("browse-filters-more").into(), t)
                 .w(cell_w)
                 .justify_center()
                 .on_click(cx.listener(|this, _, _, cx| {
@@ -417,7 +417,7 @@ fn game_versions(page: &BrowsePage, kind: &FilterType, window: &mut Window, t: &
                     .border_color(t.surface_5)
                     .bg(t.surface_4)
                     .when(matches.is_empty(), |el| {
-                        el.child(div().px(px(8.)).py(px(6.)).text_size(px(14.)).text_color(t.secondary).child("No results found"))
+                        el.child(div().px(px(8.)).py(px(6.)).text_size(px(14.)).text_color(t.secondary).child(fl!("label-no-results-found")))
                     })
                     .children(matches.iter().map(|option| {
                         let (k, o) = (kind_id.clone(), option.id.clone());
@@ -443,7 +443,7 @@ fn game_versions(page: &BrowsePage, kind: &FilterType, window: &mut Window, t: &
         .when(expanded, |el| {
             el.child(
                 div().child(
-                    toggle_button("gv-less".into(), "Show less".into(), t).on_click(cx.listener(|this, _, _, cx| {
+                    toggle_button("gv-less".into(), fl!("button-show-less").into(), t).on_click(cx.listener(|this, _, _, cx| {
                         this.versions_expanded = false;
                         cx.notify();
                     })),
@@ -534,7 +534,7 @@ fn dependency_picker(page: &BrowsePage, window: &mut Window, t: &Theme, cx: &mut
                 .child(Avatar::new(AvatarSource::from_icon(icon.as_deref()), px(24.)).radius(px(6.)))
                 .child(div().flex_1().min_w_0().truncate().child(name))
                 .child(
-                    Button::icon_button(SharedString::from(format!("dep-remove-{id}")), "x", "Remove")
+                    Button::icon_button(SharedString::from(format!("dep-remove-{id}")), "x", &fl!("app-synced-content-desync-remove"))
                         .kind(ButtonKind::Quiet(None))
                         .size(ButtonSize::Xs)
                         .on_click(cx.listener(move |this, _, _, cx| this.remove_dependency(&id, cx))),
@@ -699,7 +699,7 @@ fn section_for(page: &BrowsePage, kind: &FilterType, window: &mut Window, t: &Th
     };
     let action = overridden.then(|| {
         let id = kind.id.clone();
-        Button::icon_button(SharedString::from(format!("relock-{}", kind.id)), "refresh-cw", "Sync with instance")
+        Button::icon_button(SharedString::from(format!("relock-{}", kind.id)), "refresh-cw", &fl!("search-filter-locked-instance-sync"))
             .kind(ButtonKind::Quiet(None))
             .size(ButtonSize::Xs)
             .on_click(cx.listener(move |this, _, _, cx| this.relock(&id, cx)))
@@ -718,9 +718,9 @@ pub fn render(page: &mut BrowsePage, window: &mut Window, cx: &mut Context<Brows
     let advanced: Vec<&FilterType> = types.iter().filter(|k| k.advanced).collect();
 
     let toggle_label = if page.instance().is_some() {
-        Some("Hide installed content")
+        Some("Hide installed content".to_string())
     } else if page.project_type() == "modpack" {
-        Some("Hide already installed")
+        Some(fl!("app-browse-hide-installed-modpacks"))
     } else {
         None
     };
@@ -818,7 +818,7 @@ pub fn render(page: &mut BrowsePage, window: &mut Window, cx: &mut Context<Brows
                                     .text_size(px(14.))
                                     .text_color(t.secondary)
                                     .child(div().mt(px(2.)).child(icon_sized("info", px(16.), t.secondary)))
-                                    .child("Saved between browse sessions"),
+                                    .child(fl!("browse-advanced-filters-persistence-note")),
                             )
                         })
                         .child(section_body_nested(page, kind, &t, cx)),
@@ -851,7 +851,7 @@ pub fn render(page: &mut BrowsePage, window: &mut Window, cx: &mut Context<Brows
                                 .line_height(px(24.))
                                 .font_weight(FontWeight::SEMIBOLD)
                                 .text_color(t.contrast)
-                                .child("Advanced")
+                                .child(fl!("browse-filters-advanced"))
                                 .when(!open && included > 0, |el| el.child(badge(included, t.brand, t.brand_highlight)))
                                 .when(!open && excluded > 0, |el| el.child(badge(excluded, t.red, t.red_highlight))),
                         )

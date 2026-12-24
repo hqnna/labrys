@@ -51,12 +51,12 @@ fn type_icon(t: ProjectType) -> &'static str {
 /// `formatProjectTypeSentence`: "41 mods", "1 resource pack".
 fn count_label(t: ProjectType, n: u32, title: bool) -> String {
     let (one, many) = match t {
-        ProjectType::Mod => ("mod", "mods"),
-        ProjectType::ResourcePack => ("resource pack", "resource packs"),
-        ProjectType::DataPack => ("data pack", "data packs"),
-        ProjectType::ShaderPack => ("shader", "shaders"),
+        ProjectType::Mod => ("mod", "mods".to_string()),
+        ProjectType::ResourcePack => ("resource pack", fl!("instance-settings-tabs-synced-options-list-resource-packs")),
+        ProjectType::DataPack => ("data pack", fl!("instance-settings-tabs-synced-options-list-data-packs")),
+        ProjectType::ShaderPack => ("shader", "shaders".to_string()),
     };
-    let word = if n == 1 { one } else { many };
+    let word = if n == 1 { one.to_string() } else { many };
     let word = if title { word.split(' ').map(crate::ui::capitalize).collect::<Vec<_>>().join(" ") } else { word.to_string() };
     format!("{n} {word}")
 }
@@ -85,7 +85,7 @@ fn summary(counts: &HashMap<ProjectType, u32>, title: bool, t: &crate::theme::Th
         );
     }
     if first {
-        return div().font_weight(FontWeight::MEDIUM).text_color(t.secondary).child("No provided content").into_any_element();
+        return div().font_weight(FontWeight::MEDIUM).text_color(t.secondary).child(fl!("content-managed-card-summary-no-provided-content")).into_any_element();
     }
     row.into_any_element()
 }
@@ -149,7 +149,7 @@ pub fn card(
                                 .line_height(px(32.))
                                 .font_weight(FontWeight::SEMIBOLD)
                                 .text_color(t.contrast)
-                                .child("Modpack content"),
+                                .child(fl!("hosting-content-managed-content-modpack-header")),
                         )
                         .child(summary(&managed.counts, false, &t)),
                 ),
@@ -161,7 +161,7 @@ pub fn card(
                 .gap(px(8.))
                 .child(
                     Button::new("managed-view")
-                        .label("View content")
+                        .label(fl!("content-managed-card-view-content"))
                         .icon("eye")
                         .size(ButtonSize::Lg)
                         .disabled(updating)
@@ -172,10 +172,10 @@ pub fn card(
                         }),
                 )
                 .child(
-                    Button::icon_button("managed-settings", "wrench", "Installation settings")
+                    Button::icon_button("managed-settings", "wrench", &fl!("content-managed-card-settings"))
                         .kind(ButtonKind::Outlined(None))
                         .size(ButtonSize::Lg)
-                        .tooltip("Installation settings")
+                        .tooltip(fl!("content-managed-card-settings"))
                         .disabled(updating)
                         .on_click(move |_, _, cx| super::settings::open_installation(&settings_id, cx)),
                 ),
@@ -209,7 +209,7 @@ pub fn card(
                         .items_center()
                         .gap(px(6.))
                         .child(icon_sized("lock", px(20.), t.secondary))
-                        .child("Provided by")
+                        .child(fl!("content-managed-card-provided-by"))
                         .child(
                             div()
                                 .id("managed-provider")
@@ -255,7 +255,7 @@ pub fn card(
                                     .gap(px(8.))
                                     .whitespace_nowrap()
                                     .tooltip_text(
-                                        published.with_timezone(&chrono::Local).format("%B %-d, %Y at %-I:%M %p").to_string(),
+                                        crate::i18n::format_date(published, crate::i18n::DateStyle::LongWithTime),
                                     )
                                     .child(icon_sized("clock", px(20.), t.secondary))
                                     .child(format!("Updated {}", time_ago(published))),
@@ -266,7 +266,7 @@ pub fn card(
         .when(managed.info.version.is_some(), |el| {
             el.child(
                 Button::new("managed-switch")
-                    .label(if updating { "Updating..." } else { "Switch version" })
+                    .label(if updating { fl!("content-managed-card-updating") } else { fl!("content-managed-card-switch-version") })
                     .icon("arrow-left-right")
                     .kind(ButtonKind::Quiet(None))
                     .disabled(updating)
@@ -321,13 +321,13 @@ const ENVIRONMENT_OPTIONS: [(&str, &str); 4] = [
 ];
 
 impl FilterKey {
-    fn label(self) -> &'static str {
+    fn label(self) -> String {
         match self {
-            Self::Environment => "Environment",
-            Self::Category => "Category",
-            Self::State => "State",
-            Self::OpenSource => "Open source",
-            Self::External => "External",
+            Self::Environment => fl!("search-filter_type-environment"),
+            Self::Category => fl!("content-metadata-filter-category"),
+            Self::State => fl!("content-metadata-filter-state"),
+            Self::OpenSource => fl!("content-metadata-filter-open-source"),
+            Self::External => fl!("content-metadata-filter-source-external"),
         }
     }
 
@@ -371,9 +371,9 @@ impl FilterKey {
             }
             Self::State => {
                 if item.enabled {
-                    one("enabled", "Enabled")
+                    one("enabled", &fl!("instances-managed-content-modal-enabled"))
                 } else {
-                    one("disabled", "Disabled")
+                    one("disabled", &fl!("instances-managed-content-modal-disabled"))
                 }
             }
             Self::OpenSource => {
@@ -381,10 +381,10 @@ impl FilterKey {
                     let id = p.license.id.strip_suffix("-only").or(p.license.id.strip_suffix("-or-later")).unwrap_or(&p.license.id);
                     OPEN_SOURCE_LICENSES.contains(&id)
                 });
-                if open { one("open_source", "Open source") } else { Vec::new() }
+                if open { one("open_source", &fl!("content-metadata-filter-open-source")) } else { Vec::new() }
             }
             Self::External => {
-                if item.project.is_none() { one("external", "External") } else { Vec::new() }
+                if item.project.is_none() { one("external", &fl!("content-metadata-filter-source-external")) } else { Vec::new() }
             }
         }
     }
@@ -443,7 +443,7 @@ pub struct ManagedContentModal {
 impl ManagedContentModal {
     fn new(instance_id: String, managed: Managed, cx: &mut Context<Self>) -> Self {
         let active = TYPES.into_iter().find(|t| managed.counts.get(t).copied().unwrap_or(0) > 0).unwrap_or(ProjectType::Mod);
-        let search = cx.new(|cx| TextInput::new("Search projects", cx));
+        let search = cx.new(|cx| TextInput::new(fl!("collection-widget-search-placeholder"), cx));
         cx.subscribe(&search, |_, _, event: &InputEvent, cx| {
             if matches!(event, InputEvent::Changed) {
                 cx.notify();
@@ -767,7 +767,7 @@ impl ManagedContentModal {
             }
             if key.direct() {
                 let (value, _) = &options[0];
-                items.push(self.option_item(*key, value, key.label(), cx));
+                items.push(self.option_item(*key, value, &key.label(), cx));
             } else {
                 let submenu = options.iter().map(|(value, label)| self.option_item(*key, value, label, cx)).collect();
                 items.push(MenuItem::submenu(key.label(), submenu));
@@ -793,7 +793,7 @@ impl ManagedContentModal {
         if let (false, Some(project), Some(version)) = (item.locked, item.project.clone(), item.version.clone()) {
             let (instance, path, kind) = (self.instance_id.clone(), item.file_path.clone(), super::content::browse_type(item.project_type));
             items.push(
-                MenuItem::new("Switch version", move |_, cx| {
+                MenuItem::new(fl!("content-managed-card-switch-version"), move |_, cx| {
                     super::content::open_switch_version(instance.clone(), path.clone(), &project, kind, Some(version.id.clone()), cx)
                 })
                 .icon("arrow-left-right"),
@@ -801,7 +801,7 @@ impl ManagedContentModal {
         }
         let (id, path) = (self.instance_id.clone(), item.file_path.clone());
         items.push(
-            MenuItem::new("Show file", move |_, _| {
+            MenuItem::new(fl!("button-show-file"), move |_, _| {
                 let (id, path) = (id.clone(), path.clone());
                 let _ = crate::backend::run(async move {
                     let full = theseus::instance::get_mod_full_path(&id, &path).await?;
@@ -814,7 +814,7 @@ impl ManagedContentModal {
         if let Some(slug) = item.project.as_ref().and_then(|p| p.slug.clone()) {
             let kind = super::content::browse_type(item.project_type);
             items.push(
-                MenuItem::new("Copy link", move |_, cx| {
+                MenuItem::new(fl!("button-copy-link"), move |_, cx| {
                     cx.write_to_clipboard(ClipboardItem::new_string(format!("https://modrinth.com/{kind}/{slug}")))
                 })
                 .icon("clipboard-copy"),
@@ -823,7 +823,7 @@ impl ManagedContentModal {
         items.push(MenuItem::Divider);
         let (path, locked) = (item.file_path.clone(), item.locked);
         items.push(
-            MenuItem::new(if locked { "Unfreeze version" } else { "Freeze version" }, move |_, cx| {
+            MenuItem::new(if locked { fl!("app-instance-mods-unfreeze-content") } else { fl!("app-instance-mods-freeze-content") }, move |_, cx| {
                 let _ = weak.update(cx, |this, cx| this.set_locked(path.clone(), !locked, cx));
             })
             .icon(if locked { "lock-open" } else { "lock" }),
@@ -890,7 +890,7 @@ impl ManagedContentModal {
                 .gap(px(4.))
                 .text_color(t.secondary)
                 .child(div().mx(px(4.)).child(icon_sized("file", px(16.), t.secondary)))
-                .child(div().text_size(px(14.)).child("Override file"))
+                .child(div().text_size(px(14.)).child(fl!("content-card-override-file")))
                 .into_any_element(),
             None => div().into_any_element(),
         };
@@ -971,7 +971,7 @@ impl ManagedContentModal {
                     } else {
                         div()
                             .id(SharedString::from(format!("managed-toggle-wrap-{path}")))
-                            .tooltip_text(if enabled { "Disable" } else { "Enable" })
+                            .tooltip_text(if enabled { fl!("button-disable") } else { fl!("button-enable") })
                             .child(
                                 Toggle::new(SharedString::from(format!("managed-toggle-{path}")), enabled)
                                     .disabled(busy)
@@ -985,7 +985,7 @@ impl ManagedContentModal {
                         div()
                             .relative()
                             .child(
-                                Button::icon_button(SharedString::from(format!("managed-more-{path}")), "more-vertical", "More options")
+                                Button::icon_button(SharedString::from(format!("managed-more-{path}")), "more-vertical", &fl!("app-behavior-settings-hidden-instances-more-options"))
                                     .kind(ButtonKind::Quiet(None))
                                     .disabled(busy)
                                     .on_click(cx.listener(move |this, _, _, cx| {
@@ -1026,20 +1026,20 @@ impl ManagedContentModal {
                 .gap(px(2.))
                 .child(
                     Button::new("managed-bar-enable")
-                        .label("Enable")
+                        .label(fl!("button-enable"))
                         .icon("power")
                         .kind(ButtonKind::Quiet(None))
                         .disabled(all_enabled)
-                        .tooltip(if all_enabled { "All selected content is already enabled" } else { "Enable" })
+                        .tooltip(if all_enabled { fl!("content-selection-bar-all-already-enabled") } else { fl!("button-enable") })
                         .on_click(cx.listener(|this, _, _, cx| this.bulk_toggle(true, cx))),
                 )
                 .child(
                     Button::new("managed-bar-disable")
-                        .label("Disable")
+                        .label(fl!("button-disable"))
                         .icon("power-off")
                         .kind(ButtonKind::Quiet(None))
                         .disabled(all_disabled)
-                        .tooltip(if all_disabled { "All selected content is already disabled" } else { "Disable" })
+                        .tooltip(if all_disabled { fl!("content-selection-bar-all-already-disabled") } else { fl!("button-disable") })
                         .on_click(cx.listener(|this, _, _, cx| this.bulk_toggle(false, cx))),
                 )
                 .into_any_element()
@@ -1078,7 +1078,7 @@ impl ManagedContentModal {
                     .child(div().mx(px(4.)).w(px(1.)).h(px(24.)).bg(t.surface_5))
                     .child(
                         Button::new("managed-bar-clear")
-                            .label("Clear")
+                            .label(fl!("filter-bar-clear"))
                             .kind(ButtonKind::Quiet(None))
                             .disabled(self.bulk.is_some())
                             .on_click(cx.listener(|this, _, _, cx| {
@@ -1122,7 +1122,7 @@ impl Render for ManagedContentModal {
                     .line_height(px(32.))
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(t.contrast)
-                    .child("Modpack content"),
+                    .child(fl!("hosting-content-managed-content-modpack-header")),
             );
         let types: Vec<ProjectType> =
             TYPES.into_iter().filter(|k| self.managed.counts.get(k).copied().unwrap_or(0) > 0).collect();
@@ -1166,7 +1166,7 @@ impl Render for ManagedContentModal {
         let stats = if self.items.is_some() { stats } else { self.managed.counts.clone() };
 
         let disabled_on = self.selected_values(FilterKey::State).iter().any(|v| v == "disabled");
-        let quick_disabled = super::quick_filter("managed-quick-disabled", "Disabled", Some("history"), disabled_on, cx)
+        let quick_disabled = super::quick_filter("managed-quick-disabled", &fl!("instances-managed-content-modal-disabled"), Some("history"), disabled_on, cx)
             .on_click(cx.listener(|this, _, _, cx| {
                 this.toggle_value(FilterKey::State, "disabled");
                 cx.notify();
@@ -1221,7 +1221,7 @@ impl Render for ManagedContentModal {
                             .children(pills)
                             .when(show_add, |el| {
                                 el.child(
-                                    super::quick_filter("managed-add-filter", "Add filter", Some("funnel-plus"), false, cx)
+                                    super::quick_filter("managed-add-filter", &fl!("button-add-filter"), Some("funnel-plus"), false, cx)
                                         .relative()
                                         .child(super::content::track_bounds(&self.filter_bounds))
                                         .on_click(cx.listener(move |this, _, _, cx| this.filter_menu(&add_categories, cx))),
@@ -1242,7 +1242,7 @@ impl Render for ManagedContentModal {
                     .gap(px(8.))
                     .text_color(t.secondary)
                     .child(spinner("managed-loading", px(32.), t.secondary))
-                    .child(div().text_size(px(14.)).child("Loading content..."))
+                    .child(div().text_size(px(14.)).child(fl!("instances-managed-content-modal-loading")))
                     .into_any_element(),
             )
             .into_any_element(),
@@ -1253,13 +1253,13 @@ impl Render for ManagedContentModal {
                     .flex_col()
                     .items_center()
                     .gap(px(8.))
-                    .child(div().text_size(px(20.)).font_weight(FontWeight::SEMIBOLD).text_color(t.contrast).child("No content found"))
-                    .child(div().text_color(t.secondary).child("This source does not include any managed content."))
+                    .child(div().text_size(px(20.)).font_weight(FontWeight::SEMIBOLD).text_color(t.contrast).child(fl!("instances-managed-content-modal-empty-title")))
+                    .child(div().text_color(t.secondary).child(fl!("instances-managed-content-modal-empty-description")))
                     .into_any_element(),
             )
             .into_any_element(),
             Some(Ok(_)) if rows.is_empty() => {
-                centered(div().text_color(t.secondary).child("No projects match your search.").into_any_element()).into_any_element()
+                centered(div().text_color(t.secondary).child(fl!("instances-managed-content-modal-no-results")).into_any_element()).into_any_element()
             }
             Some(Ok(_)) => {
                 // 1.2fr project / 1fr version, actions sized to the toggle and menu button.
@@ -1295,10 +1295,10 @@ impl Render for ManagedContentModal {
                                     cx.notify();
                                 }),
                             ))
-                            .child("Project"),
+                            .child(fl!("update-all-modal-project")),
                     )
-                    .child(div().w(px(widths.1)).child("Version"))
-                    .child(div().flex_1().flex().justify_end().child("Actions"));
+                    .child(div().w(px(widths.1)).child(fl!("label-version")))
+                    .child(div().flex_1().flex().justify_end().child(fl!("instance-settings-sharing-active-invites-actions")));
                 let rendered: Vec<AnyElement> = rows.iter().enumerate().map(|(i, item)| self.row(item, i, widths, cx)).collect();
                 div()
                     .id("managed-table")
@@ -1326,7 +1326,7 @@ impl Render for ManagedContentModal {
 
         let height = px(600.).min(window.viewport_size().height - px(272.));
         let bar = self.selection_bar(window, cx);
-        ModalFrame::new("Modpack content")
+        ModalFrame::new(fl!("hosting-content-managed-content-modpack-header"))
             .title_element(title)
             .width(px(928.))
             .flush()

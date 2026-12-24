@@ -145,7 +145,7 @@ impl Render for SignInModal {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = cx.theme().clone();
         let provider = self.provider;
-        ModalFrame::new("Signing in")
+        ModalFrame::new(fl!("modal-modrinth-account-required-signing-in-header"))
             .width(px(548.))
             .child(
                 div()
@@ -163,10 +163,10 @@ impl Render for SignInModal {
                                     .text_xl_tw()
                                     .font_weight(FontWeight::SEMIBOLD)
                                     .text_color(t.contrast)
-                                    .child("Continue in your browser"),
+                                    .child(fl!("modal-modrinth-account-required-continue-in-browser-heading")),
                             )
                             .child(div().text_base_tw().text_color(t.base).child(
-                                "A new tab opened to sign in. Complete the sign in there, then return to the app.",
+                                fl!("modal-modrinth-account-required-browser-description"),
                             )),
                     )
                     .child(
@@ -176,7 +176,7 @@ impl Render for SignInModal {
                             .gap(px(6.))
                             .text_color(t.base)
                             .child(spinner("sign-in-spinner", px(20.), t.base))
-                            .child(div().text_base_tw().child("Waiting for browser confirmation...")),
+                            .child(div().text_base_tw().child(fl!("modal-modrinth-account-required-waiting-for-browser"))),
                     ),
             )
             .child(
@@ -187,7 +187,7 @@ impl Render for SignInModal {
                     .child(
                         div().flex_1().child(
                             Button::new("sign-in-cancel")
-                                .label("Cancel")
+                                .label(fl!("app-instance-add-server-cancel"))
                                 .icon("x")
                                 .kind(ButtonKind::Outlined(None))
                                 .full_width()
@@ -197,7 +197,7 @@ impl Render for SignInModal {
                     .child(
                         div().flex_1().child(
                             Button::new("sign-in-reopen")
-                                .label("Open browser again")
+                                .label(fl!("modal-modrinth-account-required-open-browser-again-button"))
                                 .icon("refresh-cw")
                                 .full_width()
                                 .on_click(move |_, _, cx| start_sign_in(provider, cx)),
@@ -285,10 +285,10 @@ pub fn accounts_card(store: &Store, t: &Theme, _cx: &App) -> impl IntoElement {
             .border_1()
             .border_color(t.surface_5)
             .bg(t.sidebar_button)
-            .child(div().text_color(t.base).child("Not signed in"))
+            .child(div().text_color(t.base).child(fl!("minecraft-account-not-signed-in")))
             .child(
                 Button::new("mc-sign-in")
-                    .label("Sign in to Minecraft")
+                    .label(fl!("minecraft-account-sign-in"))
                     .icon("log-in")
                     .kind(ButtonKind::Colored(ButtonColor::Brand))
                     .on_click(|_, window, cx| minecraft_sign_in(window, cx)),
@@ -330,7 +330,7 @@ pub fn accounts_card(store: &Store, t: &Theme, _cx: &App) -> impl IntoElement {
                 .flex_1()
                 .min_w_0()
                 .child(div().truncate().text_color(t.contrast).child(selected.offline_profile.name.clone()))
-                .child(div().text_xs_tw().text_color(t.secondary).child("Minecraft account")),
+                .child(div().text_xs_tw().text_color(t.secondary).child(fl!("minecraft-account-label"))),
         )
         .child(icon_sized("chevron-down", px(20.), t.secondary))
         .on_click(move |_, _, cx| {
@@ -355,7 +355,7 @@ fn minecraft_account_items(selected: uuid::Uuid, cx: &App) -> Vec<MenuItem> {
             })
             .avatar(minecraft_head(&id), px(24.), false)
             .checked(id == selected)
-            .trailing("x", "Remove account", |t| t.red, move |_, cx| {
+            .trailing("x", fl!("minecraft-account-remove-account"), |t| t.red, move |_, cx| {
                 update_accounts(
                     async move {
                         minecraft_auth::remove_user(id).await?;
@@ -373,7 +373,7 @@ fn minecraft_account_items(selected: uuid::Uuid, cx: &App) -> Vec<MenuItem> {
         })
         .collect();
     items.push(MenuItem::Divider);
-    items.push(MenuItem::new("Add account", |window, cx| minecraft_sign_in(window, cx)).icon("plus"));
+    items.push(MenuItem::new(fl!("minecraft-account-add-account"), |window, cx| minecraft_sign_in(window, cx)).icon("plus"));
     items
 }
 
@@ -414,20 +414,20 @@ pub fn modrinth_account_menu(cx: &mut App) {
         })
         .avatar(AvatarSource::from_icon(user.and_then(|user| user.avatar_url.as_deref())), px(20.), true)
         .checked(selected)
-        .trailing("x", "Remove account", |t| t.red, move |_, cx| {
+        .trailing("x", fl!("minecraft-account-remove-account"), |t| t.red, move |_, cx| {
             let id = id.clone();
             update_accounts(async move { mr_auth::remove_user(&id).await }, cx)
         });
         match user.map(|user| user.role.as_str()) {
-            Some("admin") => item = item.badge("modrinth", "Modrinth Team", |t| t.green),
-            Some("moderator") => item = item.badge("scale", "Moderator", |t| t.orange),
+            Some("admin") => item = item.badge("modrinth", fl!("user-role-modrinth-team"), |t| t.green),
+            Some("moderator") => item = item.badge("scale", fl!("external-files-permissions-card-updated-by-moderator"), |t| t.orange),
             _ => {}
         }
         switcher.push(item);
     }
     switcher.push(MenuItem::Divider);
     switcher.push(
-        MenuItem::new("Add account", |_, cx| {
+        MenuItem::new(fl!("minecraft-account-add-account"), |_, cx| {
             start_sign_in(Provider::Modrinth { flow: mr_auth::ModrinthAuthFlow::SignIn, add_account: true }, cx)
         })
         .icon("plus"),
@@ -437,13 +437,13 @@ pub fn modrinth_account_menu(cx: &mut App) {
         Some(user) => {
             let username = user.username.clone();
             vec![
-                MenuItem::new("View profile", move |_, cx| crate::shell::navigate(crate::router::Route::user(&username), cx))
+                MenuItem::new(fl!("app-nav-view-profile"), move |_, cx| crate::shell::navigate(crate::router::Route::user(&username), cx))
                     .icon("user"),
-                MenuItem::new("Add a friend", |window, cx| crate::pages::friends::open_add_friend_modal(window, cx))
+                MenuItem::new(fl!("friends-action-add-friend"), |window, cx| crate::pages::friends::open_add_friend_modal(window, cx))
                     .icon("user-plus"),
                 MenuItem::Divider,
-                MenuItem::submenu("Switch account", switcher).icon("arrow-left-right"),
-                MenuItem::new("Sign out", |_, cx| update_accounts(mr_auth::logout(), cx)).icon("log-out").tone(|t| t.red),
+                MenuItem::submenu(fl!("button-switch-account"), switcher).icon("arrow-left-right"),
+                MenuItem::new(fl!("button-sign-out"), |_, cx| update_accounts(mr_auth::logout(), cx)).icon("log-out").tone(|t| t.red),
             ]
         }
         None => switcher,
