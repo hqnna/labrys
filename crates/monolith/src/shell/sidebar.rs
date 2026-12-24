@@ -89,7 +89,7 @@ fn section(title: &str, body: impl IntoElement, t: &Theme) -> impl IntoElement {
                 .text_size(px(16.))
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(t.contrast)
-                .child(SharedString::from(title.to_string())),
+                .child(div().min_w_0().truncate().child(SharedString::from(title.to_string()))),
         )
         .child(body)
 }
@@ -174,10 +174,12 @@ fn checklist_card(
                     el.cursor_pointer()
                         .hover(|s| s.bg(crate::theme::brightness(t.sidebar_button, 1.1)))
                         .on_click(move |_, window, cx| action(window, cx))
-                        .child(icon_sized("radio-button", px(20.), t.base))
+                        .child(icon_sized("radio-button", px(20.), t.base).flex_none())
                 })
                 .child(
                     div()
+                        .min_w_0()
+                        .truncate()
                         .font_weight(FontWeight::MEDIUM)
                         .line_height(px(20.))
                         .when(complete, |el| el.text_color(t.secondary).line_through())

@@ -910,6 +910,7 @@ impl FilesTab {
                     .text_right()
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(t.secondary)
+                    .whitespace_nowrap()
                     .child(fl!("app-java-detection-columns-actions")),
             );
 

@@ -675,8 +675,13 @@ impl SettingsModal {
 
     // ---- Display ----------------------------------------------------------------------------
 
-    fn appearance(&mut self, cx: &mut Context<Self>) -> AnyElement {
+    fn appearance(&mut self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
         let t = cx.theme().clone();
+        // `.theme-options`: `repeat(auto-fit, minmax(12rem, 1fr))` with a 16px gap, in the tabbed
+        // modal's content column (modal up to 1200px, viewport − 96px; minus the 250px tab list
+        // and 24px padding on each side).
+        let content_width = f32::from(px(1200.).min(window.viewport_size().width - px(96.))) - 2. - 250. - 48.;
+        let columns = (((content_width + 16.) / (192. + 16.)).floor() as u16).clamp(1, 4);
         let current = self.settings.as_ref().map(|s| s.theme);
         // The moon marks the preferred dark theme: OLED once chosen, otherwise Dark.
         let oled_preferred = matches!(current, Some(ThemeSetting::Oled));
@@ -761,7 +766,7 @@ impl SettingsModal {
                     .child(h2(fl!("settings-display-theme-title"), &t))
                     .child(description(fl!("settings-display-theme-description"), &t)),
             )
-            .child(div().mt(px(16.)).flex().gap(px(16.)).children(cards))
+            .child(div().mt(px(16.)).grid().grid_cols(columns).gap(px(16.)).children(cards))
             .child(div().mt(px(24.)).child(self.sync_row(
                 "sync-theme",
                 &fl!("settings-display-theme-sync-across-devices"),
@@ -1756,7 +1761,7 @@ impl Render for SettingsModal {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = cx.theme().clone();
         let content = match tabs()[self.tab].0 {
-            Tab::Appearance => self.appearance(cx),
+            Tab::Appearance => self.appearance(window, cx),
             Tab::Features => self.features(cx),
             Tab::Behavior => self.behavior(cx),
             Tab::Language => self.language(window, cx),

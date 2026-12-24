@@ -60,6 +60,7 @@ pub fn render(shell: &mut Shell, window: &mut Window, cx: &mut Context<Shell>) -
                     div()
                         .id(("crumb", i))
                         .flex()
+                        .flex_none()
                         .items_center()
                         .gap(px(6.))
                         .text_size(px(16.))

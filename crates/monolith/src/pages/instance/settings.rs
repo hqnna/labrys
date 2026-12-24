@@ -1979,15 +1979,22 @@ impl InstanceSettings {
             .flex()
             .items_center()
             .gap(px(16.))
-            .child(div().flex_none().text_color(t.secondary).child(fl!("monolith-instance-settings-512-mb")))
+            .child(div().flex_none().whitespace_nowrap().text_color(t.secondary).child(fl!("monolith-instance-settings-512-mb")))
             .child(track)
             .child(
                 div()
                     .flex_none()
+                    .whitespace_nowrap()
                     .text_color(t.secondary)
                     .child(format!("{:.1} GB", self.max_memory_mb as f32 / 1024.)),
             )
-            .child(div().flex_none().w(px(96.)).child(InputFrame::new(&self.memory_input).medium()))
+            // `Slider.vue`'s value field: `--value-chars` ch wide (the longer of min and max), not clearable.
+            .child(
+                div()
+                    .flex_none()
+                    .w(px(max.to_string().len().max(3) as f32 * 9.) + px(34.))
+                    .child(InputFrame::new(&self.memory_input).medium().clearable(false)),
+            )
             .into_any_element()
     }
 

@@ -428,6 +428,7 @@ impl WorldsTab {
                 .line_height(px(20.))
                 .text_color(t.secondary)
                 .line_clamp(2)
+                .text_ellipsis()
                 .child(motd_text(s).unwrap_or_else(|| fl!("instance-worlds-a_minecraft_server").into()))
                 .into_any_element(),
             (WorldDetails::Server { .. }, _) => div()
@@ -517,7 +518,7 @@ impl WorldsTab {
                                     .child(kind_label),
                             ),
                     )
-                    .child(div().text_base_tw().text_color(t.secondary).child(match world.last_played {
+                    .child(div().text_base_tw().text_color(t.secondary).whitespace_nowrap().child(match world.last_played {
                         Some(time) => time_ago(time),
                         None => fl!("app-world-world-item-not-played-yet").into(),
                     })),

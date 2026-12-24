@@ -1037,7 +1037,7 @@ pub fn bar(tracker: &Entity<DownloadTracker>, cx: &mut App) -> Option<gpui::AnyE
                 .child(div().flex().flex_none().size(px(16.)).items_center().justify_center().child(status_icon))
                 .child(div().ml(px(6.)).min_w_0().truncate().text_color(t.contrast).child(title))
                 .when(!rate.is_empty(), |el| {
-                    el.child(div().flex_none().ml(px(8.)).w(px(68.)).text_right().text_color(t.base).child(rate.clone()))
+                    el.child(div().flex_none().ml(px(8.)).w(px(73.)).overflow_hidden().whitespace_nowrap().text_right().text_color(t.base).child(rate.clone()))
                 }),
         );
     }
@@ -1236,6 +1236,7 @@ impl Render for TasksPanel {
                             div()
                                 .id("tasks-rate")
                                 .tooltip_text(fl!("app-download-manager-estimated-rate"))
+                                .whitespace_nowrap()
                                 .text_size(px(14.))
                                 .font_weight(FontWeight::MEDIUM)
                                 .text_color(t.base)

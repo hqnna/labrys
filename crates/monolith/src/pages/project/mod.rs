@@ -511,6 +511,7 @@ impl ProjectPage {
                 .flex()
                 .items_center()
                 .gap(px(8.))
+                .whitespace_nowrap()
                 .tooltip_text(tooltip)
                 .child(icon_sized(icon, px(20.), t.secondary))
                 .child(text)
@@ -628,6 +629,8 @@ impl ProjectPage {
                             .max_w(px(704.))
                             .line_height(px(18.))
                             .text_color(t.base)
+                            .line_clamp(2)
+                            .text_ellipsis()
                             .child(project.description.clone()),
                     )
                     .child(meta.mt(px(8.))),

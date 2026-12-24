@@ -854,7 +854,7 @@ impl ShareTab {
             }
             cell.into_any_element()
         };
-        let col = |el: AnyElement| div().flex_1().min_w_0().px(px(16.)).child(el);
+        let col = |el: AnyElement| div().flex_1().min_w_0().px(px(16.)).whitespace_nowrap().child(el);
         let mut table = div()
             .flex()
             .flex_col()
@@ -882,6 +882,7 @@ impl ShareTab {
                                 .justify_end()
                                 .font_weight(FontWeight::SEMIBOLD)
                                 .text_color(t.base)
+                                .whitespace_nowrap()
                                 .child(fl!("servers-play-players-actions")),
                         )
                     }),

@@ -332,7 +332,7 @@ pub fn accounts_card(store: &Store, t: &Theme, _cx: &App) -> impl IntoElement {
                 .child(div().truncate().text_color(t.contrast).child(selected.offline_profile.name.clone()))
                 .child(div().text_xs_tw().text_color(t.secondary).child(fl!("minecraft-account-label"))),
         )
-        .child(icon_sized("chevron-down", px(20.), t.secondary))
+        .child(icon_sized("chevron-down", px(20.), t.secondary).flex_none())
         .on_click(move |_, _, cx| {
             let Some(bounds) = ACCOUNTS_CARD_BOUNDS.get() else { return };
             let items = minecraft_account_items(selected_id, cx);

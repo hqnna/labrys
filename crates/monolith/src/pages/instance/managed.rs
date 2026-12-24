@@ -207,8 +207,8 @@ pub fn card(
                         .min_w_0()
                         .items_center()
                         .gap(px(6.))
-                        .child(icon_sized("lock", px(20.), t.secondary))
-                        .child(fl!("content-managed-card-provided-by"))
+                        .child(icon_sized("lock", px(20.), t.secondary).flex_none())
+                        .child(div().whitespace_nowrap().child(fl!("content-managed-card-provided-by")))
                         .child(
                             div()
                                 .id("managed-provider")

@@ -159,7 +159,7 @@ impl HomePage {
                     .flex_col()
                     .items_center()
                     .gap(px(12.))
-                    .child(div().text_sm_tw().text_color(t.secondary).child(fl!("app-welcome-screen-import-prompt")))
+                    .child(div().text_sm_tw().text_color(t.secondary).whitespace_nowrap().child(fl!("app-welcome-screen-import-prompt")))
                     .child(
                         Button::new("welcome-import")
                             .label(fl!("app-welcome-screen-import-from-launcher"))
@@ -239,8 +239,10 @@ impl HomePage {
                                         el.child(
                                             div()
                                                 .flex()
+                                                .flex_none()
                                                 .items_center()
                                                 .gap(px(4.))
+                                                .whitespace_nowrap()
                                                 .text_sm_tw()
                                                 .font_weight(FontWeight::SEMIBOLD)
                                                 .text_color(t.green)
@@ -256,12 +258,12 @@ impl HomePage {
                                     .gap(px(6.))
                                     .text_base_tw()
                                     .text_color(t.secondary)
-                                    .child(subtitle)
-                                    .child("•")
-                                    .child(match meta.instance.last_played {
+                                    .child(div().min_w_0().truncate().child(subtitle))
+                                    .child(div().flex_none().child("•"))
+                                    .child(div().flex_none().whitespace_nowrap().child(match meta.instance.last_played {
                                         Some(time) => time_ago(time),
                                         None => fl!("app-home-jump-back-in-never-played").into(),
-                                    }),
+                                    })),
                             ),
                     )
                     .child(play_button(&id, running, installing, ButtonSize::Lg, cx))

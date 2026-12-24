@@ -458,7 +458,7 @@ impl UserPage {
         let summary: AnyElement = if modrinth_user {
             official_bio(&t)
         } else {
-            div().max_w(px(704.)).text_color(t.base).line_clamp(2).child(bio).into_any_element()
+            div().max_w(px(704.)).text_color(t.base).line_clamp(2).text_ellipsis().child(bio).into_any_element()
         };
         let count = data.projects.len() as u64;
         let downloads = data.downloads();
@@ -470,6 +470,7 @@ impl UserPage {
                 .flex()
                 .items_center()
                 .gap(px(8.))
+                .whitespace_nowrap()
                 .when_some(tooltip, |el, tip| el.tooltip_text(tip))
                 .child(icon_sized(icon, px(20.), t.secondary))
                 .child(text)

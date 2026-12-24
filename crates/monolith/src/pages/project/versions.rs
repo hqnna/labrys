@@ -212,11 +212,13 @@ fn channel_indicator(id: SharedString, channel: &str, t: &Theme) -> gpui::Statef
         .child(letter)
 }
 
-// Column widths (the original uses an auto table layout; these match it at 1280×800).
+// Column widths (the original uses an auto table layout; these match it at 1280×800). Published
+// fits the usual relative times ("12 months ago", "vor 16 Tagen") on one line, as the auto
+// layout's `text-nowrap w-max` cell widens the column to its text.
 const W_CHANNEL: f32 = 74.;
 const W_GAME: f32 = 115.;
 const W_PLATFORM: f32 = 114.;
-const W_PUBLISHED: f32 = 100.;
+const W_PUBLISHED: f32 = 116.;
 const W_DOWNLOADS: f32 = 100.;
 const W_ACTIONS: f32 = 92.;
 
@@ -354,6 +356,7 @@ fn version_row(page: &ProjectPage, data: &Rc<Data>, version: &Version, last: boo
                 div()
                     .id(SharedString::from(format!("downloads-{id}")))
                     .font_weight(FontWeight::MEDIUM)
+                    .whitespace_nowrap()
                     .tooltip_text(fl!("project-download-count-tooltip", count = (version.downloads as u64)))
                     .child(compact_number(version.downloads as u64)),
             ),
@@ -514,7 +517,7 @@ pub fn render(page: &mut ProjectPage, data: &Rc<Data>, _window: &mut Window, cx:
         );
 
     let header_cell = |label: &str, w: Option<f32>| {
-        let el = div().font_weight(FontWeight::SEMIBOLD).pr(px(8.)).child(label.to_string());
+        let el = div().font_weight(FontWeight::SEMIBOLD).pr(px(8.)).truncate().child(label.to_string());
         match w {
             Some(w) => el.flex_none().w(px(w)),
             None => el.flex_1().min_w_0(),

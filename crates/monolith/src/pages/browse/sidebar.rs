@@ -61,6 +61,8 @@ fn section(id: &str, title: &str, clearable: bool, action: Option<AnyElement>, b
                     el.child(
                         div()
                             .id(SharedString::from(format!("clear-{id}")))
+                            .flex_none()
+                            .whitespace_nowrap()
                             .px(px(4.))
                             .rounded(px(4.))
                             .text_size(px(14.))

@@ -83,6 +83,7 @@ impl RenderOnce for BigOptionButton {
                     .flex()
                     .flex_col()
                     .flex_1()
+                    .min_w_0()
                     .gap(px(4.))
                     .child(
                         div()
@@ -101,6 +102,7 @@ impl RenderOnce for BigOptionButton {
             )
             .child(
                 icon_sized("chevron-right", px(20.), t.secondary)
+                    .flex_none()
                     .opacity(0.)
                     .group_hover(group, |s| s.opacity(1.)),
             );
