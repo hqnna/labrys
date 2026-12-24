@@ -25,6 +25,8 @@ pub enum StoreEvent {
 pub struct Store {
     pub ready: bool,
     pub init_error: Option<String>,
+    /// `theseus::error_code` of the startup failure, e.g. `directory_move_failed`.
+    pub init_error_code: Option<&'static str>,
     pub instances: Vec<InstanceMetadata>,
     pub processes: Vec<ProcessMetadata>,
     pub settings: Option<Settings>,
@@ -91,7 +93,10 @@ impl Store {
                             store.ready = true;
                             store.refresh_all(cx);
                         }
-                        Err(error) => store.init_error = Some(format!("{error:#}")),
+                        Err(error) => {
+                            store.init_error_code = Some(theseus::error_code(&error));
+                            store.init_error = Some(format!("{error:#}"));
+                        }
                     }
                     cx.notify();
                 })

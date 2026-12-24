@@ -931,6 +931,7 @@ impl ContentTab {
                 }
                 _ => return,
             };
+            let paths = confirm_unknown_files(id.clone(), paths, cx).await;
             let result = add_files(id, paths, kind).await;
             let _ = this.update(cx, |this, cx| {
                 if let Err(error) = result {
@@ -2023,6 +2024,68 @@ fn split_add_button(cx: &mut Context<ContentTab>) -> AnyElement {
             })),
     )
     .into_any_element()
+}
+
+/// `confirmUnknownFileInstallation`: asks about each file that isn't on Modrinth, one at a time,
+/// and returns the files to add. "Sandbox and install" turns the instance's sandbox on first.
+async fn confirm_unknown_files(id: String, paths: Vec<PathBuf>, cx: &mut gpui::AsyncApp) -> Vec<PathBuf> {
+    use crate::pages::unknown_file::{Choice, Mode, UnknownFileWarning, disable_warning, enable_instance_sandbox};
+    let checked = paths.clone();
+    let recognized = crate::backend::run(async move {
+        let mut recognized = Vec::new();
+        for path in &checked {
+            recognized.push(theseus::instance::is_file_on_modrinth(path).await.unwrap_or(true));
+        }
+        Ok(recognized)
+    })
+    .await
+    .unwrap_or_default();
+    let mut confirmed = Vec::new();
+    for (path, recognized) in paths.into_iter().zip(recognized) {
+        let (warn, overrides) = cx.update(|cx| {
+            let store = crate::shell::store(cx).read(cx);
+            let warn = store.settings.as_ref().is_none_or(|s| s.warn_on_unknown_modpacks);
+            let overrides = store
+                .instances
+                .iter()
+                .find(|meta| meta.instance.id == id)
+                .map(|meta| meta.launch_overrides.sandbox.clone());
+            (warn, overrides)
+        });
+        if recognized || !warn {
+            confirmed.push(path);
+            continue;
+        }
+        let offer = crate::pages::unknown_file::offer_sandbox(overrides).await;
+        let (sender, receiver) = futures::channel::oneshot::channel();
+        let file_name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        cx.update(|cx| {
+            UnknownFileWarning::show(Mode::Mod, file_name, Vec::new(), offer, move |choice, _| {
+                let _ = sender.send(choice);
+            }, cx)
+        });
+        match receiver.await.unwrap_or(Choice::Cancel) {
+            Choice::Cancel => {}
+            Choice::Continue { dont_show_again } => {
+                if dont_show_again {
+                    cx.update(|cx| {
+                        crate::shell::store(cx).update(cx, |store, _| {
+                            if let Some(settings) = store.settings.as_mut() {
+                                settings.warn_on_unknown_modpacks = false;
+                            }
+                        });
+                        disable_warning(cx);
+                    });
+                }
+                confirmed.push(path);
+            }
+            Choice::Sandbox => match enable_instance_sandbox(id.clone()).await {
+                Ok(()) => confirmed.push(path),
+                Err(error) => cx.update(|cx| crate::ui::notify_error(cx, &error)),
+            },
+        }
+    }
+    confirmed
 }
 
 async fn add_files(id: String, paths: Vec<PathBuf>, kind: ProjectType) -> anyhow::Result<()> {

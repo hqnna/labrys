@@ -22,6 +22,7 @@ use crate::ui::{
 };
 
 mod account;
+mod app_directory;
 mod syncing;
 
 pub fn open(_window: &mut Window, cx: &mut App) {
@@ -125,7 +126,7 @@ pub struct SettingsModal {
     usage: Option<StoreUsage>,
     clearing: bool,
     notice: Option<SharedString>,
-    app_dir: Option<PathBuf>,
+    app_directory: Option<Entity<app_directory::AppDirectory>>,
     synced: Option<GlobalSyncedOptions>,
     sandbox_unavailable: Option<String>,
     exporting: bool,
@@ -216,7 +217,7 @@ impl SettingsModal {
             usage: None,
             clearing: false,
             notice: None,
-            app_dir: None,
+            app_directory: None,
             synced: None,
             sandbox_unavailable: None,
             exporting: false,
@@ -233,15 +234,13 @@ impl SettingsModal {
         let task = crate::backend::run(async {
             let settings = theseus::settings::get().await?;
             let max_memory = theseus::jre::get_max_memory().await.unwrap_or(16 * 1024 * 1024);
-            let app_dir = theseus::settings::default_app_directory().await.ok();
             let synced = theseus::instance::get_global_synced_options().await.ok();
             let sandbox = theseus::settings::sandbox_unavailable_reason().await.ok().flatten();
-            Ok((settings, max_memory, app_dir, synced, sandbox))
+            Ok((settings, max_memory, synced, sandbox))
         });
         cx.spawn(async move |this, cx| {
-            let Ok((settings, max_memory, app_dir, synced, sandbox)) = task.await else { return };
+            let Ok((settings, max_memory, synced, sandbox)) = task.await else { return };
             let _ = this.update(cx, |this, cx| {
-                this.app_dir = settings.custom_dir.clone().map(PathBuf::from).or(app_dir);
                 this.synced = synced;
                 this.sandbox_unavailable = sandbox;
                 this.fill(&settings, (max_memory / 1024) as i64, cx);
@@ -1443,7 +1442,18 @@ impl SettingsModal {
                 .child(div().text_color(t.secondary).child(label.to_string()))
                 .child(div().font_weight(FontWeight::SEMIBOLD).text_color(t.contrast).child(format_bytes(bytes)))
         };
-        let app_dir = self.app_dir.clone();
+        let app_directory = self.app_directory.clone().unwrap_or_else(|| {
+            let entity = cx.new(app_directory::AppDirectory::new);
+            // `update` saves whole snapshots, so keep the directory fields in step with the section.
+            self._subscriptions.push(cx.observe(&entity, |this, dir, cx| {
+                if let Some(settings) = this.settings.as_mut() {
+                    settings.custom_dir.clone_from(&dir.read(cx).custom_dir);
+                    settings.prev_custom_dir.clone_from(&dir.read(cx).prev_custom_dir);
+                }
+            }));
+            self.app_directory = Some(entity.clone());
+            entity
+        });
         let clearing = self.clearing;
         div()
             .flex()
@@ -1514,7 +1524,7 @@ impl SettingsModal {
                     .mt(px(16.))
                     .flex()
                     .flex_col()
-                    .gap(px(16.))
+                    .gap(px(10.))
                     .child(
                         div()
                             .flex()
@@ -1523,25 +1533,7 @@ impl SettingsModal {
                             .child(h3("App directory", &t))
                             .child(description("Where Monolith stores instances and other files.", &t)),
                     )
-                    .child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .gap(px(12.))
-                            .p(px(16.))
-                            .rounded(px(16.))
-                            .border_1()
-                            .border_color(t.surface_5)
-                            .bg(t.surface_3)
-                            .child(copy_field("app-dir", app_dir.as_ref().map(|p| p.to_string_lossy().to_string()), "", &t))
-                            .child(div().flex().child(Button::new("open-app-dir").label("Open folder").icon("folder-open").on_click(
-                                move |_, _, cx| {
-                                    if let Some(dir) = &app_dir {
-                                        cx.open_with_system(dir);
-                                    }
-                                },
-                            ))),
-                    ),
+                    .child(app_directory),
             )
             .child(
                 div()

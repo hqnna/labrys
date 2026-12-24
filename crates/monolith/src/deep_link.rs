@@ -103,7 +103,8 @@ pub fn run(command: &theseus::event::CommandPayload, window: &mut gpui::Window, 
     match command.clone() {
         CommandPayload::RunMRPack { path } => {
             if path.ends_with(".mrpack") {
-                crate::pages::create_instance::open_pack_file(path.into(), true, cx).detach();
+                let warn = crate::shell::store(cx).read(cx).settings.as_ref().is_none_or(|s| s.warn_on_unknown_modpacks);
+                crate::pages::create_instance::open_pack_file(path.into(), warn, cx).detach();
             }
         }
         CommandPayload::LaunchInstance { id, server, singleplayer_world } => {

@@ -91,9 +91,20 @@ pub fn show_error(error: &anyhow::Error, context: ErrorContext, cx: &mut App) {
     open(ErrorModal::new(title, kind, None, debug, retry), true, cx);
 }
 
-/// The startup failure (`source: 'state_init'`), which can't be closed.
-pub fn show_state_init_error(debug: impl Into<SharedString>, cx: &mut App) {
-    open(ErrorModal::new("Error initializing Monolith", Kind::StateInit, None, debug.into(), None), false, cx);
+/// The startup failure (`source: 'state_init'`), which can't be closed. A failed app directory
+/// move gets its own help and actions, like `showError` checks the code before the source.
+pub fn show_state_init_error(debug: impl Into<SharedString>, code: Option<&str>, cx: &mut App) {
+    let (title, kind) = match code {
+        Some(code) if code.starts_with("directory_move_") => (
+            "Could not change app directory",
+            Kind::DirectoryMove {
+                read_only: code == "directory_move_permission_denied",
+                no_space: code == "directory_move_no_space",
+            },
+        ),
+        _ => ("Error initializing Monolith", Kind::StateInit),
+    };
+    open(ErrorModal::new(title, kind, None, debug.into(), None), false, cx);
 }
 
 /// A sign-in failure with a friendlier `message`. Minecraft errors (`retry` given) get the

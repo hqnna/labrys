@@ -12,6 +12,7 @@ pub mod placeholder;
 pub mod screenshots;
 pub mod settings;
 pub mod shared;
+pub mod unknown_file;
 pub mod skins;
 pub mod user;
 

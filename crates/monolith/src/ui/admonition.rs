@@ -98,7 +98,7 @@ impl RenderOnce for Admonition {
         let (color, bg, highlight, icon) = match self.kind {
             AdmonitionKind::Info => (t.blue, t.blue_bg, t.blue_highlight, "info"),
             AdmonitionKind::Warning => (t.orange, t.orange_bg, t.orange_highlight, "triangle-alert"),
-            AdmonitionKind::Critical => (t.red, t.red_bg, t.red_highlight, "circle-alert"),
+            AdmonitionKind::Critical => (t.red, t.red_bg, t.red_highlight, "x-circle"),
         };
         let has_body = !self.body.is_empty();
         let inline = self.inline_actions && self.actions.is_some();

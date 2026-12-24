@@ -19,7 +19,7 @@ use crate::router::{InstanceTab, Route};
 use crate::shell::navigate;
 use crate::theme::ActiveTheme as _;
 use crate::ui::{
-    Admonition, AdmonitionKind, Avatar, AvatarSource, BigOptionButton, Button, ButtonColor, ButtonKind,
+    Avatar, AvatarSource, BigOptionButton, Button, ButtonColor, ButtonKind,
     ButtonSize, Checkbox, ComboOption, Combobox, ComboboxEvent, InputEvent, InputFrame, ModalFrame,
     SegmentedControl, TextInput, close_modal, icon_sized, open_modal, snapshot_toggle, spinner,
 };
@@ -1229,7 +1229,7 @@ fn finish_job(result: anyhow::Result<theseus::install::InstallJobSnapshot>, cx: 
 }
 
 /// Installs the `.mrpack` at `path` as a new instance, first warning about files that
-/// aren't from Modrinth when `warn` is set.
+/// aren't from Modrinth when `warn` is set (`UnknownPackWarningModal`).
 pub fn open_pack_file(path: PathBuf, warn: bool, cx: &mut App) -> Task<()> {
     let preview_path = path.clone();
     let preview = crate::backend::run(async move {
@@ -1237,135 +1237,56 @@ pub fn open_pack_file(path: PathBuf, warn: bool, cx: &mut App) -> Task<()> {
     });
     cx.spawn(async move |cx| {
         let preview = preview.await;
-        cx.update(|cx| match preview {
+        match preview {
             Ok(pack) if warn && (pack.unknown_file || !pack.external_files_in_modpack.is_empty()) => {
-                let file_name = path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
-                let files = pack.external_files_in_modpack.clone();
-                let modal = cx.new(|_| UnknownPackWarning { path, file_name, files });
-                open_modal(modal, cx);
+                let offer = crate::pages::unknown_file::offer_sandbox(None).await;
+                cx.update(|cx| {
+                    use crate::pages::unknown_file::{Choice, Mode, UnknownFileWarning, disable_warning};
+                    let file_name = path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+                    let files = pack.external_files_in_modpack.clone();
+                    let mode = if files.is_empty() { Mode::Mod } else { Mode::Modpack };
+                    UnknownFileWarning::show(
+                        mode,
+                        file_name,
+                        files,
+                        offer,
+                        move |choice, cx| match choice {
+                            Choice::Cancel => {}
+                            Choice::Continue { dont_show_again } => {
+                                if dont_show_again {
+                                    disable_warning(cx);
+                                }
+                                install_pack_file(path, false, cx);
+                            }
+                            Choice::Sandbox => install_pack_file(path, true, cx),
+                        },
+                        cx,
+                    );
+                });
             }
-            Ok(_) => install_pack_file(path, cx),
+            Ok(_) => cx.update(|cx| install_pack_file(path, false, cx)),
             Err(error) => tracing::error!("Could not read the modpack: {error:#}"),
-        });
+        }
     })
 }
 
-fn install_pack_file(path: PathBuf, cx: &mut App) {
+/// Creates the instance; `sandbox` then turns its sandbox on (`enableInstallJobSandbox`).
+fn install_pack_file(path: PathBuf, sandbox: bool, cx: &mut App) {
     let task = crate::backend::run(async move {
         theseus::install::create_modpack_instance(CreatePackLocation::FromFile { path }, None).await
     });
     cx.spawn(async move |cx| {
         let result = task.await;
-        cx.update(|cx| finish_job(result, cx));
+        let sandboxed = match (&result, sandbox) {
+            (Ok(job), true) => Some(crate::pages::unknown_file::enable_install_job_sandbox(job).await),
+            _ => None,
+        };
+        cx.update(|cx| {
+            if let Some(Err(error)) = sandboxed {
+                crate::ui::notify_error(cx, &error);
+            }
+            finish_job(result, cx);
+        });
     })
     .detach();
-}
-
-/// `UnknownPackWarningModal` in its modpack mode, without the sandbox offer.
-struct UnknownPackWarning {
-    path: PathBuf,
-    file_name: String,
-    files: Vec<String>,
-}
-
-impl Render for UnknownPackWarning {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let t = cx.theme().clone();
-        let modpack = !self.files.is_empty();
-        let rows = self.files.iter().map(|file| {
-            div()
-                .flex()
-                .items_center()
-                .h(px(48.))
-                .px(px(16.))
-                .border_t_1()
-                .border_color(t.surface_4)
-                .child(div().truncate().child(file.clone()))
-        });
-        let path = self.path.clone();
-        let name_len = self.file_name.len();
-        let text = format!(
-            "{}{}",
-            self.file_name,
-            if modpack {
-                " contains files that aren\u{2019}t published on Modrinth. We strongly recommend only installing files from sources you trust."
-            } else {
-                " isn\u{2019}t published on Modrinth. We strongly recommend only installing files from sources you trust."
-            }
-        );
-        ModalFrame::new("Confirm installation").width(px(544.)).child(
-            div()
-                .flex()
-                .flex_col()
-                .items_end()
-                .gap(px(24.))
-                .child(
-                    div().w_full().child(
-                        Admonition::new(AdmonitionKind::Warning)
-                            .header(if modpack { "Unknown files warning" } else { "Unknown file warning" })
-                            .child(gpui::StyledText::new(text).with_highlights([(
-                                0..name_len,
-                                gpui::HighlightStyle {
-                                    font_weight: Some(FontWeight::MEDIUM),
-                                    color: Some(t.contrast),
-                                    ..Default::default()
-                                },
-                            )])),
-                    ),
-                )
-                .child(div().w_full().line_height(px(24.)).text_color(t.base).child("Files that aren't published to Modrinth aren't reviewed."))
-                .when(modpack, |el| {
-                    el.child(
-                        div()
-                            .id("unknown-files")
-                            .w_full()
-                            .max_h(px(242.))
-                            .overflow_y_scroll()
-                            .rounded(px(16.))
-                            .bg(t.surface_2)
-                            .child(
-                                div()
-                                    .flex()
-                                    .items_center()
-                                    .h(px(48.))
-                                    .px(px(16.))
-                                    .font_weight(FontWeight::SEMIBOLD)
-                                    .text_color(t.contrast)
-                                    .child("Unrecognized files"),
-                            )
-                            .children(rows),
-                    )
-                })
-                .child(
-                    div()
-                        .w_full()
-                        .font_weight(FontWeight::MEDIUM)
-                        .line_height(px(24.))
-                        .text_color(t.orange)
-                        .child("Malware is often distributed through mod files by sharing them on platforms like Discord."),
-                )
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap(px(8.))
-                        .child(
-                            Button::new("install-anyway")
-                                .label("Install anyway")
-                                .kind(ButtonKind::Quiet(Some(ButtonColor::Orange)))
-                                .on_click(move |_, _, cx| {
-                                    close_modal(cx);
-                                    install_pack_file(path.clone(), cx);
-                                }),
-                        )
-                        .child(
-                            Button::new("dont-install")
-                                .label("Don\u{2019}t install")
-                                .icon("ban")
-                                .kind(ButtonKind::Colored(ButtonColor::Brand))
-                                .on_click(|_, _, cx| close_modal(cx)),
-                        ),
-                ),
-        )
-    }
 }

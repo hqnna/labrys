@@ -265,7 +265,7 @@ impl InviteCard {
 
 /// Accepts the pending invite, installs the shared instance, and marks the notification read.
 fn install_pending(invite: Invite, generation: u64) -> InstallFn {
-    Rc::new(move |cx| {
+    Rc::new(move |sandbox, cx| {
         if with_handler(|h| h.generation) != generation {
             return;
         }
@@ -274,7 +274,7 @@ fn install_pending(invite: Invite, generation: u64) -> InstallFn {
         let failed_id = notification_id.clone();
         let task = crate::backend::run(async move {
             theseus::instance::accept_pending_shared_instance_invite(&invite.shared_instance_id).await?;
-            theseus::instance::install_shared_instance(
+            let job = theseus::instance::install_shared_instance(
                 &invite.shared_instance_id,
                 invite.shared_instance_name,
                 invite.invited_by_id,
@@ -284,8 +284,9 @@ fn install_pending(invite: Invite, generation: u64) -> InstallFn {
                 None,
             )
             .await?;
-            Ok(())
+            Ok(job)
         });
+        let task = super::install::with_sandbox(task, sandbox);
         cx.spawn(async move |cx| {
             let result = task.await;
             cx.update(|cx| match result {
