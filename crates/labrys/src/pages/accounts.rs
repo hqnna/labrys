@@ -419,7 +419,7 @@ pub fn modrinth_account_menu(cx: &mut App) {
             update_accounts(async move { mr_auth::remove_user(&id).await }, cx)
         });
         match user.map(|user| user.role.as_str()) {
-            Some("admin") => item = item.badge("modrinth", fl!("user-role-modrinth-team"), |t| t.green),
+            Some("admin") => item = item.badge("badge-check", fl!("user-role-modrinth-team"), |t| t.green),
             Some("moderator") => item = item.badge("scale", fl!("external-files-permissions-card-updated-by-moderator"), |t| t.orange),
             _ => {}
         }
