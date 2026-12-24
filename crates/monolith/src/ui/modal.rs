@@ -159,6 +159,7 @@ pub struct ModalFrame {
     flush_scroll: bool,
     closable: bool,
     title_element: Option<AnyElement>,
+    actions_divider: bool,
 }
 
 impl ModalFrame {
@@ -175,7 +176,14 @@ impl ModalFrame {
             content: Vec::new(),
             actions: None,
             title_element: None,
+            actions_divider: false,
         }
+    }
+
+    /// `actions-divider`: a border above the actions footer.
+    pub fn actions_divider(mut self) -> Self {
+        self.actions_divider = true;
+        self
     }
 
     /// Replaces the text title with a custom element (`<template #title>`).
@@ -244,6 +252,7 @@ impl RenderOnce for ModalFrame {
         let stage = self.stage;
         let has_actions = self.actions.is_some();
         let has_title_element = self.title_element.is_some();
+        let divider_color = t.surface_5;
         div()
             .flex()
             .flex_col()
@@ -305,7 +314,13 @@ impl RenderOnce for ModalFrame {
                 }
             })
             .when_some(self.actions, |el, actions| {
-                el.child(div().p(px(16.)).map(|el| if stage { el.pt(px(28.)) } else { el.pt(px(0.)) }).child(actions))
+                let divider = self.actions_divider;
+                el.child(
+                    div()
+                        .p(px(16.))
+                        .map(|el| if divider { el.border_t_1().border_color(divider_color) } else if stage { el.pt(px(28.)) } else { el.pt(px(0.)) })
+                        .child(actions),
+                )
             })
     }
 }

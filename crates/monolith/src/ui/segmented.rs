@@ -19,6 +19,8 @@ pub struct SegmentedControl {
     selected: Option<usize>,
     disabled_items: Vec<usize>,
     disabled_tooltip: Option<SharedString>,
+    neutral_items: Vec<usize>,
+    disabled: bool,
     on_select: Option<Handler>,
 }
 
@@ -30,8 +32,22 @@ impl SegmentedControl {
             selected,
             disabled_items: Vec::new(),
             disabled_tooltip: None,
+            neutral_items: Vec::new(),
+            disabled: false,
             on_select: None,
         }
+    }
+
+    /// `neutral-items`: these items show a neutral (surface) indicator instead of green.
+    pub fn neutral_items(mut self, items: Vec<usize>) -> Self {
+        self.neutral_items = items;
+        self
+    }
+
+    /// Disables every item and fades the whole control.
+    pub fn disabled(mut self, disabled: bool) -> Self {
+        self.disabled = disabled;
+        self
     }
 
     pub fn disabled_items(mut self, items: Vec<usize>, tooltip: impl Into<SharedString>) -> Self {
@@ -59,6 +75,8 @@ impl RenderOnce for SegmentedControl {
             gpui::Rgba { r: g.r * 0.3 + s.r * 0.7, g: g.g * 0.3 + s.g * 0.7, b: g.b * 0.3 + s.b * 0.7, a: 1. }.into()
         };
         let active_text: gpui::Hsla = if light { gpui::rgb(0x118741).into() } else { t.green };
+        let neutral = self.selected.is_some_and(|i| self.neutral_items.contains(&i));
+        let all_disabled = self.disabled;
         div()
             .id(self.id)
             .flex()
@@ -70,9 +88,10 @@ impl RenderOnce for SegmentedControl {
             .rounded(px(12.))
             .border_1()
             .border_color(t.surface_5)
+            .when(all_disabled, |el| el.opacity(0.5))
             .children(self.items.into_iter().enumerate().map(|(i, label)| {
                 let active = self.selected == Some(i);
-                let disabled = self.disabled_items.contains(&i);
+                let disabled = self.disabled_items.contains(&i) || all_disabled;
                 let on_select = self.on_select.clone();
                 let mut tab = div()
                     .id(("segment", i))
@@ -86,12 +105,13 @@ impl RenderOnce for SegmentedControl {
                     .line_height(px(20.))
                     .font_weight(FontWeight::MEDIUM)
                     .whitespace_nowrap()
-                    .text_color(if active { active_text } else { t.contrast })
-                    .when(active, |el| el.bg(indicator))
+                    .text_color(if active && !neutral { active_text } else { t.contrast })
+                    .when(active && !neutral, |el| el.bg(indicator))
+                    .when(active && neutral, |el| el.bg(t.surface_4).border_1().border_color(t.surface_5))
                     .child(label);
                 if disabled {
-                    tab = tab.opacity(0.5).cursor_not_allowed();
-                    if let Some(tooltip) = self.disabled_tooltip.clone() {
+                    tab = tab.when(!all_disabled, |el| el.opacity(0.5)).cursor_not_allowed();
+                    if let Some(tooltip) = self.disabled_tooltip.clone().filter(|_| !all_disabled) {
                         tab = tab.tooltip(Tooltip::text(tooltip));
                     }
                 } else {
