@@ -35,10 +35,10 @@ pub(super) fn signed_out(social: bool, cx: &App) -> AnyElement {
     let (icon, description) = if social {
         (
             "messages-square",
-            "You can control who can interact with you, and manage blocked users with a Modrinth Account",
+            fl!("settings-social-sign-in-required-description"),
         )
     } else {
-        ("circle-user", "Sign in with a Modrinth account to customize your public profile.")
+        ("circle-user", fl!("settings-profile-sign-in-required-description"))
     };
     div()
         .relative()
@@ -60,7 +60,7 @@ pub(super) fn signed_out(social: bool, cx: &App) -> AnyElement {
                 .flex_col()
                 .items_center()
                 .gap(px(8.))
-                .child(crate::ui::heading("Modrinth account required", cx))
+                .child(crate::ui::heading(fl!("settings-social-sign-in-required-title"), cx))
                 .child(
                     div()
                         .text_size(px(16.))
@@ -73,7 +73,7 @@ pub(super) fn signed_out(social: bool, cx: &App) -> AnyElement {
         .child(
             div().mt(px(24.)).flex().justify_center().child(
                 Button::new("settings-sign-in")
-                    .label("Sign in")
+                    .label(fl!("app-instance-share-sign-in-button"))
                     .icon("log-in")
                     .kind(ButtonKind::Colored(ButtonColor::Brand))
                     .size(ButtonSize::Xl)
@@ -84,13 +84,13 @@ pub(super) fn signed_out(social: bool, cx: &App) -> AnyElement {
 }
 
 /// `h2.text-lg.font-semibold.text-contrast`.
-fn title(text: &'static str, t: &Theme) -> gpui::Div {
+fn title(text: impl Into<SharedString>, t: &Theme) -> gpui::Div {
     div()
         .text_size(px(18.))
         .line_height(px(28.))
         .font_weight(FontWeight::SEMIBOLD)
         .text_color(t.contrast)
-        .child(text)
+        .child(text.into())
 }
 
 fn secondary(text: impl Into<SharedString>, t: &Theme) -> gpui::Div {
@@ -144,7 +144,7 @@ fn refresh_store(store: &Entity<Store>, cx: &mut AsyncApp) {
 /// `notifySaveError`.
 fn notify_save_error(error: &anyhow::Error, cx: &mut App) {
     tracing::error!("{error:#}");
-    notify(cx, Toast::new(ToastKind::Error, "Failed to update profile").text(error.to_string()));
+    notify(cx, Toast::new(ToastKind::Error, fl!("settings-profile-save-error")).text(error.to_string()));
 }
 
 /// A profile change waiting in the save queue.
@@ -326,9 +326,10 @@ impl ProfileSettings {
         if bytes.len() as u64 > MAX_USER_ICON_SIZE {
             notify(
                 cx,
-                Toast::new(ToastKind::Error, "File too large").text(format!(
-                    "File {name} is too big. The maximum file size is {:.2} MiB.",
-                    MAX_USER_ICON_SIZE as f64 / (1024. * 1024.)
+                Toast::new(ToastKind::Error, fl!("file-button-file-too-large-title")).text(fl!(
+                    "file-button-file-too-large-description",
+                    filename = name.clone(),
+                    maxSize = crate::i18n::format_bytes(MAX_USER_ICON_SIZE, 2)
                 )),
             );
             return;
@@ -398,8 +399,8 @@ impl ProfileSettings {
                         tracing::error!("{error:#}");
                         notify(
                             cx,
-                            Toast::new(ToastKind::Error, "Failed to update profile")
-                                .text("An error occurred while updating your profile. Please try again."),
+                            Toast::new(ToastKind::Error, fl!("settings-profile-save-error"))
+                                .text(fl!("settings-profile-save-error-description")),
                         );
                     }
                 }
@@ -412,9 +413,9 @@ impl ProfileSettings {
     /// The public-information note, linking to the user page and the API docs.
     fn description(&self, cx: &mut Context<Self>) -> AnyElement {
         let t = cx.theme().clone();
-        let text = "Your profile information is publicly viewable on Modrinth and through the Modrinth API.";
-        let links = ["viewable on Modrinth", "Modrinth API"]
-            .map(|link| text.find(link).map(|i| i..i + link.len()).unwrap_or_default());
+        let text = fl!("monolith-settings-account-your-profile-information-is-publicly-viewable");
+        let links = [fl!("monolith-settings-account-viewable-on-modrinth"), fl!("monolith-settings-account-modrinth-api")]
+            .map(|link| text.find(&link).map(|i| i..i + link.len()).unwrap_or_default());
         let highlights = links.iter().enumerate().map(|(i, range)| {
             let underline = (self.hovered_link == Some(i))
                 .then(|| UnderlineStyle { thickness: px(1.), color: Some(t.link), wavy: false });
@@ -534,7 +535,7 @@ impl Render for ProfileSettings {
             .flex()
             .flex_col()
             .gap(px(10.))
-            .child(title("Profile picture", &t))
+            .child(title(fl!("settings-profile-profile-picture-title"), &t))
             .child(
                 div()
                     .flex()
@@ -548,7 +549,7 @@ impl Render for ProfileSettings {
                             .gap(px(8.))
                             .child(
                                 Button::new("profile-upload-avatar")
-                                    .label("Upload image")
+                                    .label(fl!("button-upload-image"))
                                     .icon("upload")
                                     .disabled(self.avatar_saving)
                                     .on_click(cx.listener(|this, _, _, cx| this.pick_avatar(cx))),
@@ -556,7 +557,7 @@ impl Render for ProfileSettings {
                             .when(has_avatar, |el| {
                                 el.child(
                                     Button::new("profile-remove-avatar")
-                                        .label("Remove image")
+                                        .label(fl!("button-remove-image"))
                                         .icon("trash")
                                         .disabled(self.avatar_saving)
                                         .on_click(cx.listener(|this, _, _, cx| this.remove_avatar(cx))),
@@ -569,7 +570,7 @@ impl Render for ProfileSettings {
             .flex()
             .flex_col()
             .gap(px(10.))
-            .child(title("Username", &t))
+            .child(title(fl!("label-username"), &t))
             .child(
                 div()
                     .flex()
@@ -577,13 +578,13 @@ impl Render for ProfileSettings {
                     .gap(px(8.))
                     .child(
                         Button::new("profile-change-username")
-                            .label("Change username")
+                            .label(fl!("settings-profile-username-change"))
                             .icon("user-pen")
                             .on_click(|_, _, cx| cx.open_url(&format!("{SITE_URL}/settings/profile"))),
                     )
                     .child(
                         Button::new("profile-refresh")
-                            .label("Refresh profile")
+                            .label(fl!("settings-profile-refresh"))
                             .icon("refresh-cw")
                             .disabled(!self.can_refresh(cx))
                             .on_click(cx.listener(|this, _, _, cx| this.refresh_profile(cx))),
@@ -594,7 +595,7 @@ impl Render for ProfileSettings {
             .flex()
             .flex_col()
             .gap(px(10.))
-            .child(title("Bio", &t))
+            .child(title(fl!("settings-profile-bio-title"), &t))
             .child(
                 div()
                     .id("profile-bio")
@@ -621,7 +622,7 @@ impl Render for ProfileSettings {
                     .text_color(if bio_valid { t.secondary } else { t.red })
                     .child(format!("{}/{BIO_MAX_LENGTH}", bio.encode_utf16().count())),
             )
-            .child(secondary("A short description to tell everyone a little bit about you.", &t));
+            .child(secondary(fl!("settings-profile-bio-description"), &t));
 
         div()
             .flex()
@@ -637,32 +638,32 @@ impl Render for ProfileSettings {
 #[derive(Clone, Copy)]
 struct SocialPreference {
     key: &'static str,
-    title: &'static str,
-    description: &'static str,
-    options: &'static [(&'static str, &'static str)],
+    title: fn() -> String,
+    description: fn() -> String,
+    options: &'static [(&'static str, fn() -> String)],
     default: &'static str,
 }
 
 const SOCIAL_PREFERENCES: [SocialPreference; 3] = [
     SocialPreference {
         key: "friend_privacy",
-        title: "Friend requests",
-        description: "Control who can send you friend requests on Modrinth.",
-        options: &[("everyone", "Everyone"), ("mutual", "Friends of friends"), ("none", "No one")],
+        title: || fl!("settings-social-friend-requests-title"),
+        description: || fl!("settings-social-friend-requests-description"),
+        options: &[("everyone", || fl!("settings-social-interaction-source-everyone")), ("mutual", || fl!("settings-social-interaction-source-friends-of-friends")), ("none", || fl!("settings-social-interaction-source-no-one"))],
         default: "everyone",
     },
     SocialPreference {
         key: "activity_privacy",
-        title: "Activity status",
-        description: "Control who can see when you're online and what you're playing.",
-        options: &[("friends", "Friends"), ("none", "No one")],
+        title: || fl!("settings-social-activity-status-title"),
+        description: || fl!("settings-social-activity-status-description"),
+        options: &[("friends", || fl!("settings-social-interaction-source-friends")), ("none", || fl!("settings-social-interaction-source-no-one"))],
         default: "friends",
     },
     SocialPreference {
         key: "shared_instances_privacy",
-        title: "Shared instance invites",
-        description: "Control who can send you invites to shared instances.",
-        options: &[("everyone", "Everyone"), ("friends", "Friends"), ("none", "No one")],
+        title: || fl!("settings-social-shared-instance-invites-title"),
+        description: || fl!("settings-social-shared-instance-invites-description"),
+        options: &[("everyone", || fl!("settings-social-interaction-source-everyone")), ("friends", || fl!("settings-social-interaction-source-friends")), ("none", || fl!("settings-social-interaction-source-no-one"))],
         default: "everyone",
     },
 ];
@@ -802,8 +803,8 @@ impl SocialSettings {
                         this.values[index] = previous;
                         notify(
                             cx,
-                            Toast::new(ToastKind::Warning, "Failed to sync settings")
-                                .text("Your settings could not be saved to your Modrinth account. Please try again."),
+                            Toast::new(ToastKind::Warning, fl!("settings-preferences-update-failed-title"))
+                                .text(fl!("settings-preferences-update-failed-description")),
                         );
                     }
                 }
@@ -831,8 +832,8 @@ impl SocialSettings {
                         tracing::error!("Failed to unblock user: {error:#}");
                         notify(
                             cx,
-                            Toast::new(ToastKind::Error, "Failed to unblock user")
-                                .text("An error occurred while unblocking this user. Please try again."),
+                            Toast::new(ToastKind::Error, fl!("settings-social-blocked-users-unblock-error"))
+                                .text(fl!("settings-social-blocked-users-unblock-error-description")),
                         );
                     }
                 }
@@ -847,14 +848,14 @@ impl SocialSettings {
         let preference = SOCIAL_PREFERENCES[index];
         let disabled = self.preferences_loading || self.saving || self.preferences.is_none();
         let tooltip = if self.preferences_loading {
-            "Loading your preferences…"
+            fl!("settings-social-interaction-source-loading")
         } else if self.saving {
-            "Saving your preferences…"
+            fl!("settings-social-interaction-source-saving")
         } else {
-            "Your preferences are currently unavailable."
+            fl!("settings-social-interaction-source-unavailable")
         };
         let selected = preference.options.iter().position(|(value, _)| *value == self.values[index]);
-        let labels = preference.options.iter().map(|(_, label)| SharedString::from(*label)).collect();
+        let labels = preference.options.iter().map(|(_, label)| SharedString::from(label())).collect();
         let mut control = SegmentedControl::new(("social-preference", index), labels, selected);
         if disabled {
             control = control.disabled_items((0..preference.options.len()).collect(), tooltip);
@@ -868,9 +869,9 @@ impl SocialSettings {
             .flex()
             .flex_col()
             .gap(px(10.))
-            .child(title(preference.title, &t))
+            .child(title((preference.title)(), &t))
             .child(div().flex().child(control))
-            .child(secondary(preference.description, &t))
+            .child(secondary((preference.description)(), &t))
             .into_any_element()
     }
 
@@ -886,8 +887,8 @@ impl SocialSettings {
             .bg(t.surface_3)
             .font_weight(FontWeight::SEMIBOLD)
             .text_color(t.base)
-            .child(div().flex_1().min_w_0().pr(px(8.)).truncate().child("User"))
-            .child(div().w(px(112.)).flex().justify_end().child("Actions"));
+            .child(div().flex_1().min_w_0().pr(px(8.)).truncate().child(fl!("settings-social-blocked-users-column-user")))
+            .child(div().w(px(112.)).flex().justify_end().child(fl!("settings-social-blocked-users-column-actions")));
         let body = if self.blocked.is_empty() {
             let content = if self.blocked_loading {
                 div()
@@ -895,7 +896,7 @@ impl SocialSettings {
                     .items_center()
                     .gap(px(8.))
                     .child(spinner("blocked-users-loading", px(20.), t.secondary))
-                    .child("Loading blocked users…")
+                    .child(fl!("settings-social-blocked-users-loading"))
                     .into_any_element()
             } else if self.load_error {
                 div()
@@ -903,16 +904,16 @@ impl SocialSettings {
                     .flex_col()
                     .items_center()
                     .gap(px(12.))
-                    .child("Blocked users could not be loaded.")
+                    .child(fl!("settings-social-blocked-users-load-error"))
                     .child(
                         Button::new("blocked-users-retry")
-                            .label("Retry")
+                            .label(fl!("app-settings-synced-options-game-settings-retry"))
                             .kind(ButtonKind::Outlined(None))
                             .on_click(cx.listener(|this, _, _, cx| this.load_blocked(cx))),
                     )
                     .into_any_element()
             } else {
-                div().child("You haven't blocked anyone.").into_any_element()
+                div().child(fl!("settings-social-blocked-users-empty")).into_any_element()
             };
             div()
                 .flex()
@@ -934,7 +935,7 @@ impl SocialSettings {
                     let id = user.id.clone();
                     let unblocking = self.unblocking.as_deref() == Some(user.id.as_str());
                     let mut unblock = Button::new(("unblock-user", i))
-                        .label("Unblock")
+                        .label(fl!("settings-social-blocked-users-unblock"))
                         .kind(ButtonKind::Outlined(None))
                         .disabled(busy)
                         .on_click(cx.listener(move |this, _, _, cx| this.unblock(id.clone(), cx)));
@@ -1011,7 +1012,7 @@ impl SocialSettings {
 impl Render for SocialSettings {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = cx.theme().clone();
-        let bullet = |text: &'static str| {
+        let bullet = |text: String| {
             div()
                 .flex()
                 .child(div().w(px(20.)).flex_none().flex().justify_center().child("•"))
@@ -1038,16 +1039,16 @@ impl Render for SocialSettings {
                             .flex()
                             .flex_col()
                             .gap(px(4.))
-                            .child(title("Blocked users", &t))
-                            .child(secondary("These are the users you have blocked on Modrinth. They cannot:", &t))
+                            .child(title(fl!("settings-social-blocked-users-title"), &t))
+                            .child(secondary(fl!("settings-social-blocked-users-description"), &t))
                             .child(
                                 div()
                                     .flex()
                                     .flex_col()
                                     .gap(px(4.))
                                     .text_color(t.secondary)
-                                    .child(bullet("Send you friend requests"))
-                                    .child(bullet("Invite you to shared instances")),
+                                    .child(bullet(fl!("settings-social-blocked-users-restriction-friend-requests")))
+                                    .child(bullet(fl!("settings-social-blocked-users-restriction-shared-instances"))),
                             ),
                     )
                     .child(self.table(cx)),

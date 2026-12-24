@@ -45,7 +45,7 @@ impl EventEmitter<AddRowEvent> for AddFriendsRow {}
 
 impl AddFriendsRow {
     pub fn new(large: bool, cx: &mut Context<Self>) -> Self {
-        let input = cx.new(|cx| TextInput::new("Modrinth username", cx));
+        let input = cx.new(|cx| TextInput::new(fl!("friends-add-friend-inline-placeholder"), cx));
         cx.subscribe(&input, |this, input, event: &InputEvent, cx| match event {
             InputEvent::Changed => {
                 let query = input.read(cx).text().trim().to_string();
@@ -314,7 +314,7 @@ impl AddFriendsRow {
                                                 .py(px(6.))
                                                 .text_color(t.secondary)
                                                 .when(!large, |el| el.text_sm_tw())
-                                                .child(if settled { "No users found" } else { "Searching..." }),
+                                                .child(if settled { fl!("friends-add-friend-inline-no-results") } else { fl!("label-searching") }),
                                         )
                                     })
                                     .children(rows),
@@ -359,7 +359,7 @@ impl AddFriendsRow {
                         .when(!large, |el| el.text_sm_tw())
                         .cursor_pointer()
                         .hover(|s| s.bg(t.surface_5))
-                        .tooltip_text(format!("Remove {}", user.username))
+                        .tooltip_text(fl!("friends-add-friend-inline-remove-user", username = user.username.clone()))
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.selected.retain(|u| u.id != id);
                             cx.notify();
@@ -392,9 +392,9 @@ impl Render for AddFriendsRow {
         let t = if self.large { cx.theme().clone() } else { sidebar_tokens(cx.theme()) };
         let field = self.field(window, &t, cx);
         let count = self.selected.len();
-        let send_label = if count == 1 { "Send friend request" } else { "Send friend requests" };
+        let send_label = fl!("monolith-friends-add-send-friend-requests", count = count);
         let send = if self.large {
-            Button::new("add-friend-send").label("Send").icon("send")
+            Button::new("add-friend-send").label(fl!("friends-add-friend-inline-send-short")).icon("send")
         } else {
             Button::icon_button("add-friend-send", "send", send_label).size(ButtonSize::Sm)
         }
@@ -443,7 +443,7 @@ impl Render for AddFriendModal {
             window.focus(&handle, cx);
         }
         let t = cx.theme().clone();
-        ModalFrame::new("Add a friend").width(px(512.)).child(
+        ModalFrame::new(fl!("friends-add-friend-title")).width(px(512.)).child(
             div()
                 .flex()
                 .flex_col()
@@ -466,13 +466,13 @@ impl Render for AddFriendModal {
                                 .text_2xl_tw()
                                 .font_weight(FontWeight::SEMIBOLD)
                                 .text_color(t.contrast)
-                                .child("Keep up with your friends"),
+                                .child(fl!("friends-add-friend-heading")),
                         )
                         .child(
                             div()
                                 .text_base_tw()
                                 .text_color(t.base)
-                                .child("See when your friends are online and what they're playing."),
+                                .child(fl!("friends-add-friend-description")),
                         ),
                 )
                 .child(
@@ -480,7 +480,7 @@ impl Render for AddFriendModal {
                         div()
                             .text_sm_tw()
                             .text_color(t.secondary)
-                            .child("Search for their Modrinth username, which may be different from their Minecraft one."),
+                            .child(fl!("friends-add-friend-helper")),
                     ),
                 ),
         )

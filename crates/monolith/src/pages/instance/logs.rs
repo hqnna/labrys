@@ -27,13 +27,13 @@ enum Level {
 }
 
 impl Level {
-    fn label(self) -> &'static str {
+    fn label(self) -> String {
         match self {
-            Self::Error => "Error",
-            Self::Warn => "Warn",
-            Self::Info => "Info",
-            Self::Debug => "Debug",
-            Self::Trace => "Trace",
+            Self::Error => fl!("label-error").to_string(),
+            Self::Warn => fl!("monolith-instance-logs-warn").to_string(),
+            Self::Info => fl!("servers-notice-heading-info").to_string(),
+            Self::Debug => fl!("monolith-instance-logs-debug").to_string(),
+            Self::Trace => fl!("monolith-instance-logs-trace").to_string(),
         }
     }
 }
@@ -107,7 +107,7 @@ fn push_lines(target: &mut Vec<Line>, text: &str) {
 
 impl LogsTab {
     pub fn new(id: String, cx: &mut Context<Self>) -> Self {
-        let search = cx.new(|cx| TextInput::new("Search logs", cx));
+        let search = cx.new(|cx| TextInput::new(fl!("monolith-instance-logs-search-logs"), cx));
         cx.subscribe(&search, |_, _, event: &InputEvent, cx| {
             if matches!(event, InputEvent::Changed) {
                 cx.notify();
@@ -237,7 +237,7 @@ impl LogsTab {
                                 .unwrap_or(0);
                         }
                     }
-                    Err(error) => super::show_error("Couldn't load logs", &error, cx),
+                    Err(error) => super::show_error(&fl!("monolith-instance-logs-couldnt-load-logs"), &error, cx),
                 }
                 cx.notify();
             })
@@ -281,7 +281,7 @@ impl LogsTab {
                         this.historical = lines;
                         this.scroll.scroll_to_bottom();
                     }
-                    Err(error) => super::show_error("Couldn't read the log file", &error, cx),
+                    Err(error) => super::show_error(&fl!("monolith-instance-logs-couldnt-read-the-log-file"), &error, cx),
                 }
                 cx.notify();
             })
@@ -335,7 +335,7 @@ impl LogsTab {
         let has_logs = !self.lines().is_empty();
         let shown = self.shown_files(cx);
 
-        let mut options: Vec<SharedString> = vec!["Live Log".into()];
+        let mut options: Vec<SharedString> = vec![fl!("monolith-instance-logs-live-log").into()];
         options.extend(shown.iter().map(|f| SharedString::from(f.filename.clone())));
         let weak = cx.weak_entity();
         let source = Dropdown::new("log-source", options, Some(self.selected)).width(px(220.)).on_select(move |i, _, cx| {
@@ -353,7 +353,7 @@ impl LogsTab {
             .into_iter()
             .map(|level| {
                 let on = self.filters.contains(&level);
-                super::quick_filter(SharedString::from(format!("level-{}", level.label())), level.label(), None, on, cx)
+                super::quick_filter(SharedString::from(format!("level-{}", level.label())), &level.label(), None, on, cx)
                     .on_click(cx.listener(move |this, _, _, cx| {
                         if !this.filters.remove(&level) {
                             this.filters.insert(level);
@@ -373,7 +373,7 @@ impl LogsTab {
             .when(live && has_logs, |el| {
                 el.child(
                     Button::new("log-clear")
-                        .label("Clear")
+                        .label(fl!("button-clear"))
                         .icon("x")
                         .kind(ButtonKind::Quiet(None))
                         .size(ButtonSize::Lg)
@@ -386,21 +386,21 @@ impl LogsTab {
             })
             .when(!live, |el| {
                 let mut b = Button::new("log-delete")
-                    .label("Delete")
+                    .label(fl!("label-delete"))
                     .icon("trash")
                     .kind(ButtonKind::QuietFilled(ButtonColor::Red))
                     .size(ButtonSize::Lg)
                     .disabled(delete_blocked)
                     .on_click(cx.listener(|this, _, _, cx| this.confirm_delete(cx)));
                 if delete_blocked {
-                    b = b.tooltip("Cannot delete latest.log while the instance is running");
+                    b = b.tooltip(fl!("monolith-instance-logs-cannot-delete-latest-log-while-the"));
                 }
                 el.child(b)
             })
             .when(has_logs, |el| {
                 el.child(
                     Button::new("log-copy")
-                        .label("Copy")
+                        .label(fl!("monolith-instance-logs-copy"))
                         .icon("copy")
                         .kind(ButtonKind::Quiet(None))
                         .size(ButtonSize::Lg)
@@ -412,7 +412,7 @@ impl LogsTab {
             })
             .child(
                 Button::new("log-expand")
-                    .label(if fullscreen { "Collapse" } else { "Expand" })
+                    .label(if fullscreen { fl!("console-actions-collapse") } else { fl!("console-actions-expand") })
                     .icon(if fullscreen { "contract" } else { "expand" })
                     .kind(ButtonKind::Quiet(None))
                     .size(ButtonSize::Lg)
@@ -487,7 +487,7 @@ impl LogsTab {
                     .when(!at_bottom && count > 0, |el| {
                         el.child(
                             div().absolute().bottom(px(16.)).right(px(16.)).child(
-                                Button::icon_button("log-bottom", "chevron-down", "Scroll to bottom")
+                                Button::icon_button("log-bottom", "chevron-down", fl!("monolith-instance-logs-scroll-to-bottom"))
                                     .size(ButtonSize::Xl)
                                     .on_click(cx.listener(|this, _, _, cx| {
                                         this.scroll.scroll_to_bottom();
@@ -600,7 +600,7 @@ struct DeleteLogModal {
 impl Render for DeleteLogModal {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = cx.theme().clone();
-        ModalFrame::new("Delete log file")
+        ModalFrame::new(fl!("monolith-instance-logs-delete-log-file"))
             .width(px(500.))
             .child(
                 div()
@@ -620,12 +620,12 @@ impl Render for DeleteLogModal {
                             .font_weight(FontWeight::SEMIBOLD)
                             .text_color(t.red)
                             .child(icon_sized("circle-alert", px(20.), t.red))
-                            .child("This is irreversible"),
+                            .child(fl!("monolith-instance-logs-this-is-irreversible")),
                     )
                     .child(
                         div()
                             .text_color(t.contrast)
-                            .child("Deleting this log file cannot be undone. Are you sure you want to continue?"),
+                            .child(fl!("monolith-instance-logs-deleting-this-log-file-cannot-be")),
                     ),
             )
             .actions(
@@ -636,14 +636,14 @@ impl Render for DeleteLogModal {
                     .p(px(8.))
                     .child(
                         Button::new("log-delete-cancel")
-                            .label("Cancel")
+                            .label(fl!("button-cancel"))
                             .icon("x")
                             .kind(ButtonKind::Outlined(None))
                             .on_click(|_, _, cx| close_modal(cx)),
                     )
                     .child(
                         Button::new("log-delete-confirm")
-                            .label("Delete")
+                            .label(fl!("label-delete"))
                             .icon("trash")
                             .kind(ButtonKind::Colored(ButtonColor::Red))
                             .on_click(cx.listener(|this, _, _, cx| {
@@ -658,7 +658,7 @@ impl Render for DeleteLogModal {
                                         let result = task.await;
                                         this.update(cx, |this, cx| {
                                             if let Err(error) = result {
-                                                super::show_error("Couldn't delete the log file", &error, cx);
+                                                super::show_error(&fl!("monolith-instance-logs-couldnt-delete-the-log-file"), &error, cx);
                                             }
                                             this.selected = 0;
                                             this.historical.clear();

@@ -31,17 +31,17 @@ pub fn render(page: &mut InstancePage, meta: &InstanceMetadata, _window: &mut Wi
                 loader_label(meta.applied_content_set.loader.as_str()),
                 meta.applied_content_set.game_version
             ),
-            Some("Mod loader and Minecraft version"),
+            Some(fl!("instance-metadata-loader-tooltip")),
             cx,
         ),
     ];
     let playtime = meta.instance.recent_time_played + meta.instance.submitted_time_played;
     if show_play_time && playtime > 0 {
-        metadata.push(meta_item("timer", format_playtime(playtime), Some("Total playtime"), cx));
+        metadata.push(meta_item("timer", format_playtime(playtime), Some(fl!("instance-metadata-playtime-tooltip")), cx));
     }
     metadata.push(match meta.instance.last_played {
-        Some(time) => meta_item("clock", time_ago(time), Some("Last played"), cx),
-        None => meta_item("clock", "Never played".into(), Some("Last played"), cx),
+        Some(time) => meta_item("clock", time_ago(time), Some(fl!("instance-last-played")), cx),
+        None => meta_item("clock", fl!("instance-playtime-never-played").into(), Some(fl!("instance-last-played")), cx),
     });
     // Bullet dividers sit centred in the 26px gaps between items.
     let mut row = div().flex().flex_wrap().items_center().min_w_0();
@@ -60,7 +60,7 @@ pub fn render(page: &mut InstancePage, meta: &InstanceMetadata, _window: &mut Wi
 
     let primary: Button = if running {
         Button::new("instance-stop")
-            .label(if page.stopping { "Stopping..." } else { "Stop" })
+            .label(if page.stopping { fl!("instance-action-stopping") } else { fl!("button-stop") })
             .icon("stop-circle")
             .kind(ButtonKind::Colored(ButtonColor::Red))
             .size(ButtonSize::Xl)
@@ -68,34 +68,34 @@ pub fn render(page: &mut InstancePage, meta: &InstanceMetadata, _window: &mut Wi
             .on_click(cx.listener(|this, _, _, cx| this.stop(cx)))
     } else if installing {
         Button::new("instance-installing")
-            .label("Installing...")
+            .label(fl!("label-installing"))
             .kind(ButtonKind::Colored(ButtonColor::Brand))
             .size(ButtonSize::Xl)
             .disabled(true)
     } else if meta.launch_blocked {
         Button::new("instance-locked")
-            .label("Play")
+            .label(fl!("button-play"))
             .icon("play")
             .kind(ButtonKind::Colored(ButtonColor::Brand))
             .size(ButtonSize::Xl)
             .disabled(true)
-            .tooltip("This instance has been locked")
+            .tooltip(fl!("instance-locked-play-tooltip"))
     } else if meta.instance.install_stage.as_str() != "installed" {
         Button::new("instance-repair")
-            .label("Repair")
+            .label(fl!("instance-action-repair"))
             .icon("download")
             .kind(ButtonKind::Colored(ButtonColor::Brand))
             .size(ButtonSize::Xl)
             .on_click(cx.listener(|this, _, _, cx| this.repair(cx)))
     } else if page.starting {
         Button::new("instance-starting")
-            .label("Starting...")
+            .label(fl!("instance-action-starting"))
             .kind(ButtonKind::Colored(ButtonColor::Brand))
             .size(ButtonSize::Xl)
             .disabled(true)
     } else {
         Button::new("instance-play")
-            .label("Play")
+            .label(fl!("button-play"))
             .icon("play")
             .kind(ButtonKind::Colored(ButtonColor::Brand))
             .size(ButtonSize::Xl)
@@ -163,12 +163,12 @@ pub fn render(page: &mut InstancePage, meta: &InstanceMetadata, _window: &mut Wi
                         .gap(px(8.))
                         .child(primary)
                         .child(
-                            Button::icon_button("instance-settings", "settings", "Instance settings")
+                            Button::icon_button("instance-settings", "settings", fl!("instance-action-settings"))
                                 .size(ButtonSize::Xl)
                                 .on_click(move |_, window, cx| super::settings::open(&settings_id, window, cx)),
                         )
                         .child(
-                            Button::icon_button("instance-more", "more-vertical", "More actions")
+                            Button::icon_button("instance-more", "more-vertical", fl!("instance-action-more-actions"))
                                 .kind(ButtonKind::Quiet(None))
                                 .size(ButtonSize::Xl)
                                 .on_click(more),
@@ -178,7 +178,7 @@ pub fn render(page: &mut InstancePage, meta: &InstanceMetadata, _window: &mut Wi
         .into_any_element()
 }
 
-fn meta_item(icon: &str, label: String, tooltip: Option<&'static str>, cx: &App) -> AnyElement {
+fn meta_item(icon: &str, label: String, tooltip: Option<String>, cx: &App) -> AnyElement {
     let t = cx.theme();
     div()
         .id(SharedString::from(format!("meta-{icon}")))
@@ -198,13 +198,12 @@ fn meta_item(icon: &str, label: String, tooltip: Option<&'static str>, cx: &App)
 
 /// `formatPlaytime`: whole hours, else minutes, else seconds.
 fn format_playtime(seconds: u64) -> String {
-    let plural = |n: u64, unit: &str| format!("{n} {unit}{}", if n == 1 { "" } else { "s" });
     if seconds >= 3600 {
-        plural(seconds / 3600, "hour")
+        fl!("duration-hours", count = (seconds / 3600))
     } else if seconds >= 60 {
-        plural(seconds / 60, "minute")
+        fl!("duration-minutes", count = (seconds / 60))
     } else {
-        plural(seconds, "second")
+        fl!("duration-seconds", count = seconds)
     }
 }
 
@@ -215,7 +214,7 @@ fn instance_actions(id: &str, running: bool, content_locked: bool, page: gpui::W
     if running {
         let page = page.clone();
         items.push(
-            MenuItem::new("Stop", move |_, cx| {
+            MenuItem::new(fl!("button-stop"), move |_, cx| {
                 let _ = page.update(cx, |this, cx| this.stop(cx));
             })
             .icon("stop-circle")
@@ -224,7 +223,7 @@ fn instance_actions(id: &str, running: bool, content_locked: bool, page: gpui::W
     } else if !content_locked {
         let page = page.clone();
         items.push(
-            MenuItem::new("Play", move |_, cx| {
+            MenuItem::new(fl!("button-play"), move |_, cx| {
                 let _ = page.update(cx, |this, cx| this.play(cx));
             })
             .icon("play")
@@ -232,9 +231,9 @@ fn instance_actions(id: &str, running: bool, content_locked: bool, page: gpui::W
         );
     }
     items.push(MenuItem::Divider);
-    items.push(MenuItem::new("Edit", move |window, cx| super::settings::open(&edit_id, window, cx)).icon("edit"));
+    items.push(MenuItem::new(fl!("button-edit"), move |window, cx| super::settings::open(&edit_id, window, cx)).icon("edit"));
     items.push(
-        MenuItem::new("Open folder", move |_, _| crate::pages::home::open_instance_folder(&folder_id)).icon("folder-open"),
+        MenuItem::new(fl!("button-open-folder"), move |_, _| crate::pages::home::open_instance_folder(&folder_id)).icon("folder-open"),
     );
     items
 }
@@ -246,29 +245,29 @@ fn more_actions(meta: &InstanceMetadata, _page: gpui::WeakEntity<InstancePage>) 
         (id.clone(), id.clone(), id.clone(), id.clone(), id.clone(), id);
     let has_icon = meta.instance.icon_path.is_some();
     let mut icon_items = vec![
-        MenuItem::new(if has_icon { "Replace icon" } else { "Select icon" }, move |_, cx| {
+        MenuItem::new(if has_icon { fl!("instance-settings-tabs-general-edit-icon-replace") } else { fl!("instance-settings-tabs-general-edit-icon-select") }, move |_, cx| {
             super::settings::pick_icon(&icon_id, cx)
         })
         .icon("upload"),
-        MenuItem::new("Create an icon", move |_, cx| super::settings::customize_icon(&gen_id, cx)).icon("palette"),
+        MenuItem::new(fl!("instance-settings-tabs-general-edit-icon-create"), move |_, cx| super::settings::customize_icon(&gen_id, cx)).icon("palette"),
     ];
     if has_icon {
-        icon_items.push(MenuItem::new("Remove icon", move |_, _| super::settings::remove_icon(&remove_id)).icon("trash"));
+        icon_items.push(MenuItem::new(fl!("instance-settings-tabs-general-edit-icon-remove"), move |_, _| super::settings::remove_icon(&remove_id)).icon("trash"));
     }
     let mut items = vec![
-        MenuItem::new("Open folder", move |_, _| crate::pages::home::open_instance_folder(&folder_id)).icon("folder-open"),
-        MenuItem::submenu("Edit icon", icon_items).icon("edit"),
-        MenuItem::new("Duplicate", move |_, cx| super::settings::duplicate(&dup_id, cx))
+        MenuItem::new(fl!("button-open-folder"), move |_, _| crate::pages::home::open_instance_folder(&folder_id)).icon("folder-open"),
+        MenuItem::submenu(fl!("instance-settings-tabs-general-edit-icon"), icon_items).icon("edit"),
+        MenuItem::new(fl!("instance-settings-tabs-general-duplicate-button"), move |_, cx| super::settings::duplicate(&dup_id, cx))
             .icon("copy")
             .disabled(meta.instance.install_stage.as_str() != "installed" || meta.quarantined),
     ];
     if !meta.quarantined {
-        items.push(MenuItem::new("Export modpack", move |_, cx| super::export::open(&export_id, cx)).icon("package"));
+        items.push(MenuItem::new(fl!("instance-action-export-modpack"), move |_, cx| super::export::open(&export_id, cx)).icon("package"));
     }
     if !meta.launch_blocked {
         let (name, id) = (meta.instance.name.clone(), meta.instance.id.clone());
         items.push(
-            MenuItem::new("Create shortcut", move |_, cx| create_shortcut(name.clone(), id.clone(), None, None, cx))
+            MenuItem::new(fl!("instance-action-create-shortcut"), move |_, cx| create_shortcut(name.clone(), id.clone(), None, None, cx))
                 .icon("external"),
         );
     }
@@ -276,7 +275,7 @@ fn more_actions(meta: &InstanceMetadata, _page: gpui::WeakEntity<InstancePage>) 
         let id = meta.instance.id.clone();
         items.push(MenuItem::Divider);
         items.push(
-            MenuItem::new("Report", move |_, cx| super::admonitions::report(&id, false, cx))
+            MenuItem::new(fl!("button-report"), move |_, cx| super::admonitions::report(&id, false, cx))
                 .icon("report")
                 .tone(|t| t.red),
         );
@@ -305,10 +304,10 @@ pub fn create_shortcut(name: String, id: String, server: Option<String>, world: 
         };
         let result = crate::backend::run(write_shortcut(name, id, server, world, path)).await;
         cx.update(|cx| match result {
-            Ok(_) => crate::ui::notify(cx, crate::ui::Toast::new(crate::ui::ToastKind::Success, "Shortcut created")),
+            Ok(_) => crate::ui::notify(cx, crate::ui::Toast::new(crate::ui::ToastKind::Success, fl!("instance-worlds-shortcut-created"))),
             Err(error) => crate::ui::notify(
                 cx,
-                crate::ui::Toast::new(crate::ui::ToastKind::Error, "Error creating shortcut").text(format!("{error:#}")),
+                crate::ui::Toast::new(crate::ui::ToastKind::Error, fl!("app-instance-shortcut-creation-error")).text(format!("{error:#}")),
             ),
         });
     })

@@ -67,20 +67,22 @@ pub enum Tool {
 }
 
 /// `toolGroups` in `toolbar.vue`: (tool, label, icon, shortcut).
-const TOOL_GROUPS: &[&[(Tool, &str, &str, &str)]] = &[
-    &[(Tool::Select, "Select", "mouse-pointer-2", "V"), (Tool::Crop, "Crop", "crop", "K")],
-    &[
-        (Tool::Pen, "Pen", "pencil", "P"),
-        (Tool::Highlight, "Highlight", "highlighter", "H"),
-        (Tool::Eraser, "Eraser", "eraser", "E"),
-    ],
-    &[
-        (Tool::Arrow, "Arrow", "move-up-right", "A"),
-        (Tool::Rectangle, "Rectangle", "square", "R"),
-        (Tool::Ellipse, "Ellipse", "circle", "O"),
-    ],
-    &[(Tool::Text, "Text", "type", "T"), (Tool::Censor, "Censor", "eye-off", "C")],
-];
+fn tool_groups() -> Vec<Vec<(Tool, String, &'static str, &'static str)>> {
+        vec![
+        vec![(Tool::Select, fl!("image-viewer-editor-tool-select"), "mouse-pointer-2", "V"), (Tool::Crop, fl!("image-viewer-editor-tool-crop"), "crop", "K")],
+        vec![
+            (Tool::Pen, fl!("image-viewer-editor-tool-pen"), "pencil", "P"),
+            (Tool::Highlight, fl!("image-viewer-editor-tool-highlight"), "highlighter", "H"),
+            (Tool::Eraser, fl!("image-viewer-editor-tool-eraser"), "eraser", "E"),
+        ],
+        vec![
+            (Tool::Arrow, fl!("image-viewer-editor-tool-arrow"), "move-up-right", "A"),
+            (Tool::Rectangle, fl!("image-viewer-editor-tool-rectangle"), "square", "R"),
+            (Tool::Ellipse, fl!("image-viewer-editor-tool-ellipse"), "circle", "O"),
+        ],
+        vec![(Tool::Text, fl!("image-viewer-editor-tool-text"), "type", "T"), (Tool::Censor, fl!("image-viewer-editor-tool-censor"), "eye-off", "C")],
+    ]
+}
 
 #[derive(Clone, Copy, PartialEq, Debug, Default)]
 struct Rect {
@@ -1234,7 +1236,7 @@ impl ImageEditor {
                     }
                 }
                 self.finish_text_editing(cx);
-                let text = "Text".to_string();
+                let text = fl!("image-viewer-editor-tool-text").to_string();
                 let caret = text.len();
                 self.objects.push(Obj::new(Shape::Text { at: p, text, color: self.color, size: self.font_size }));
                 self.changed();
@@ -1567,12 +1569,12 @@ impl ImageEditor {
                 }
             }
             _ if !modifier && !keystroke.modifiers.alt => {
-                let tool = TOOL_GROUPS
-                    .iter()
-                    .flat_map(|g| g.iter())
+                let tool = tool_groups()
+                    .into_iter()
+                    .flatten()
                     .find(|(_, _, _, shortcut)| shortcut.eq_ignore_ascii_case(key));
                 match tool {
-                    Some((tool, ..)) => self.set_tool(*tool, cx),
+                    Some((tool, ..)) => self.set_tool(tool, cx),
                     None => return,
                 }
             }
@@ -2309,11 +2311,11 @@ impl ImageEditor {
     fn toolbar(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let t = cx.theme().clone();
         let mut bar = panel().flex_col().items_center().px(px(12.)).py(px(10.)).bg(t.surface_3);
-        for (gi, group) in TOOL_GROUPS.iter().enumerate() {
+        for (gi, group) in tool_groups().iter().enumerate() {
             if gi > 0 {
                 bar = bar.child(div().w(px(24.)).h(px(1.)).bg(gpui::hsla(0., 0., 1., 0.1)));
             }
-            for &(tool, label, icon, shortcut) in group.iter() {
+            for (tool, label, icon, shortcut) in group.iter().cloned() {
                 let active = self.tool == tool;
                 let button = Button::icon_button(SharedString::from(format!("tool-{label}")), icon, &format!("{label} ({shortcut})"))
                     .kind(ButtonKind::Quiet(active.then_some(ButtonColor::Green)))
@@ -2358,7 +2360,7 @@ impl ImageEditor {
                     .child(label(format!("{} × {} px", self.crop.w as u32, self.crop.h as u32).into()))
                     .child(
                         Button::new("reset-crop")
-                            .label("Reset crop")
+                            .label(fl!("image-viewer-editor-crop-reset"))
                             .kind(ButtonKind::Quiet(None))
                             .disabled(self.is_full_crop())
                             .on_click(cx.listener(|this, _, _, cx| {
@@ -2373,7 +2375,7 @@ impl ImageEditor {
             properties = properties.child(
                 SegmentedControl::new(
                     "eraser-mode",
-                    vec!["Element".into(), "Area".into()],
+                    vec![fl!("image-viewer-editor-eraser-element").into(), fl!("image-viewer-editor-eraser-area").into()],
                     Some(if self.eraser_area { 1 } else { 0 }),
                 )
                 .on_select(move |i, _, cx| {
@@ -2394,7 +2396,7 @@ impl ImageEditor {
                     .size(px(36.))
                     .rounded(px(12.))
                     .cursor_pointer()
-                    .tooltip_text("Colour")
+                    .tooltip_text(fl!("image-viewer-editor-colour"))
                     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                     .on_click(cx.listener(|this, _, _, cx| this.toggle_picker(cx)))
                     .child(div().size_full().rounded(px(12.)).border_1().border_color(t.surface_5).bg(hsla_of(self.color, 1.)))
@@ -2418,7 +2420,7 @@ impl ImageEditor {
                     .min_w_0()
                     .items_center()
                     .gap(px(8.))
-                    .child(label(if size_kind { "Size" } else { "Width" }.into()))
+                    .child(label(if size_kind { fl!("image-viewer-editor-size") } else { fl!("app-settings-default-instance-options-width-title") }.into()))
                     .child(
                         div()
                             .id("editor-width")
@@ -2495,25 +2497,25 @@ impl ImageEditor {
             .gap(px(8.))
             .when(!self.selected.is_empty(), |el| {
                 el.child(
-                    Button::icon_button("editor-delete", "trash", "Delete selected annotation")
+                    Button::icon_button("editor-delete", "trash", &fl!("image-viewer-editor-delete-selection"))
                         .kind(ButtonKind::Quiet(None))
                         .on_click(cx.listener(|this, _, _, cx| this.delete_selection(cx))),
                 )
             })
             .child(
-                Button::icon_button("editor-undo", "undo", "Undo")
+                Button::icon_button("editor-undo", "undo", &fl!("image-viewer-editor-undo"))
                     .kind(ButtonKind::Quiet(None))
                     .disabled(!can_undo)
                     .on_click(cx.listener(|this, _, _, cx| this.undo(cx))),
             )
             .child(
-                Button::icon_button("editor-redo", "redo", "Redo")
+                Button::icon_button("editor-redo", "redo", &fl!("image-viewer-editor-redo"))
                     .kind(ButtonKind::Quiet(None))
                     .disabled(!can_redo)
                     .on_click(cx.listener(|this, _, _, cx| this.redo(cx))),
             )
             .child(
-                Button::icon_button("editor-zoom-out", "zoom-out", "Zoom out")
+                Button::icon_button("editor-zoom-out", "zoom-out", &fl!("files-image_viewer-zoom_out"))
                     .kind(ButtonKind::Quiet(None))
                     .disabled(zoom <= MIN_ZOOM)
                     .on_click(cx.listener(move |this, _, window, cx| this.set_zoom(zoom - 0.1, window, cx))),
@@ -2523,10 +2525,10 @@ impl ImageEditor {
                     Button::new("editor-fit")
                         .kind(ButtonKind::Quiet(None))
                         .full_width()
-                        .tooltip("Fit to workspace")
+                        .tooltip(fl!("image-viewer-editor-zoom-fit-workspace"))
                         // The quiet `Button`'s own colour wins over the `text-white/60` class.
                         .custom(div().text_color(t.base).child(if self.fit {
-                            "Fit".to_string()
+                            fl!("image-viewer-editor-zoom-fit").to_string()
                         } else {
                             format!("{}%", (zoom * 100.).round())
                         }))
@@ -2534,7 +2536,7 @@ impl ImageEditor {
                 ),
             )
             .child(
-                Button::icon_button("editor-zoom-in", "zoom-in", "Zoom in")
+                Button::icon_button("editor-zoom-in", "zoom-in", &fl!("files-image_viewer-zoom_in"))
                     .kind(ButtonKind::Quiet(None))
                     .disabled(zoom >= MAX_ZOOM)
                     .on_click(cx.listener(move |this, _, window, cx| this.set_zoom(zoom + 0.1, window, cx))),
@@ -2546,7 +2548,7 @@ impl ImageEditor {
             .kind(ButtonKind::Colored(ButtonColor::Green))
             .square_left()
             .disabled(busy)
-            .when(!self.save_menu_open, |b| b.tooltip("More save options"))
+            .when(!self.save_menu_open, |b| b.tooltip(fl!("image-viewer-editor-more-save-options")))
             .on_click(move |_, _, cx| {
                 let _ = weak.update(cx, |this, cx| {
                     // A click on the trigger while the menu is open only closes it.
@@ -2556,7 +2558,7 @@ impl ImageEditor {
                     }
                     let w = cx.weak_entity();
                     let items = vec![
-                        MenuItem::new("Overwrite", move |_, cx| {
+                        MenuItem::new(fl!("image-viewer-editor-overwrite"), move |_, cx| {
                             let _ = w.update(cx, |this, cx| this.save(ScreenshotEditSaveMode::ReplaceEdit, cx));
                         })
                         .icon("save"),
@@ -2576,7 +2578,7 @@ impl ImageEditor {
             .child(
                 Button::new("editor-cancel")
                     .icon("x")
-                    .label("Cancel")
+                    .label(fl!("app-library-group-create-cancel"))
                     .kind(ButtonKind::Quiet(None))
                     .disabled(busy)
                     .on_click(cx.listener(|this, _, _, cx| this.cancel(cx))),
@@ -2588,7 +2590,7 @@ impl ImageEditor {
                     .child(
                         Button::new("editor-save")
                             .icon("save")
-                            .label("Save copy")
+                            .label(fl!("image-viewer-editor-save-as-new"))
                             .kind(ButtonKind::Colored(ButtonColor::Green))
                             .square_right()
                             .disabled(busy)

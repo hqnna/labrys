@@ -114,18 +114,18 @@ pub fn render(shell: &mut Shell, window: &mut Window, cx: &mut Context<Shell>) -
     let screenshots = if route == Route::Screenshots { Active::Yes } else { Active::No };
 
     let mut top: Vec<AnyElement> = vec![
-        nav_button("nav-home", "Home", home, div().ml(px(2.)).child(nav_icon("play", home, "nav-home", cx)).into_any_element(), cx)
+        nav_button("nav-home", fl!("app-nav-home"), home, div().ml(px(2.)).child(nav_icon("play", home, "nav-home", cx)).into_any_element(), cx)
             .group("nav-home")
             .on_click(|_, _, cx| navigate(Route::Home, cx))
             .into_any_element(),
-        nav_button("nav-discover", "Discover content", discover, nav_icon("compass", discover, "nav-discover", cx), cx)
+        nav_button("nav-discover", fl!("label-discover-content"), discover, nav_icon("compass", discover, "nav-discover", cx), cx)
             .group("nav-discover")
             .on_click(|_, _, cx| navigate(Route::browse("modpack"), cx))
             .into_any_element(),
     ];
     if show_skins {
         top.push(
-            nav_button("nav-skins", "Skin selector", skins, nav_icon("shirt", skins, "nav-skins", cx), cx)
+            nav_button("nav-skins", fl!("app-skins-title"), skins, nav_icon("shirt", skins, "nav-skins", cx), cx)
                 .group("nav-skins")
                 .on_click(|_, _, cx| navigate(Route::Skins, cx))
                 .into_any_element(),
@@ -133,7 +133,7 @@ pub fn render(shell: &mut Shell, window: &mut Window, cx: &mut Context<Shell>) -
     }
     if show_screenshots {
         top.push(
-            nav_button("nav-screenshots", "Screenshots", screenshots, nav_icon("image", screenshots, "nav-screenshots", cx), cx)
+            nav_button("nav-screenshots", fl!("app-nav-screenshots"), screenshots, nav_icon("image", screenshots, "nav-screenshots", cx), cx)
                 .group("nav-screenshots")
                 .on_click(|_, _, cx| navigate(Route::Screenshots, cx))
                 .into_any_element(),
@@ -232,13 +232,13 @@ pub fn render(shell: &mut Shell, window: &mut Window, cx: &mut Context<Shell>) -
                 .children(quick)
                 .child(div().flex().justify_center().py(px(8.)).child(line()))
                 .child(
-                    nav_button("nav-create", "Create new instance", Active::No, nav_icon("plus", Active::No, "nav-create", cx), cx)
+                    nav_button("nav-create", fl!("app-nav-create-new-instance"), Active::No, nav_icon("plus", Active::No, "nav-create", cx), cx)
                         .group("nav-create")
                         .on_click(|_, window, cx| crate::pages::create_instance::open(window, cx)),
                 ),
         )
         .child(
-            nav_button("nav-settings", "Settings", Active::No, nav_icon("settings", Active::No, "nav-settings", cx), cx)
+            nav_button("nav-settings", fl!("app-library-instance-action-settings"), Active::No, nav_icon("settings", Active::No, "nav-settings", cx), cx)
                 .group("nav-settings")
                 .on_click(|_, window, cx| crate::pages::settings::open(window, cx)),
         )
@@ -246,12 +246,12 @@ pub fn render(shell: &mut Shell, window: &mut Window, cx: &mut Context<Shell>) -
             nav_button(
                 "nav-account",
                 // The menu opens over where the tooltip would be.
-                if menu_open {
-                    ""
+                &if menu_open {
+                    String::new()
                 } else if signed_in {
-                    "Modrinth account"
+                    fl!("app-nav-modrinth-account")
                 } else {
-                    "Sign into Modrinth"
+                    fl!("app-nav-sign-in-to-modrinth-account")
                 },
                 Active::No,
                 match crate::pages::accounts::modrinth_avatar(store) {

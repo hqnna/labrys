@@ -115,15 +115,15 @@ fn exclusion_targets(project_type: &str) -> &'static [&'static str] {
     }
 }
 
-fn project_type_plural(t: &str) -> &'static str {
+fn project_type_plural(t: &str) -> String {
     match t {
-        "mod" => "Mods",
-        "plugin" => "Plugins",
-        "datapack" => "Data Packs",
-        "resourcepack" => "Resource Packs",
-        "shader" => "Shaders",
-        "modpack" => "Modpacks",
-        _ => "Projects",
+        "mod" => fl!("project-type-mod-category"),
+        "plugin" => fl!("project-type-plugin-category"),
+        "datapack" => fl!("project-type-datapack-category"),
+        "resourcepack" => fl!("project-type-resourcepack-category"),
+        "shader" => fl!("project-type-shader-category"),
+        "modpack" => fl!("project-type-modpack-category"),
+        _ => fl!("project-type-project-category"),
     }
 }
 
@@ -184,7 +184,7 @@ pub fn filter_types(project_type: &str, tags: &Tags) -> Vec<FilterType> {
     if pt != "server" {
         types.push(FilterType {
             id: "compatible_dependency_project_ids".into(),
-            name: if pt == "modpack" { "Included content".into() } else { "Depends on".into() },
+            name: if pt == "modpack" { fl!("search-filter_type-included_content").into() } else { fl!("search-filter_type-compatible_dependency_project_ids").into() },
             options: Vec::new(),
             display: Display::Project,
             include: true,
@@ -196,15 +196,15 @@ pub fn filter_types(project_type: &str, tags: &Tags) -> Vec<FilterType> {
     if pt == "mod" || pt == "modpack" {
         types.push(FilterType {
             id: "environment".into(),
-            name: "Environment".into(),
+            name: fl!("search-filter_type-environment").into(),
             options: vec![
                 FilterOption {
                     value: OptionValue::Environment,
-                    ..FilterOption::field("client", "Client", Some("client".into()), "", false)
+                    ..FilterOption::field("client", fl!("search-filter_type-environment-client"), Some("client".into()), "", false)
                 },
                 FilterOption {
                     value: OptionValue::Environment,
-                    ..FilterOption::field("server", "Server", Some("server".into()), "", false)
+                    ..FilterOption::field("server", fl!("search-filter_type-environment-server"), Some("server".into()), "", false)
                 },
             ],
             display: Display::Chips,
@@ -217,7 +217,7 @@ pub fn filter_types(project_type: &str, tags: &Tags) -> Vec<FilterType> {
     if pt != "server" {
         types.push(FilterType {
             id: "game_version".into(),
-            name: "Game version".into(),
+            name: fl!("search-filter_type-game_version").into(),
             options: tags
                 .game_versions
                 .iter()
@@ -246,7 +246,7 @@ pub fn filter_types(project_type: &str, tags: &Tags) -> Vec<FilterType> {
     match pt {
         "mod" => types.push(FilterType {
             id: "mod_loader".into(),
-            name: "Loader".into(),
+            name: fl!("search-filter_type-mod_loader").into(),
             options: loader_options(&|l| supports(l, "mod") && !supports(l, "plugin") && !supports(l, "datapack")),
             display: Display::Expandable(DEFAULT_MOD_LOADERS),
             include: true,
@@ -255,7 +255,7 @@ pub fn filter_types(project_type: &str, tags: &Tags) -> Vec<FilterType> {
         }),
         "modpack" => types.push(FilterType {
             id: "modpack_loader".into(),
-            name: "Loader".into(),
+            name: fl!("search-filter_type-mod_loader").into(),
             options: loader_options(&|l| supports(l, "modpack")),
             display: Display::Chips,
             include: true,
@@ -264,7 +264,7 @@ pub fn filter_types(project_type: &str, tags: &Tags) -> Vec<FilterType> {
         }),
         "shader" => types.push(FilterType {
             id: "shader_loader".into(),
-            name: "Loader".into(),
+            name: fl!("search-filter_type-mod_loader").into(),
             options: loader_options(&|l| supports(l, "shader")),
             display: Display::Expandable(DEFAULT_SHADER_LOADERS),
             include: true,
@@ -276,18 +276,18 @@ pub fn filter_types(project_type: &str, tags: &Tags) -> Vec<FilterType> {
 
     if pt != "server" {
         let file_types: &[(&str, &str, &[&str])] = &[
-            ("required-resource-pack", "Required resource pack", &["datapack"]),
-            ("optional-resource-pack", "Optional resource pack", &["datapack"]),
-            ("sources-jar", "Sources jar", &["mod", "plugin"]),
-            ("dev-jar", "Dev jar", &["mod", "plugin"]),
-            ("javadoc-jar", "Javadocs jar", &["mod", "plugin"]),
-            ("signature", "Signature", &["mod", "resourcepack", "datapack", "shader", "modpack", "plugin", "server"]),
+            ("required-resource-pack", &fl!("version-file-type-required-resource-pack"), &["datapack"]),
+            ("optional-resource-pack", &fl!("version-file-type-optional-resource-pack"), &["datapack"]),
+            ("sources-jar", &fl!("version-file-type-sources-jar"), &["mod", "plugin"]),
+            ("dev-jar", &fl!("version-file-type-dev-jar"), &["mod", "plugin"]),
+            ("javadoc-jar", &fl!("version-file-type-javadoc-jar"), &["mod", "plugin"]),
+            ("signature", &fl!("monolith-browse-filters-signature"), &["mod", "resourcepack", "datapack", "shader", "modpack", "plugin", "server"]),
         ];
         types.push(FilterType {
             id: "license".into(),
-            name: "Project details".into(),
+            name: fl!("search-filter_type-project_details").into(),
             options: vec![
-                FilterOption::field("open_source", "OSI-approved license", Some("scale".into()), "open_source:true", false),
+                FilterOption::field("open_source", fl!("search-filter_type-license-osi_approved"), Some("scale".into()), "open_source:true", false),
                 FilterOption {
                     sub: file_types
                         .iter()
@@ -295,7 +295,7 @@ pub fn filter_types(project_type: &str, tags: &Tags) -> Vec<FilterType> {
                         .map(|(id, label, _)| FilterOption::field(id, *label, None, &format!("file_types:{id}"), true))
                         .collect(),
                     matches_sub: true,
-                    ..FilterOption::field("additional_files", "Additional files", Some("file-plus".into()), "file_types:any", true)
+                    ..FilterOption::field("additional_files", fl!("search-filter_type-file_types"), Some("file-plus".into()), "file_types:any", true)
                 },
             ],
             display: Display::Nested,
@@ -319,24 +319,24 @@ pub fn filter_types(project_type: &str, tags: &Tags) -> Vec<FilterType> {
             .collect()
     };
     let mut disclosures = vec![
-        disclosure("ai_content", "AI-generated content", "sparkles", sub("ai_content", &[("code", "AI Code"), ("assets", "AI Assets"), ("text", "AI Text")])),
-        disclosure("ai_functionality", "Generative AI functionality", "brain-cog", vec![]),
-        disclosure("advertisements", "Advertisements", "megaphone", vec![]),
-        disclosure("epilepsy_triggers", "Photosensitivity triggers", "eye", vec![]),
+        disclosure("ai_content", &fl!("search-filter_type-advanced-disclosure-ai_content"), "sparkles", sub("ai_content", &[("code", &fl!("monolith-browse-filters-ai-code")), ("assets", &fl!("monolith-browse-filters-ai-assets")), ("text", &fl!("monolith-browse-filters-ai-text"))])),
+        disclosure("ai_functionality", &fl!("search-filter_type-advanced-disclosure-ai_functionality"), "brain-cog", vec![]),
+        disclosure("advertisements", &fl!("search-filter_type-advanced-disclosure-advertisements"), "megaphone", vec![]),
+        disclosure("epilepsy_triggers", &fl!("search-filter_type-advanced-disclosure-epilepsy_triggers"), "eye", vec![]),
     ];
     if ["mod", "plugin", "modpack", "server"].contains(&pt) {
         disclosures.push(disclosure(
             "telemetry",
-            "Telemetry",
+            &fl!("search-filter_type-advanced-disclosure-telemetry"),
             "radio-tower",
-            sub("telemetry", &[("opt_in", "Opt-in"), ("opt_out", "Opt-out"), ("always_active", "Always active")]),
+            sub("telemetry", &[("opt_in", &fl!("project-settings-disclosures-telemetry-consent-opt-in")), ("opt_out", &fl!("project-settings-disclosures-telemetry-consent-opt-out")), ("always_active", &fl!("project-settings-disclosures-telemetry-consent-always-active"))]),
         ));
     }
     if ["mod", "plugin", "modpack"].contains(&pt) {
-        disclosures.push(disclosure("system_interactions", "External system interactions", "monitor-cog", vec![]));
+        disclosures.push(disclosure("system_interactions", &fl!("search-filter_type-advanced-disclosure-system_interactions"), "monitor-cog", vec![]));
     }
-    disclosures.push(disclosure("paid_features", "Paid features", "circle-dollar-sign", vec![]));
-    disclosures.push(disclosure("archived", "Archived", "archive", vec![]));
+    disclosures.push(disclosure("paid_features", &fl!("search-filter_type-advanced-disclosure-paid_features"), "circle-dollar-sign", vec![]));
+    disclosures.push(disclosure("archived", &fl!("search-filter_type-advanced-disclosure-archived"), "archive", vec![]));
     for target in exclusion_targets(pt) {
         disclosures.push(FilterOption::field(
             target,
@@ -348,7 +348,7 @@ pub fn filter_types(project_type: &str, tags: &Tags) -> Vec<FilterType> {
     }
     types.push(FilterType {
         id: "advanced".into(),
-        name: "Disclosures".into(),
+        name: fl!("search-filter_type-disclosures").into(),
         options: disclosures,
         display: Display::Nested,
         include: false,

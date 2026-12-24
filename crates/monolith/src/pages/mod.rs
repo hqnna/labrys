@@ -108,13 +108,13 @@ impl Page {
 
     pub fn breadcrumbs(&self, cx: &App) -> Vec<Crumb> {
         match self {
-            Self::Home(_) => vec![Crumb::new("Home").icon("play")],
+            Self::Home(_) => vec![Crumb::new(fl!("app-navigation-home")).icon("play")],
             Self::Browse(page) => page.read(cx).breadcrumbs(cx),
             Self::Project(page) => page.read(cx).breadcrumbs(cx),
             Self::Instance(page) => page.read(cx).breadcrumbs(cx),
             Self::User(page) => page.read(cx).breadcrumbs(cx),
             Self::Skins(page) => page.read(cx).breadcrumbs(cx),
-            Self::Screenshots(_) => vec![Crumb::new("Screenshots").icon("image")],
+            Self::Screenshots(_) => vec![Crumb::new(fl!("app-screenshots-heading")).icon("image")],
             Self::Placeholder(page) => page.read(cx).breadcrumbs(),
         }
     }

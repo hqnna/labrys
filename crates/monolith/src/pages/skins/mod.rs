@@ -157,7 +157,7 @@ pub struct SkinsPage {
 
 impl SkinsPage {
     pub fn new(store: Entity<Store>, cx: &mut Context<Self>) -> Self {
-        let search = cx.new(|cx| TextInput::new("Search skins", cx));
+        let search = cx.new(|cx| TextInput::new(fl!("app-skins-search-placeholder"), cx));
         cx.subscribe(&search, |_, _, event: &InputEvent, cx| {
             if matches!(event, InputEvent::Changed) {
                 cx.notify();
@@ -203,7 +203,7 @@ impl SkinsPage {
     }
 
     pub fn breadcrumbs(&self, _cx: &gpui::App) -> Vec<Crumb> {
-        vec![Crumb::new("Skin selector").icon("shirt")]
+        vec![Crumb::new(fl!("app-skins-title")).icon("shirt")]
     }
 
     fn signed_in(&self) -> bool {
@@ -294,13 +294,13 @@ impl SkinsPage {
                         this.schedule_flush(cx);
                     }
                     Err(error) if is_rate_limited(&error) => crate::pages::instance::show_error(
-                        "Slow down!",
+                        &fl!("app-skins-rate-limit-title"),
                         &anyhow::anyhow!(
-                            "You're changing your skin too frequently. Mojang's servers have temporarily blocked further requests. Please wait a moment before trying again."
+                            fl!("app-skins-rate-limit-text")
                         ),
                         cx,
                     ),
-                    Err(error) => crate::pages::instance::show_error("An error occurred", &error, cx),
+                    Err(error) => crate::pages::instance::show_error(&fl!("notification-error-title"), &error, cx),
                 }
                 this.sync_preview(cx);
                 cx.notify();
@@ -338,7 +338,7 @@ impl SkinsPage {
             .await;
             let _ = this.update(cx, |this, cx| {
                 if let Err(error) = result {
-                    crate::pages::instance::show_error("An error occurred", &error, cx);
+                    crate::pages::instance::show_error(&fl!("notification-error-title"), &error, cx);
                     this.schedule_flush(cx);
                     return;
                 }
@@ -365,7 +365,7 @@ impl SkinsPage {
             let result = task.await;
             let _ = this.update_in(cx, |this, window, cx| match result {
                 Ok(bytes) => this.open_editor(None, Some(bytes), window, cx),
-                Err(error) => crate::pages::instance::show_error("Error processing file", &error, cx),
+                Err(error) => crate::pages::instance::show_error(&fl!("app-skins-dropped-file-error-title"), &error, cx),
             });
         })
         .detach();
@@ -382,9 +382,9 @@ impl SkinsPage {
     fn confirm_delete(&mut self, skin: Skin, cx: &mut Context<Self>) {
         let page = cx.weak_entity();
         let modal = cx.new(|_| super::placeholder::ConfirmModal {
-            title: "Are you sure you want to delete this skin?".into(),
-            body: "This will permanently delete the selected skin. This action cannot be undone.".into(),
-            confirm: "Delete".into(),
+            title: fl!("app-skins-delete-modal-title").into(),
+            body: fl!("app-skins-delete-modal-description").into(),
+            confirm: fl!("app-settings-game-options-keybind-key-delete").into(),
             on_confirm: Box::new(move |_, cx| {
                 let skin = skin.clone();
                 let page = page.clone();
@@ -393,7 +393,7 @@ impl SkinsPage {
                     let result = task.await;
                     let _ = page.update(cx, |page, cx| {
                         if let Err(error) = result {
-                            crate::pages::instance::show_error("An error occurred", &error, cx);
+                            crate::pages::instance::show_error(&fl!("notification-error-title"), &error, cx);
                         }
                         page.reload(cx);
                     });
@@ -437,10 +437,14 @@ impl SkinsPage {
         packs.sort_by_key(|(name, _)| if name == DEFAULT_SECTION { 0 } else { 1 });
 
         let query = query.trim().to_lowercase();
-        std::iter::once(Section { key: "saved".into(), title: "Saved skins".into(), saved: true, skins: saved })
+        std::iter::once(Section { key: "saved".into(), title: fl!("app-skins-section-saved-skins").into(), saved: true, skins: saved })
             .chain(packs.into_iter().map(|(title, skins)| Section {
                 key: format!("default:{title}"),
-                title,
+                title: match title.as_str() {
+                    DEFAULT_SECTION => fl!("app-skins-section-default-skins"),
+                    PRIDE_SECTION => fl!("app-skins-section-modrinth-pride"),
+                    _ => title.clone(),
+                },
                 saved: false,
                 skins,
             }))
@@ -565,7 +569,7 @@ impl SkinsPage {
                         this.original = previous_original;
                         crate::ui::notify(
                             cx,
-                            crate::ui::Toast::new(crate::ui::ToastKind::Error, "Failed to reorder skins")
+                            crate::ui::Toast::new(crate::ui::ToastKind::Error, fl!("app-skins-reorder-error-title"))
                                 .text(format!("{error:#}")),
                         );
                         this.reload(cx);
@@ -746,7 +750,7 @@ impl SkinsPage {
                         .gap(px(6.))
                         .child(
                             Button::new(SharedString::from(format!("skin-edit-{key}")))
-                                .label("Edit")
+                                .label(fl!("app-instance-action-edit"))
                                 .icon("edit")
                                 .kind(ButtonKind::Colored(ButtonColor::Brand))
                                 .on_click(cx.listener(move |this, _, window, cx| {
@@ -756,7 +760,7 @@ impl SkinsPage {
                         )
                         .when(saved && !equipped, |el| {
                             el.child(
-                                Button::icon_button(SharedString::from(format!("skin-delete-{key}")), "trash", "Delete skin")
+                                Button::icon_button(SharedString::from(format!("skin-delete-{key}")), "trash", &fl!("app-skins-delete-button"))
                                     .kind(ButtonKind::Colored(ButtonColor::Red))
                                     .on_click(cx.listener(move |this, _, _, cx| {
                                         cx.stop_propagation();
@@ -826,7 +830,7 @@ impl SkinsPage {
                 .gap(px(6.))
                 .child(
                     Button::new("skin-reset")
-                        .label("Reset")
+                        .label(fl!("profile-restrict-user-reset-button"))
                         .icon("rotate-counter-clockwise")
                         .size(ButtonSize::Lg)
                         .disabled(self.applying)
@@ -834,19 +838,19 @@ impl SkinsPage {
                 )
                 .child(
                     Button::new("skin-apply")
-                        .label("Apply")
+                        .label(fl!("app-skins-apply-button"))
                         .icon(if self.applying { "spinner" } else { "check" })
                         .kind(ButtonKind::Colored(ButtonColor::Brand))
                         .size(ButtonSize::Lg)
                         .disabled(!signed_in || self.applying)
-                        .when(!signed_in, |b| b.tooltip("Sign in to apply skins."))
+                        .when(!signed_in, |b| b.tooltip(fl!("app-skins-demo-apply-tooltip")))
                         .on_click(cx.listener(|this, _, _, cx| this.apply(cx))),
                 )
                 .into_any_element()
         } else {
             let selected = self.selected.clone();
             Button::new("skin-edit-selected")
-                .label("Edit skin")
+                .label(fl!("app-skins-edit-button"))
                 .icon("edit")
                 .size(ButtonSize::Lg)
                 .disabled(selected.is_none())
@@ -860,7 +864,7 @@ impl SkinsPage {
         div()
             .flex()
             .flex_col()
-            .child(div().text_2xl_tw().font_weight(FontWeight::SEMIBOLD).text_color(t.contrast).child("Skin selector"))
+            .child(div().text_2xl_tw().font_weight(FontWeight::SEMIBOLD).text_color(t.contrast).child(fl!("app-skins-title")))
             .child(
                 div()
                     .relative()
@@ -911,14 +915,14 @@ impl SkinsPage {
                                     .line_height(px(24.))
                                     .font_weight(FontWeight::SEMIBOLD)
                                     .text_color(t.contrast)
-                                    .child("Editing with a demo account"),
+                                    .child(fl!("app-skins-demo-title")),
                             )
-                            .child(div().text_base_tw().text_color(t.base).child("Sign in to your Minecraft account to save and apply skins!")),
+                            .child(div().text_base_tw().text_color(t.base).child(fl!("app-skins-demo-description"))),
                     ),
             )
             .child(
                 Button::new("skins-sign-in")
-                    .label("Sign in to Microsoft")
+                    .label(fl!("app-skins-sign-in-button"))
                     .icon("windows")
                     .kind(ButtonKind::Colored(ButtonColor::Brand))
                     .on_click(|_, window, cx| crate::pages::accounts::minecraft_sign_in(window, cx)),
@@ -1002,7 +1006,7 @@ impl Render for SkinsPage {
                                     )
                                     .child(
                                         Button::new("skins-add")
-                                            .label("Add skin")
+                                            .label(fl!("app-skins-modal-add-skin-button"))
                                             .icon("plus")
                                             .kind(ButtonKind::Colored(ButtonColor::Brand))
                                             .size(ButtonSize::Lg)

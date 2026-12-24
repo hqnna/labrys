@@ -44,7 +44,7 @@ pub fn open(id: &str, cx: &mut App) {
     let id = id.to_string();
     let view = cx.new(|cx| {
         let name_input = cx.new(|cx| {
-            let mut input = TextInput::new("Modpack name", cx);
+            let mut input = TextInput::new(fl!("app-export-modal-modpack-name-label"), cx);
             input.set_text(name, cx);
             input
         });
@@ -53,7 +53,7 @@ pub fn open(id: &str, cx: &mut App) {
             input.set_text("1.0.0", cx);
             input
         });
-        let description = cx.new(|cx| TextArea::new("Enter modpack description...", cx));
+        let description = cx.new(|cx| TextArea::new(fl!("app-export-modal-description-placeholder"), cx));
         let mut modal = ExportModal {
             id,
             name: name_input,
@@ -187,7 +187,7 @@ impl ExportModal {
                     let view = cx.new(|_| ExportCompleteModal { path: destination });
                     open_modal(view, cx);
                 }
-                Err(error) => super::show_error("Export failed", &error, cx),
+                Err(error) => super::show_error(&fl!("monolith-instance-export-export-failed"), &error, cx),
             });
         })
         .detach();
@@ -248,14 +248,14 @@ impl ExportModal {
                                 this.sort_desc = !this.sort_desc;
                                 cx.notify();
                             }))
-                            .child("Name")
+                            .child(fl!("files-table-header-name"))
                             .child(icon_sized(if desc { "chevron-down" } else { "chevron-up" }, px(20.), t.contrast)),
                     ),
             )
             .child(
                 tail(cx)
-                    .child(div().w(px(92.)).text_color(t.base).child("Size"))
-                    .child(div().w(px(132.)).text_color(t.base).child("Modified"))
+                    .child(div().w(px(92.)).text_color(t.base).child(fl!("files-table-header-size")))
+                    .child(div().w(px(132.)).text_color(t.base).child(fl!("files-table-header-modified")))
                     .child(div().size(px(20.))),
             );
 
@@ -286,7 +286,7 @@ impl ExportModal {
                     }))
                     .child(div().size(px(20.)))
                     .child(icon_sized("undo", px(20.), t.secondary).group_hover("export-parent", |s| s.text_color(t.contrast)))
-                    .child(div().flex_1().text_color(t.base).child("Parent folder"))
+                    .child(div().flex_1().text_color(t.base).child(fl!("files-row-parent-folder")))
                     .into_any_element(),
             );
             index = 1;
@@ -317,7 +317,7 @@ impl ExportModal {
                     .rounded_b(px(19.))
                     .text_color(t.base)
                     .child(icon_sized("file", px(20.), t.base))
-                    .child("This folder is empty")
+                    .child(fl!("files-layout-empty-folder-title"))
                     .into_any_element(),
             );
         }
@@ -407,9 +407,9 @@ impl ExportModal {
 impl Render for ExportModal {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = cx.theme().clone();
-        let label = |text: &'static str| div().font_weight(FontWeight::SEMIBOLD).text_color(t.contrast).child(text);
+        let label = |text: String| div().font_weight(FontWeight::SEMIBOLD).text_color(t.contrast).child(text);
         let tree = self.tree(cx);
-        ModalFrame::new("Export modpack")
+        ModalFrame::new(fl!("app-export-modal-header"))
             .width(px(736.))
             .child(
                 div()
@@ -420,11 +420,11 @@ impl Render for ExportModal {
                         div()
                             .flex()
                             .gap(px(16.))
-                            .child(div().flex_1().flex().flex_col().gap(px(8.)).child(label("Modpack name")).child(InputFrame::new(&self.name)))
-                            .child(div().flex_1().flex().flex_col().gap(px(8.)).child(label("Version number")).child(InputFrame::new(&self.version))),
+                            .child(div().flex_1().flex().flex_col().gap(px(8.)).child(label(fl!("app-export-modal-modpack-name-label"))).child(InputFrame::new(&self.name)))
+                            .child(div().flex_1().flex().flex_col().gap(px(8.)).child(label(fl!("label-version-number"))).child(InputFrame::new(&self.version))),
                     )
                     .child(
-                        div().flex().flex_col().gap(px(8.)).child(label("Description")).child(
+                        div().flex().flex_col().gap(px(8.)).child(label(fl!("label-description"))).child(
                             div()
                                 .h(px(96.))
                                 .px(px(12.))
@@ -443,14 +443,14 @@ impl Render for ExportModal {
                     .gap(px(8.))
                     .child(
                         Button::new("export-cancel")
-                            .label("Cancel")
+                            .label(fl!("app-instance-add-server-cancel"))
                             .icon("x")
                             .kind(ButtonKind::Outlined(None))
                             .on_click(|_, _, cx| close_modal(cx)),
                     )
                     .child(
                         Button::new("export-submit")
-                            .label("Export")
+                            .label(fl!("app-export-modal-export-button"))
                             .icon("package")
                             .kind(ButtonKind::Colored(ButtonColor::Brand))
                             .on_click(cx.listener(|this, _, window, cx| this.export(window, cx))),
@@ -469,9 +469,9 @@ impl Render for ExportCompleteModal {
         let t = cx.theme().clone();
         let name = self.path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
         let path = self.path.clone();
-        ModalFrame::new("Export complete")
+        ModalFrame::new(fl!("app-export-modal-export-complete"))
             .width(px(500.))
-            .child(div().text_color(t.base).child(format!("{name} was exported successfully.")))
+            .child(div().text_color(t.base).child(fl!("app-export-modal-export-complete-description", name = name.clone())))
             .actions(
                 div()
                     .flex()
@@ -479,7 +479,7 @@ impl Render for ExportCompleteModal {
                     .gap(px(8.))
                     .child(
                         Button::new("export-open-folder")
-                            .label("Open in folder")
+                            .label(fl!("button-open-in-folder"))
                             .icon("folder-open")
                             .on_click(move |_, _, cx| {
                                 cx.reveal_path(&path);
@@ -488,7 +488,7 @@ impl Render for ExportCompleteModal {
                     )
                     .child(
                         Button::new("export-done")
-                            .label("Close")
+                            .label(fl!("notifications-close"))
                             .icon("x")
                             .kind(ButtonKind::Colored(ButtonColor::Brand))
                             .on_click(|_, _, cx| close_modal(cx)),

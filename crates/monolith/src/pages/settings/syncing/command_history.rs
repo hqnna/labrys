@@ -81,14 +81,14 @@ impl Render for CommandHistoryModal {
             .gap(px(8.))
             .child(
                 Button::new("command-history-cancel")
-                    .label("Cancel")
+                    .label(fl!("app-java-detection-cancel"))
                     .icon("x")
                     .kind(ButtonKind::Outlined(None))
                     .on_click(|_, _, cx| close_modal(cx)),
             )
             .child(
                 Button::new("command-history-save")
-                    .label("Save")
+                    .label(fl!("button-save"))
                     .custom(if saving {
                         spinner("command-history-saving", px(20.), t.accent_contrast).into_any_element()
                     } else {
@@ -98,7 +98,7 @@ impl Render for CommandHistoryModal {
                     .disabled(saving)
                     .on_click(cx.listener(|this, _, _, cx| this.save(cx))),
             );
-        ModalFrame::new("Edit command history")
+        ModalFrame::new(fl!("app-settings-synced-options-command-history-editor-title"))
             .width(px(700.))
             .flush_scroll()
             .actions_divider()

@@ -10,8 +10,8 @@ pub mod update;
 use std::cell::RefCell;
 
 use gpui::{
-    App, AppContext as _, Context, FontWeight, InteractiveElement, IntoElement, ParentElement, Render,
-    StatefulInteractiveElement, Styled, Subscription, Window, div, px,
+    App, AppContext as _, Context, FontWeight, IntoElement, ParentElement, Render,
+    Styled, Subscription, Window, div, px,
 };
 use theseus::prelude::SharedInstanceRole;
 
@@ -48,33 +48,33 @@ pub fn is_limit_reached(error: &anyhow::Error) -> bool {
 /// `getErrorMessage`.
 pub fn error_message(error: &anyhow::Error) -> String {
     let message = error.to_string();
-    if message.is_empty() { "Unknown error".into() } else { message }
+    if message.is_empty() { fl!("servers-manage-error-unknown").into() } else { message }
 }
 
-pub fn unavailable_title(reason: Option<Unavailable>, role: Option<SharedInstanceRole>) -> &'static str {
+pub fn unavailable_title(reason: Option<Unavailable>, role: Option<SharedInstanceRole>) -> String {
     match reason {
-        Some(Unavailable::Deleted) => "Shared instance unavailable",
-        Some(Unavailable::Quarantined) if role == Some(SharedInstanceRole::Owner) => "Instance no longer sharable",
-        Some(Unavailable::Quarantined) => "Instance locked",
-        _ => "Shared instance no longer available",
+        Some(Unavailable::Deleted) => fl!("instance-shared-instance-unavailable-not-found-title"),
+        Some(Unavailable::Quarantined) if role == Some(SharedInstanceRole::Owner) => fl!("instance-shared-instance-unavailable-locked-owner-title"),
+        Some(Unavailable::Quarantined) => fl!("instance-shared-instance-unavailable-locked-title"),
+        _ => fl!("instance-shared-instance-unavailable-title"),
     }
 }
 
-pub fn unavailable_text(reason: Option<Unavailable>, role: Option<SharedInstanceRole>) -> &'static str {
+pub fn unavailable_text(reason: Option<Unavailable>, role: Option<SharedInstanceRole>) -> String {
     match reason {
         Some(Unavailable::Deleted) => {
-            "We couldn’t find this shared instance. Your installed content is still on this device."
+            fl!("instance-shared-instance-unavailable-not-found-text")
         }
         Some(Unavailable::AccessRevoked) => {
-            "Your access to the shared instance was revoked. This instance is still available, but it is no longer linked and will no longer receive updates."
+            fl!("instance-shared-instance-unavailable-access-revoked-text")
         }
         Some(Unavailable::Quarantined) if role == Some(SharedInstanceRole::Owner) => {
-            "The shared instance was locked by the Content Moderation team. You are no longer allowed to push updates or re-share this instance."
+            fl!("instance-shared-instance-unavailable-locked-owner-text")
         }
         Some(Unavailable::Quarantined) => {
-            "This shared instance was locked by the Content Moderation team. It will no longer receive updates from the primary instance and cannot be played."
+            fl!("instance-shared-instance-unavailable-locked-text")
         }
-        None => "Your local instance is still available, but it is no longer linked and won't receive updates.",
+        None => fl!("instance-shared-instance-unavailable-text"),
     }
 }
 
@@ -87,16 +87,16 @@ pub fn notify_unavailable(cx: &mut App, reason: Option<Unavailable>, role: Optio
 pub fn notify_error(cx: &mut App, error: &anyhow::Error) {
     tracing::error!("{error:#}");
     let (title, text) = match theseus::error_code(error) {
-        "shared_instances_api_error" => ("Network error", "Unable to connect to shared instances API".to_string()),
+        "shared_instances_api_error" => (fl!("instance-shared-instance-network-error-title"), fl!("instance-shared-instance-network-error-text").to_string()),
         "shared_instance_owner_behind" => (
-            "Couldn't push update",
-            "A newer version was pushed from another Modrinth App installation. Download it, then try again.".to_string(),
+            fl!("instance-shared-instance-owner-behind-title"),
+            fl!("monolith-shared-a-newer-version-was-pushed-from").to_string(),
         ),
         "shared_instance_limit_reached" => {
-            ("Shared instance limit reached", "You can't share any more instances.".to_string())
+            (fl!("instance-shared-instance-limit-reached-title"), fl!("instance-shared-instance-limit-reached-text").to_string())
         }
-        "shared_instance_file_not_allowed" => ("File type not allowed", error_message(error)),
-        _ => ("Something has gone wrong", error_message(error)),
+        "shared_instance_file_not_allowed" => (fl!("instance-shared-instance-file-not-allowed-title"), error_message(error)),
+        _ => (fl!("instance-shared-instance-error-title"), error_message(error)),
     };
     notify(cx, Toast::new(ToastKind::Error, title).text(text));
 }
@@ -164,7 +164,7 @@ impl AccountRequiredModal {
 impl Render for AccountRequiredModal {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = cx.theme();
-        ModalFrame::new("Account required").width(px(548.)).child(
+        ModalFrame::new(fl!("modal-modrinth-account-required-header")).width(px(548.)).child(
             div()
                 .flex()
                 .flex_col()
@@ -181,10 +181,10 @@ impl Render for AccountRequiredModal {
                                 .line_height(px(28.))
                                 .font_weight(FontWeight::SEMIBOLD)
                                 .text_color(t.contrast)
-                                .child("Sign in to a Modrinth account"),
+                                .child(fl!("modal-modrinth-account-required-sign-in-heading")),
                         )
                         .child(div().text_color(t.base).line_height(px(24.)).child(
-                            "You'll need to sign into your Modrinth account before you can use this feature.",
+                            fl!("modal-modrinth-account-required-description"),
                         )),
                 )
                 .child(
@@ -194,7 +194,7 @@ impl Render for AccountRequiredModal {
                         .child(
                             div().flex_1().child(
                                 Button::new("account-required-create")
-                                    .label("Create an account")
+                                    .label(fl!("modal-modrinth-account-required-create-account-button"))
                                     .icon("user-plus")
                                     .full_width()
                                     .on_click(|_, _, cx| {
@@ -206,7 +206,7 @@ impl Render for AccountRequiredModal {
                         .child(
                             div().flex_1().child(
                                 Button::new("account-required-sign-in")
-                                    .label("Sign in to Modrinth")
+                                    .label(fl!("modal-modrinth-account-required-sign-in-button"))
                                     .icon("log-in")
                                     .kind(ButtonKind::Colored(ButtonColor::Brand))
                                     .full_width()
@@ -214,26 +214,19 @@ impl Render for AccountRequiredModal {
                             ),
                         ),
                 )
-                .child(
-                    div()
-                        .flex()
-                        .justify_center()
-                        .gap(px(4.))
-                        .font_weight(FontWeight::MEDIUM)
-                        .text_color(t.base)
-                        .child("Having trouble signing in?")
-                        .child(
-                            div()
-                                .id("account-required-support")
-                                .text_color(t.blue)
-                                .cursor_pointer()
-                                .hover(|s| s.underline())
-                                .on_click(|_, _, _| {
-                                    let _ = open::that_detached("https://support.modrinth.com");
-                                })
-                                .child("Get support"),
+                .child({
+                    let support = gpui::HighlightStyle { color: Some(t.blue), ..Default::default() };
+                    div().flex().justify_center().font_weight(FontWeight::MEDIUM).text_color(t.base).child(
+                        crate::i18n::rich_text(
+                            "account-required-support",
+                            crate::i18n::rich(&fl!("modal-modrinth-account-required-support-prompt")),
+                            move |_| support,
+                            |_, _, _| {
+                                let _ = open::that_detached("https://support.modrinth.com");
+                            },
                         ),
-                ),
+                    )
+                }),
         )
     }
 }

@@ -67,7 +67,7 @@ pub fn show_error(error: &anyhow::Error, context: ErrorContext, cx: &mut App) {
     let debug: SharedString = format!("{error:#}").into();
     let (title, kind) = if code.starts_with("minecraft_auth_") {
         (
-            "Unable to sign in to Minecraft",
+            fl!("monolith-ui-error-modal-unable-to-sign-in-to-minecraft"),
             Kind::MinecraftAuth {
                 network: code == "minecraft_auth_network",
                 hosts_file: code == "minecraft_auth_connection_refused",
@@ -75,16 +75,16 @@ pub fn show_error(error: &anyhow::Error, context: ErrorContext, cx: &mut App) {
         )
     } else if code.starts_with("directory_move_") {
         (
-            "Could not change app directory",
+            fl!("monolith-ui-error-modal-could-not-change-app-directory"),
             Kind::DirectoryMove {
                 read_only: code == "directory_move_permission_denied",
                 no_space: code == "directory_move_no_space",
             },
         )
     } else if code == "no_loader_version" {
-        ("No loader selected", Kind::NoLoaderVersion { instance_id: context.instance_id })
+        (fl!("monolith-ui-error-modal-no-loader-selected"), Kind::NoLoaderVersion { instance_id: context.instance_id })
     } else {
-        ("An error occurred", Kind::Unknown)
+        (fl!("notification-error-title"), Kind::Unknown)
     };
     let retry: Option<Action> = matches!(kind, Kind::MinecraftAuth { .. })
         .then(|| Rc::new(crate::pages::accounts::minecraft_sign_in) as Action);
@@ -96,13 +96,13 @@ pub fn show_error(error: &anyhow::Error, context: ErrorContext, cx: &mut App) {
 pub fn show_state_init_error(debug: impl Into<SharedString>, code: Option<&str>, cx: &mut App) {
     let (title, kind) = match code {
         Some(code) if code.starts_with("directory_move_") => (
-            "Could not change app directory",
+            fl!("monolith-ui-error-modal-could-not-change-app-directory"),
             Kind::DirectoryMove {
                 read_only: code == "directory_move_permission_denied",
                 no_space: code == "directory_move_no_space",
             },
         ),
-        _ => ("Error initializing Monolith", Kind::StateInit),
+        _ => (fl!("monolith-ui-error-modal-error-initializing-monolith"), Kind::StateInit),
     };
     open(ErrorModal::new(title, kind, None, debug.into(), None), false, cx);
 }
@@ -211,8 +211,8 @@ impl ErrorModal {
     }
 }
 
-fn markdown(id: &str, source: &str) -> MarkdownView {
-    MarkdownView::new(SharedString::from(id.to_string()), &MarkdownDoc::parse(source), px(BODY_WIDTH))
+fn markdown(id: &str, source: impl AsRef<str>) -> MarkdownView {
+    MarkdownView::new(SharedString::from(id.to_string()), &MarkdownDoc::parse(source.as_ref()), px(BODY_WIDTH))
 }
 
 /// `.cta-button`: a centered row of buttons between the text.
@@ -234,7 +234,7 @@ impl Render for ErrorModal {
         match self.kind.clone() {
             Kind::MinecraftAuth { network, hosts_file } => {
                 let retry = self.retry.clone();
-                let retry_button = |id: &'static str, label: &'static str| {
+                let retry_button = |id: &'static str, label: String| {
                     let retry = retry.clone();
                     Button::new(id)
                         .label(label)
@@ -250,46 +250,46 @@ impl Render for ErrorModal {
                 if network {
                     body = body.child(markdown(
                         "error-network",
-                        "### Network issues\n\nIt looks like there were issues with Monolith connecting to Microsoft's servers. This is often the result of a poor connection, so we recommend trying again to see if it works.",
+                        fl!("monolith-ui-error-modal-network-issues-it-looks-like-there"),
                     ));
                 } else if hosts_file {
                     body = body.child(markdown(
                         "error-hosts",
-                        "### Network issues\n\nMonolith tried to connect to Microsoft / Xbox / Minecraft services, but the remote server rejected the connection. This may indicate that these services are blocked by the hosts file.",
+                        fl!("monolith-ui-error-modal-network-issues-monolith-tried-to-connect"),
                     ));
                 } else {
                     body = body
                         .child(markdown(
                             "error-account",
-                            "### Try another Microsoft account\n\nDouble check you've signed in with the right account. You may own Minecraft on a different Microsoft account.",
+                            fl!("monolith-ui-error-modal-try-another-microsoft-account-double-check"),
                         ))
-                        .child(cta().child(retry_button("error-try-another", "Try another account")))
+                        .child(cta().child(retry_button("error-try-another", fl!("monolith-ui-error-modal-try-another-account"))))
                         .child(markdown(
                             "error-game-pass",
-                            "### Using PC Game Pass, coming from Bedrock, or just bought the game?\n\nTry signing in with the [official Minecraft Launcher](https://www.minecraft.net/en-us/download) first. Once you're done, come back here and sign in!",
+                            fl!("monolith-ui-error-modal-using-pc-game-pass-coming-from"),
                         ));
                 }
-                body = body.child(cta().child(retry_button("error-try-again", "Try signing in again")));
+                body = body.child(cta().child(retry_button("error-try-again", fl!("monolith-ui-error-modal-try-signing-in-again"))));
             }
             Kind::DirectoryMove { read_only, no_space } => {
                 let text = if read_only {
-                    "### Change directory permissions\n\nIt looks like Monolith is unable to write to the directory you selected. Please adjust the permissions of the directory and try again or cancel the directory change."
+                    fl!("monolith-ui-error-modal-change-directory-permissions-it-looks-like")
                 } else if no_space {
-                    "### Not enough space\n\nIt looks like there is not enough space on the disk containing the directory you selected. Please free up some space and try again or cancel the directory change."
+                    fl!("monolith-ui-error-modal-not-enough-space-it-looks-like")
                 } else {
-                    "Monolith is unable to migrate to the new directory you selected. Please try again or cancel the directory change."
+                    fl!("monolith-ui-error-modal-monolith-is-unable-to-migrate-to")
                 };
                 body = body.child(markdown("error-directory", text)).child(
                     cta()
                         .child(
                             Button::new("error-retry-directory")
-                                .label("Retry directory change")
+                                .label(fl!("monolith-ui-error-modal-retry-directory-change"))
                                 .icon("updated")
                                 .on_click(|_, _, cx| cx.restart()),
                         )
                         .child(
                             Button::new("error-cancel-directory")
-                                .label("Cancel directory change")
+                                .label(fl!("monolith-ui-error-modal-cancel-directory-change"))
                                 .icon("x")
                                 .kind(ButtonKind::Colored(ButtonColor::Red))
                                 .on_click(cx.listener(|modal, _, _, cx| modal.cancel_directory_change(cx))),
@@ -299,19 +299,19 @@ impl Render for ErrorModal {
             Kind::StateInit => {
                 body = body.child(markdown(
                     "error-state-init",
-                    "Monolith failed to load correctly. This may be because of a corrupted file, or because the app is missing crucial files.\n\nYou may be able to fix it through one of the following ways:\n\n- Ensuring you are connected to the internet, then try restarting the app.\n- Redownloading the app.",
+                    fl!("monolith-ui-error-modal-monolith-failed-to-load-correctly-this"),
                 ));
             }
             Kind::NoLoaderVersion { instance_id } => {
                 body = body
                     .child(markdown(
                         "error-no-loader",
-                        "Monolith failed to find the loader version for this instance.\n\nTo resolve this, you need to repair the instance. Click the button below to do so.",
+                        fl!("monolith-ui-error-modal-monolith-failed-to-find-the-loader"),
                     ))
                     .child(
                         cta().child(
                             Button::new("error-repair")
-                                .label("Repair instance")
+                                .label(fl!("installation-settings-repair-instance-title"))
                                 .icon("hammer")
                                 .kind(ButtonKind::Colored(ButtonColor::Brand))
                                 .disabled(self.busy || instance_id.is_none())
@@ -359,7 +359,7 @@ impl Render for ErrorModal {
                                 .font_weight(FontWeight::EXTRA_BOLD)
                                 .text_color(t.contrast)
                                 .child(icon_sized("wrench", px(16.), t.contrast))
-                                .child("Debug information"),
+                                .child(fl!("monolith-ui-error-modal-debug-information")),
                         )
                         .child(icon_sized("dropdown", px(20.), t.secondary).with_transformation(
                             gpui::Transformation::rotate(gpui::radians(if collapsed { 0. } else { std::f32::consts::PI })),
@@ -392,7 +392,7 @@ impl Render for ErrorModal {
                                     .gap(px(8.))
                                     .child(
                                         Button::new("error-copy-debug")
-                                            .label(if self.copied { "Copied" } else { "Inspect debug info" })
+                                            .label(if self.copied { fl!("app-screenshots-copied") } else { fl!("app-error-inspect-debug-info") })
                                             .icon(if self.copied { "check" } else { "text-search" })
                                             .kind(ButtonKind::Outlined(None))
                                             .size(ButtonSize::Xs)
@@ -401,7 +401,7 @@ impl Render for ErrorModal {
                                     )
                                     .child(
                                         Button::new("error-backups")
-                                            .label("Open backups folder")
+                                            .label(fl!("app-error-state-init-open-backups-folder"))
                                             .icon("folder-open")
                                             .kind(ButtonKind::Outlined(None))
                                             .size(ButtonSize::Xs)
@@ -430,7 +430,7 @@ impl Render for ErrorModal {
                     .when(self.closable, |el| {
                         el.child(
                             div().flex().items_center().gap(px(8.)).child(
-                                Button::new("error-close").label("Close").icon("x").on_click(|_, _, cx| close_modal(cx)),
+                                Button::new("error-close").label(fl!("button-close")).icon("x").on_click(|_, _, cx| close_modal(cx)),
                             ),
                         )
                     })

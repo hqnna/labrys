@@ -117,15 +117,15 @@ impl SkinEditModal {
         }
     }
 
-    fn save_tooltip(&self) -> Option<&'static str> {
+    fn save_tooltip(&self) -> Option<String> {
         if self.saving {
-            Some("Saving...")
+            Some(fl!("app-skins-modal-saving-tooltip"))
         } else if self.demo {
-            Some("Sign in to save skins.")
+            Some(fl!("app-skins-modal-demo-save-tooltip"))
         } else if self.skin.is_none() && self.upload.is_none() {
-            Some("Upload a skin first!")
+            Some(fl!("app-skins-modal-upload-skin-first-tooltip"))
         } else if self.skin.is_some() && !self.has_edits() {
-            Some("Make an edit to the skin first!")
+            Some(fl!("app-skins-modal-make-edit-first-tooltip"))
         } else {
             None
         }
@@ -143,7 +143,7 @@ impl SkinEditModal {
                     this.sync_preview(cx);
                     cx.notify();
                 }
-                Err(error) => crate::pages::instance::show_error("An error occurred", &error, cx),
+                Err(error) => crate::pages::instance::show_error(&fl!("notification-error-title"), &error, cx),
             });
         })
         .detach();
@@ -205,7 +205,7 @@ impl SkinEditModal {
                             }
                         });
                     }
-                    Err(error) => crate::pages::instance::show_error("An error occurred", &error, cx),
+                    Err(error) => crate::pages::instance::show_error(&fl!("notification-error-title"), &error, cx),
                 }
                 cx.notify();
             });
@@ -220,7 +220,7 @@ impl SkinEditModal {
     }
 }
 
-fn section_title(text: &'static str, cx: &gpui::App) -> impl IntoElement {
+fn section_title(text: String, cx: &gpui::App) -> impl IntoElement {
     div().mb(px(8.)).text_base_tw().font_weight(FontWeight::SEMIBOLD).text_color(cx.theme().contrast).child(text)
 }
 
@@ -230,7 +230,7 @@ impl Render for SkinEditModal {
         let editing = self.skin.is_some();
         let can_edit_model = !self.skin.as_ref().is_some_and(|s| matches!(s.source, SkinSource::Default));
 
-        let radio = |id: &'static str, label: &'static str, value: MinecraftSkinVariant, cx: &mut Context<Self>| {
+        let radio = |id: &'static str, label: String, value: MinecraftSkinVariant, cx: &mut Context<Self>| {
             let on = self.variant == value;
             div()
                 .id(id)
@@ -267,7 +267,7 @@ impl Render for SkinEditModal {
                 .hover(|s| s.opacity(0.9))
         };
         let mut capes: Vec<gpui::AnyElement> = vec![cape_frame("cape-none".into(), self.cape.is_none())
-            .tooltip_text("No cape")
+            .tooltip_text(fl!("app-skins-modal-no-cape-tooltip"))
             .on_click(cx.listener(|this, _, _, cx| this.select_cape(None, cx)))
             .child(
                 div()
@@ -284,7 +284,7 @@ impl Render for SkinEditModal {
                     .text_xs_tw()
                     .text_color(if self.cape.is_none() { t.brand } else { t.base })
                     .child(icon_sized("x", px(12.), if self.cape.is_none() { t.brand } else { t.base }))
-                    .child("None"),
+                    .child(fl!("app-skins-modal-none-cape-option")),
             )
             .into_any_element()];
         for cape in &self.capes {
@@ -292,7 +292,7 @@ impl Render for SkinEditModal {
             let image = self.cape_images.iter().find(|(c, _)| *c == id).map(|(_, i)| i.clone());
             capes.push(
                 cape_frame(SharedString::from(format!("cape-{id}")), self.cape == Some(id))
-                    .tooltip_text(if cape.name.is_empty() { "Cape".to_string() } else { cape.name.to_string() })
+                    .tooltip_text(if cape.name.is_empty() { fl!("app-skins-modal-cape-section").to_string() } else { cape.name.to_string() })
                     .on_click(cx.listener(move |this, _, _, cx| this.select_cape(Some(id), cx)))
                     .child(
                         div().w(px(60.)).h(px(96.)).rounded(px(5.)).overflow_hidden().bg(t.surface_4).when_some(image, |el, image| {
@@ -304,7 +304,7 @@ impl Render for SkinEditModal {
         }
 
         let tooltip = self.save_tooltip();
-        ModalFrame::new(if editing { "Editing skin" } else { "Adding a skin" })
+        ModalFrame::new(if editing { fl!("app-skins-modal-edit-title") } else { fl!("app-skins-modal-add-title") })
             .child(
                 div()
                     .flex()
@@ -319,9 +319,9 @@ impl Render for SkinEditModal {
                             .w(px(208.))
                             .when(editing && can_edit_model, |el| {
                                 el.child(
-                                    div().child(section_title("Texture", cx)).child(
+                                    div().child(section_title(fl!("app-skins-modal-texture-section"), cx)).child(
                                         Button::new("replace-texture")
-                                            .label("Replace texture")
+                                            .label(fl!("app-skins-modal-replace-texture-button"))
                                             .icon("upload")
                                             .on_click(cx.listener(|this, _, window, cx| this.replace_texture(window, cx))),
                                     ),
@@ -329,16 +329,16 @@ impl Render for SkinEditModal {
                             })
                             .when(can_edit_model, |el| {
                                 el.child(
-                                    div().child(section_title("Arm style", cx)).child(
+                                    div().child(section_title(fl!("app-skins-modal-arm-style-section"), cx)).child(
                                         div()
                                             .flex()
                                             .gap(px(4.))
-                                            .child(radio("arm-wide", "Wide", MinecraftSkinVariant::Classic, cx))
-                                            .child(radio("arm-slim", "Slim", MinecraftSkinVariant::Slim, cx)),
+                                            .child(radio("arm-wide", fl!("app-skins-modal-arm-style-wide"), MinecraftSkinVariant::Classic, cx))
+                                            .child(radio("arm-slim", fl!("app-skins-modal-arm-style-slim"), MinecraftSkinVariant::Slim, cx)),
                                     ),
                                 )
                             })
-                            .child(div().child(section_title("Cape", cx)).child(div().flex().flex_wrap().gap(px(8.)).children(capes))),
+                            .child(div().child(section_title(fl!("app-skins-modal-cape-section"), cx)).child(div().flex().flex_wrap().gap(px(8.)).children(capes))),
                     ),
             )
             .actions(
@@ -348,7 +348,7 @@ impl Render for SkinEditModal {
                     .gap(px(8.))
                     .child(
                         Button::new("skin-modal-cancel")
-                            .label("Cancel")
+                            .label(fl!("app-instance-add-server-cancel"))
                             .icon("x")
                             .kind(ButtonKind::Outlined(None))
                             .disabled(self.saving)
@@ -356,7 +356,7 @@ impl Render for SkinEditModal {
                     )
                     .child(
                         Button::new("skin-modal-save")
-                            .label(if editing { "Save skin" } else { "Add skin" })
+                            .label(if editing { fl!("app-skins-modal-save-skin-button") } else { fl!("app-skins-modal-add-skin-button") })
                             .icon(if self.saving { "spinner" } else if editing { "save" } else { "check" })
                             .kind(ButtonKind::Colored(ButtonColor::Brand))
                             .disabled(tooltip.is_some())

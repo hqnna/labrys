@@ -35,7 +35,7 @@ pub fn render(shell: &mut Shell, window: &mut Window, cx: &mut Context<Shell>) -
             let mut default = div().flex().flex_col().pb(px(8.)).pt(px(4.));
             if show_accounts {
                 default = default
-                    .child(section("Playing as", super::super::pages::accounts::accounts_card(store, &t, cx), &t))
+                    .child(section(&fl!("app-sidebar-playing-as"), super::super::pages::accounts::accounts_card(store, &t, cx), &t))
                     .child(sidebar_divider(&t));
             }
             if show_friends {
@@ -128,10 +128,10 @@ fn checklist_card(
     let angle = turn.eased(ACCORDION, std::time::Duration::ZERO, crate::ui::anim::tw_ease) * std::f32::consts::PI;
     // The header's bottom corners round 300ms after closing (`collapsedCornersVisible`).
     let corners = !open && turn.settled(ACCORDION, std::time::Duration::ZERO);
-    let steps: [(&str, bool, fn(&mut Window, &mut App)); 3] = [
-        ("Create first instance", checklist.has_created_instance, |w, cx| crate::pages::create_instance::open(w, cx)),
-        ("Sign in to Minecraft", checklist.has_logged_into_minecraft, |w, cx| crate::pages::accounts::minecraft_sign_in(w, cx)),
-        ("Sign in to Modrinth", checklist.has_logged_into_modrinth, |w, cx| crate::pages::accounts::modrinth_sign_in(w, cx)),
+    let steps: [(String, bool, fn(&mut Window, &mut App)); 3] = [
+        (fl!("onboarding-checklist-create-instance"), checklist.has_created_instance, |w, cx| crate::pages::create_instance::open(w, cx)),
+        (fl!("onboarding-checklist-login-minecraft"), checklist.has_logged_into_minecraft, |w, cx| crate::pages::accounts::minecraft_sign_in(w, cx)),
+        (fl!("onboarding-checklist-login-modrinth"), checklist.has_logged_into_modrinth, |w, cx| crate::pages::accounts::modrinth_sign_in(w, cx)),
     ];
     let row_shadow = vec![gpui::BoxShadow::new(px(0.), px(1.), gpui::hsla(0., 0., 0., 0.12)).blur_radius(px(0.5))];
     let body = div()
@@ -205,7 +205,7 @@ fn checklist_card(
                 cx.notify();
             })
         })
-        .child(div().font_weight(FontWeight::SEMIBOLD).line_height(px(24.)).child("Getting started"))
+        .child(div().font_weight(FontWeight::SEMIBOLD).line_height(px(24.)).child(fl!("onboarding-checklist-title")))
         .child(
             icon_sized("dropdown", px(20.), t.contrast)
                 .with_transformation(gpui::Transformation::rotate(gpui::radians(angle))),
@@ -223,5 +223,5 @@ fn checklist_card(
 #[allow(dead_code)]
 fn sign_in_button(t: &Theme) -> Button {
     let _ = t;
-    Button::new("sign-in").label("Sign in").icon("log-in").kind(ButtonKind::Colored(ButtonColor::Brand))
+    Button::new("sign-in").label(fl!("app-instance-share-sign-in-button")).icon("log-in").kind(ButtonKind::Colored(ButtonColor::Brand))
 }

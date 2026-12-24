@@ -122,8 +122,8 @@ impl Button {
     }
 
     /// A round, icon-only button (`IconButton`), labelled by its tooltip.
-    pub fn icon_button(id: impl Into<ElementId>, icon: &str, label: &str) -> Self {
-        Self::new(id).icon(icon).circular(true).tooltip(label.to_string())
+    pub fn icon_button(id: impl Into<ElementId>, icon: &str, label: impl AsRef<str>) -> Self {
+        Self::new(id).icon(icon).circular(true).tooltip(label.as_ref().to_string())
     }
 
     pub fn label(mut self, label: impl Into<SharedString>) -> Self {

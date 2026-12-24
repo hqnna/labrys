@@ -332,7 +332,7 @@ fn dismiss_button(id: impl Into<gpui::ElementId>, on_click: impl Fn(&mut App) + 
         .flex_none()
         .mt(px(2.))
         .cursor_pointer()
-        .tooltip_text("Dismiss notification")
+        .tooltip_text(fl!("notifications-dismiss"))
         .on_click(move |_, _, cx| on_click(cx))
         .child(icon_sized("x", px(20.), t.base).group_hover("toast-dismiss", move |s| s.text_color(contrast)))
 }
@@ -340,12 +340,12 @@ fn dismiss_button(id: impl Into<gpui::ElementId>, on_click: impl Fn(&mut App) + 
 impl Render for InviteCard {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = cx.theme().clone();
-        let actor = self.invite.invited_by_username.clone().unwrap_or_else(|| "Someone".into());
+        let actor = self.invite.invited_by_username.clone().unwrap_or_else(|| fl!("notifications-actor-unknown").into());
         let entity = self.invite.shared_instance_name.clone();
         let popup = self.popup;
         let username = self.invite.invited_by_username.clone();
         let text_color = with_alpha(t.contrast, 0.85);
-        let actor_el = div()
+        let mut actor_el = Some(div()
             .id("invite-actor")
             .font_weight(FontWeight::SEMIBOLD)
             .text_color(t.contrast)
@@ -354,7 +354,21 @@ impl Render for InviteCard {
                     crate::shell::navigate(crate::router::Route::User { user: username.clone().into(), project_type: None }, cx);
                 })
             })
-            .child(actor.clone());
+            .child(actor.clone()));
+        let mut entity_el = Some(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(4.))
+                .child(
+                    Avatar::new(AvatarSource::from_icon(self.invite.instance_icon_url.as_deref()), px(28.))
+                        .radius(px(8.))
+                        .raised()
+                        .tint_by(entity.clone()),
+                )
+                .child(div().font_weight(FontWeight::SEMIBOLD).text_color(t.contrast).child(entity.clone())),
+        );
+        let segments = crate::i18n::rich(&fl!("notifications-instance-invite-body", actor = actor.to_string(), entity = entity.to_string()));
         let reviewing = self.reviewing;
         card_frame(SharedString::from(format!("invite-popup-{popup}")), cx).child(
             div()
@@ -390,29 +404,23 @@ impl Render for InviteCard {
                                         .text_size(px(18.))
                                         .line_height(px(24.))
                                         .text_color(text_color)
-                                        .child(actor_el)
-                                        .child("\u{a0}invited you to\u{a0}")
-                                        .child(
-                                            div()
-                                                .flex()
-                                                .items_center()
-                                                .gap(px(4.))
-                                                .child(
-                                                    Avatar::new(AvatarSource::from_icon(self.invite.instance_icon_url.as_deref()), px(28.))
-                                                        .radius(px(8.))
-                                                        .raised()
-                                                        .tint_by(entity.clone()),
-                                                )
-                                                .child(div().font_weight(FontWeight::SEMIBOLD).text_color(t.contrast).child(entity)),
-                                        )
-                                        .child("\u{a0}instance."),
+                                        // One element per word so the sentence wraps like inline text around the chips.
+                                        .children(segments.into_iter().flat_map(|segment| match segment.tag.as_deref() {
+                                            Some("actor") => actor_el.take().into_iter().map(|el| el.into_any_element()).collect::<Vec<_>>(),
+                                            Some("entity") => entity_el.take().into_iter().map(|el| el.into_any_element()).collect(),
+                                            _ => segment
+                                                .text
+                                                .split_inclusive(' ')
+                                                .map(|word| div().child(word.replace(' ', "\u{a0}")).into_any_element())
+                                                .collect(),
+                                        })),
                                 )
                                 .child(dismiss_button(("invite-dismiss", popup as usize), move |cx| remove_popup(cx, popup), cx)),
                         )
                         .child(
                             div().flex().items_center().gap(px(8.)).child(
                                 Button::new(("invite-review", popup as usize))
-                                    .label("Review")
+                                    .label(fl!("notifications-invite-review"))
                                     .kind(ButtonKind::Colored(ButtonColor::Brand))
                                     .disabled(reviewing)
                                     .when(reviewing, |b| b.custom(spinner("invite-review-spinner", px(20.), t.accent_contrast)))
@@ -502,7 +510,7 @@ impl Render for LockCard {
             buttons = buttons
                 .child(
                     Button::new(("lock-view", popup as usize))
-                        .label("View")
+                        .label(fl!("label-view"))
                         .icon("eye")
                         .kind(ButtonKind::Colored(ButtonColor::Brand))
                         .on_click(move |_, _, cx| {
@@ -513,7 +521,7 @@ impl Render for LockCard {
                 )
                 .child(
                     Button::new(("lock-delete", popup as usize))
-                        .label("Delete")
+                        .label(fl!("label-delete"))
                         .icon("trash")
                         .kind(ButtonKind::Outlined(None))
                         .on_click(move |_, window, cx| {
@@ -526,7 +534,7 @@ impl Render for LockCard {
             let review = lock.clone();
             buttons = buttons.child(
                 Button::new(("lock-review", popup as usize))
-                    .label("Review")
+                    .label(fl!("notifications-invite-review"))
                     .icon("eye")
                     .kind(ButtonKind::Colored(ButtonColor::Brand))
                     .on_click(move |_, _, cx| {
@@ -537,10 +545,11 @@ impl Render for LockCard {
             );
         }
         let text = if member {
-            ("The shared instance \"", "\" has been locked by the Modrinth moderation team.")
+            fl!("notifications-instance-quarantined-member-body", entity = lock.name.to_string())
         } else {
-            ("Your shared instance \"", "\" has been locked by the Modrinth moderation team.")
+            fl!("notifications-instance-quarantined-body", entity = lock.name.to_string())
         };
+        let segments = crate::i18n::rich(&text);
         card_frame(SharedString::from(format!("lock-popup-{popup}")), cx).child(
             div()
                 .flex()
@@ -573,9 +582,16 @@ impl Render for LockCard {
                                         .line_height(px(24.))
                                         .text_color(with_alpha(t.contrast, 0.85))
                                         // One element per word so the sentence wraps like inline text.
-                                        .children(text.0.split_inclusive(' ').map(|word| word.replace(' ', "\u{a0}")))
-                                        .child(div().font_weight(FontWeight::SEMIBOLD).text_color(t.contrast).child(lock.name.clone()))
-                                        .children(text.1.split_inclusive(' ').map(|word| word.replace(' ', "\u{a0}"))),
+                                        .children(segments.into_iter().flat_map(|segment| match segment.tag {
+                                            Some(_) => vec![
+                                                div().font_weight(FontWeight::SEMIBOLD).text_color(t.contrast).child(segment.text).into_any_element(),
+                                            ],
+                                            None => segment
+                                                .text
+                                                .split_inclusive(' ')
+                                                .map(|word| div().child(word.replace(' ', "\u{a0}")).into_any_element())
+                                                .collect(),
+                                        })),
                                 )
                                 .child(dismiss_button(
                                     ("lock-dismiss", popup as usize),
@@ -621,15 +637,15 @@ impl Render for LockModal {
                     .line_height(px(32.))
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(t.contrast)
-                    .child("Shared instance locked"),
+                    .child(fl!("app-shared-instance-lock-notice-title")),
             );
         let mut actions = div().flex().justify_end().gap(px(8.)).child(
-            Button::new("lock-close").label("Close").icon("x").kind(ButtonKind::Outlined(None)).on_click(|_, _, cx| close_modal(cx)),
+            Button::new("lock-close").label(fl!("notifications-close")).icon("x").kind(ButtonKind::Outlined(None)).on_click(|_, _, cx| close_modal(cx)),
         );
         if let Some((id, _)) = lock.local.clone() {
             let view_id = id.clone();
             let main = Button::new("lock-modal-view")
-                .label("View")
+                .label(fl!("label-view"))
                 .icon("eye")
                 .kind(ButtonKind::Colored(ButtonColor::Brand))
                 .on_click(move |_, _, cx| {
@@ -637,11 +653,11 @@ impl Render for LockModal {
                     open_instance(&view_id, cx);
                 });
             let menu = div().relative().child(
-                Button::icon_button("lock-modal-more", "chevron-down", "More instance actions")
+                Button::icon_button("lock-modal-more", "chevron-down", fl!("app-shared-instance-lock-notice-more-actions"))
                     .kind(ButtonKind::Colored(ButtonColor::Brand))
                     .on_click(move |event, _, cx| {
                         let id = id.clone();
-                        let item = MenuItem::new("Delete instance", move |window, cx| {
+                        let item = MenuItem::new(fl!("app-shared-instance-lock-notice-delete-instance"), move |window, cx| {
                             close_modal(cx);
                             crate::pages::home::confirm_delete(&id, window, cx);
                         })
@@ -655,7 +671,7 @@ impl Render for LockModal {
             actions = actions.child(div().flex().items_center().gap(px(1.)).child(main.square_right()).child(menu));
         }
         let reason = lock.reason.clone().map(|reason| MarkdownDoc::parse(&reason));
-        ModalFrame::new("Shared instance locked")
+        ModalFrame::new(fl!("app-shared-instance-lock-notice-title"))
             .title_element(title)
             .width(px(544.))
             .child(
@@ -665,8 +681,8 @@ impl Render for LockModal {
                     .gap(px(16.))
                     .child(
                         Admonition::new(AdmonitionKind::Warning)
-                            .header("Instance no longer sharable")
-                            .child("The shared instance was locked by the Content Moderation team. You are no longer allowed to push updates or re-share this instance."),
+                            .header(fl!("instance-shared-instance-unavailable-locked-owner-title"))
+                            .child(fl!("instance-shared-instance-unavailable-locked-owner-text")),
                     )
                     .when_some(reason, |el, doc| {
                         el.child(
@@ -674,7 +690,7 @@ impl Render for LockModal {
                                 .flex()
                                 .flex_col()
                                 .gap(px(8.))
-                                .child(div().font_weight(FontWeight::SEMIBOLD).text_color(t.contrast).child("Reason"))
+                                .child(div().font_weight(FontWeight::SEMIBOLD).text_color(t.contrast).child(fl!("app-shared-instance-lock-notice-reason")))
                                 .child(
                                     div()
                                         .id("lock-reason")

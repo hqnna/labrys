@@ -793,7 +793,7 @@ impl Render for SkinPreview {
             .font_weight(FontWeight::MEDIUM)
             .text_color(t.base)
             .child(icon_sized("unfold-horizontal", px(20.), t.base))
-            .child("Drag to rotate");
+            .child(fl!("monolith-skins-preview-drag-to-rotate"));
 
         div()
             .id("skin-preview")
@@ -817,7 +817,7 @@ impl Render for SkinPreview {
                         .items_center()
                         .justify_center()
                         .text_color(t.base)
-                        .child("Loading..."),
+                        .child(fl!("label-loading")),
                 )
             })
             .map(|el| match (controls_top, self.framing) {
@@ -881,7 +881,7 @@ impl Render for SkinPreview {
                                     .font_weight(FontWeight::SEMIBOLD)
                                     .text_color(t.blue)
                                     .child(icon_sized("eye", px(20.), t.blue))
-                                    .child("Previewing"),
+                                    .child(fl!("app-skins-previewing-badge")),
                             ),
                     )
                 })

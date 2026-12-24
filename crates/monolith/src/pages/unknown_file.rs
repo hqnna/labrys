@@ -74,9 +74,9 @@ pub fn sandbox_notice(t: &Theme) -> AnyElement {
         .w_full()
         .flex_col()
         .gap(px(4.))
-        .child(div().font_weight(FontWeight::SEMIBOLD).text_color(t.contrast).child("Limit mod access with a sandbox"))
+        .child(div().font_weight(FontWeight::SEMIBOLD).text_color(t.contrast).child(fl!("unknown-file-sandbox-notice-title")))
         .child(div().line_height(px(24.)).text_color(t.base).child(
-            "The sandbox isolates Minecraft, limiting mods to your system files, .minecraft, and anything we allow or you allow below. Some mods may not work if the sandbox blocks access they need.",
+            fl!("unknown-file-sandbox-notice-description"),
         ))
         .child(
             div()
@@ -91,7 +91,7 @@ pub fn sandbox_notice(t: &Theme) -> AnyElement {
                 .on_click(|_, _, _| {
                     let _ = open::that_detached(SANDBOX_HELP_URL);
                 })
-                .child("Learn more")
+                .child(fl!("unknown-file-sandbox-notice-learn-more"))
                 .child(icon_sized("external", px(16.), link)),
         )
         .into_any_element()
@@ -119,7 +119,7 @@ pub fn files_table(id: &'static str, names: &[String], window: &mut Window, cx: 
                 .bg(t.surface_3)
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(t.secondary)
-                .child("Unrecognized files"),
+                .child(fl!("unknown-file-warning-modal-unrecognized-files")),
         )
         .children(names.iter().enumerate().map(|(i, name)| {
             div()
@@ -206,14 +206,14 @@ impl Render for UnknownFileWarning {
         let modpack = self.mode == Mode::Modpack;
         let offer = self.offer_sandbox;
         let body = if modpack {
-            " contains files that aren\u{2019}t published on Modrinth. We strongly recommend only installing files from sources you trust."
+            fl!("unknown-file-warning-modal-modpack-warning-body")
         } else {
-            " isn\u{2019}t published on Modrinth. We strongly recommend only installing files from sources you trust."
+            fl!("unknown-file-warning-modal-mod-warning-body")
         };
         let name_len = self.file_name.len();
         let files = modpack.then(|| files_table("unknown-file-list", &self.files, window, cx));
         let dont_show_again = self.dont_show_again;
-        ModalFrame::new("Confirm installation").width(px(544.)).child(
+        ModalFrame::new(fl!("unknown-file-warning-modal-header")).width(px(544.)).child(
             div()
                 .flex()
                 .flex_col()
@@ -222,7 +222,7 @@ impl Render for UnknownFileWarning {
                 .child(
                     div().w_full().child(
                         Admonition::new(AdmonitionKind::Warning)
-                            .header(if modpack { "Unknown files warning" } else { "Unknown file warning" })
+                            .header(if modpack { fl!("unknown-file-warning-modal-modpack-warning-title") } else { fl!("unknown-file-warning-modal-mod-warning-title") })
                             .child(gpui::StyledText::new(format!("{}{body}", self.file_name)).with_highlights([(
                                 0..name_len,
                                 gpui::HighlightStyle {
@@ -239,7 +239,7 @@ impl Render for UnknownFileWarning {
                             .w_full()
                             .line_height(px(24.))
                             .text_color(t.base)
-                            .child("Files that aren't published to Modrinth aren't reviewed."),
+                            .child(fl!("unknown-file-warning-modal-reviewed-files")),
                     )
                 })
                 .children(files)
@@ -251,13 +251,13 @@ impl Render for UnknownFileWarning {
                             .font_weight(FontWeight::MEDIUM)
                             .line_height(px(24.))
                             .text_color(t.orange)
-                            .child("Malware is often distributed through mod files by sharing them on platforms like Discord."),
+                            .child(fl!("unknown-file-warning-modal-malware-warning")),
                     )
                     .when(!modpack, |el| {
                         el.child(
                             div().w_full().child(
                                 Checkbox::new("unknown-file-dont-show", dont_show_again)
-                                    .label("Don\u{2019}t show this warning again")
+                                    .label(fl!("unknown-file-warning-modal-dont-show-again"))
                                     .on_click(cx.listener(|this, _, _, cx| {
                                         this.dont_show_again = !this.dont_show_again;
                                         cx.notify();
@@ -273,7 +273,7 @@ impl Render for UnknownFileWarning {
                         .gap(px(8.))
                         .child(
                             Button::new("unknown-file-install-anyway")
-                                .label("Install anyway")
+                                .label(fl!("unknown-file-warning-modal-install-anyway"))
                                 .kind(ButtonKind::Quiet((!offer).then_some(ButtonColor::Orange)))
                                 .on_click(cx.listener(move |this, _, _, cx| {
                                     let dont_show_again = !this.offer_sandbox && this.dont_show_again;
@@ -282,13 +282,13 @@ impl Render for UnknownFileWarning {
                         )
                         .child(if offer {
                             Button::new("unknown-file-sandbox")
-                                .label("Sandbox and install")
+                                .label(fl!("unknown-file-warning-modal-sandbox-and-install"))
                                 .icon("shield-check")
                                 .kind(ButtonKind::Colored(ButtonColor::Brand))
                                 .on_click(cx.listener(|this, _, _, cx| this.finish(Choice::Sandbox, cx)))
                         } else {
                             Button::new("unknown-file-dont-install")
-                                .label("Don\u{2019}t install")
+                                .label(fl!("unknown-file-warning-modal-dont-install"))
                                 .icon("ban")
                                 .kind(ButtonKind::Colored(ButtonColor::Brand))
                                 .on_click(cx.listener(|this, _, _, cx| this.finish(Choice::Cancel, cx)))

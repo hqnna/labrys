@@ -10,60 +10,159 @@ use gpui::{
 use super::icon_sized;
 use crate::theme::{ActiveTheme as _, Theme, ThemeKind};
 
-const LOADER_LABELS: &[(&str, &str)] = &[
-    ("babric", "Babric"),
-    ("bta-babric", "BTA (Babric)"),
-    ("bukkit", "Bukkit"),
-    ("bungeecord", "BungeeCord"),
-    ("canvas", "Canvas"),
-    ("datapack", "Data Pack"),
-    ("fabric", "Fabric"),
-    ("folia", "Folia"),
-    ("forge", "Forge"),
-    ("geyser", "Geyser Extension"),
-    ("iris", "Iris"),
-    ("java-agent", "Java Agent"),
-    ("legacy-fabric", "Legacy Fabric"),
-    ("liteloader", "LiteLoader"),
-    ("minecraft", "Resource Pack"),
-    ("modloader", "Risugami's ModLoader"),
-    ("mrpack", "Modpack"),
-    ("neoforge", "NeoForge"),
-    ("nilloader", "NilLoader"),
-    ("optifine", "OptiFine"),
-    ("ornithe", "Ornithe"),
-    ("paper", "Paper"),
-    ("purpur", "Purpur"),
-    ("quilt", "Quilt"),
-    ("rift", "Rift"),
-    ("spigot", "Spigot"),
-    ("sponge", "Sponge"),
-    ("vanilla", "Vanilla Shader"),
-    ("velocity", "Velocity"),
-    ("waterfall", "Waterfall"),
-];
+fn loader_label(tag: &str) -> Option<String> {
+    Some(match tag {
+        "babric" => fl!("tag-loader-babric"),
+        "bta-babric" => fl!("tag-loader-bta-babric"),
+        "bukkit" => fl!("tag-loader-bukkit"),
+        "bungeecord" => fl!("tag-loader-bungeecord"),
+        "canvas" => fl!("tag-loader-canvas"),
+        "datapack" => fl!("tag-loader-datapack"),
+        "fabric" => fl!("tag-loader-fabric"),
+        "folia" => fl!("tag-loader-folia"),
+        "forge" => fl!("tag-loader-forge"),
+        "geyser" => fl!("tag-loader-geyser"),
+        "iris" => fl!("tag-loader-iris"),
+        "java-agent" => fl!("tag-loader-java-agent"),
+        "legacy-fabric" => fl!("tag-loader-legacy-fabric"),
+        "liteloader" => fl!("tag-loader-liteloader"),
+        "minecraft" => fl!("tag-loader-minecraft"),
+        "modloader" => fl!("tag-loader-modloader"),
+        "mrpack" => fl!("tag-loader-mrpack"),
+        "neoforge" => fl!("tag-loader-neoforge"),
+        "nilloader" => fl!("tag-loader-nilloader"),
+        "optifine" => fl!("tag-loader-optifine"),
+        "ornithe" => fl!("tag-loader-ornithe"),
+        "paper" => fl!("tag-loader-paper"),
+        "purpur" => fl!("tag-loader-purpur"),
+        "quilt" => fl!("tag-loader-quilt"),
+        "rift" => fl!("tag-loader-rift"),
+        "spigot" => fl!("tag-loader-spigot"),
+        "sponge" => fl!("tag-loader-sponge"),
+        "vanilla" => fl!("tag-loader-vanilla"),
+        "velocity" => fl!("tag-loader-velocity"),
+        "waterfall" => fl!("tag-loader-waterfall"),
+        _ => return None,
+    })
+}
 
-/// Category names whose label is not just the title-cased id.
-const CATEGORY_LABELS: &[(&str, &str)] = &[
-    ("8x-", "8x or lower"),
-    ("512x+", "512x or higher"),
-    ("bedwars", "Bed Wars"),
-    ("gui", "GUI"),
-    ("kitpvp", "Kit PvP"),
-    ("mmo", "MMO"),
-    ("oneblock", "One Block"),
-    ("op", "OP"),
-    ("pbr", "PBR"),
-    ("pokemon", "Pokémon"),
-    ("pve", "PvE"),
-    ("pvp", "PvP"),
-    ("rpg", "RPG"),
-    ("smp", "SMP"),
-    ("recording-smp", "Recording SMP"),
-    ("worldgen", "World Generation"),
-    ("whitelisted", "Whitelisted"),
-    ("world-resets", "World Resets"),
-];
+/// `categoryMessages`: the translated name of each known category tag.
+fn category_label(tag: &str) -> Option<String> {
+    Some(match tag {
+        "128x" => fl!("tag-category-128x"),
+        "16x" => fl!("tag-category-16x"),
+        "256x" => fl!("tag-category-256x"),
+        "32x" => fl!("tag-category-32x"),
+        "48x" => fl!("tag-category-48x"),
+        "512x+" => fl!("tag-category-512x-"),
+        "64x" => fl!("tag-category-64x"),
+        "8x-" => fl!("tag-category-8x-"),
+        "adventure" => fl!("tag-category-adventure"),
+        "adventure-mode" => fl!("tag-category-adventure-mode"),
+        "anarchy" => fl!("tag-category-anarchy"),
+        "atmosphere" => fl!("tag-category-atmosphere"),
+        "audio" => fl!("tag-category-audio"),
+        "battle-royale" => fl!("tag-category-battle-royale"),
+        "bedwars" => fl!("tag-category-bedwars"),
+        "blocks" => fl!("tag-category-blocks"),
+        "bloom" => fl!("tag-category-bloom"),
+        "bosses" => fl!("tag-category-bosses"),
+        "cartoon" => fl!("tag-category-cartoon"),
+        "challenging" => fl!("tag-category-challenging"),
+        "classes" => fl!("tag-category-classes"),
+        "colored-lighting" => fl!("tag-category-colored-lighting"),
+        "combat" => fl!("tag-category-combat"),
+        "competitive" => fl!("tag-category-competitive"),
+        "core-shaders" => fl!("tag-category-core-shaders"),
+        "creative-mode" => fl!("tag-category-creative-mode"),
+        "creator-community" => fl!("tag-category-creator-community"),
+        "crossplay" => fl!("tag-category-crossplay"),
+        "cursed" => fl!("tag-category-cursed"),
+        "custom-content" => fl!("tag-category-custom-content"),
+        "decoration" => fl!("tag-category-decoration"),
+        "dungeons" => fl!("tag-category-dungeons"),
+        "economy" => fl!("tag-category-economy"),
+        "entities" => fl!("tag-category-entities"),
+        "environment" => fl!("tag-category-environment"),
+        "equipment" => fl!("tag-category-equipment"),
+        "factions" => fl!("tag-category-factions"),
+        "fantasy" => fl!("tag-category-fantasy"),
+        "foliage" => fl!("tag-category-foliage"),
+        "fonts" => fl!("tag-category-fonts"),
+        "food" => fl!("tag-category-food"),
+        "game-mechanics" => fl!("tag-category-game-mechanics"),
+        "gens" => fl!("tag-category-gens"),
+        "gui" => fl!("tag-category-gui"),
+        "hardcore-mode" => fl!("tag-category-hardcore-mode"),
+        "high" => fl!("tag-category-high"),
+        "items" => fl!("tag-category-items"),
+        "keep-inventory" => fl!("tag-category-keep-inventory"),
+        "kitchen-sink" => fl!("tag-category-kitchen-sink"),
+        "kitpvp" => fl!("tag-category-kitpvp"),
+        "library" => fl!("tag-category-library"),
+        "lifesteal" => fl!("tag-category-lifesteal"),
+        "lightweight" => fl!("tag-category-lightweight"),
+        "locale" => fl!("tag-category-locale"),
+        "low" => fl!("tag-category-low"),
+        "magic" => fl!("tag-category-magic"),
+        "management" => fl!("tag-category-management"),
+        "media" => fl!("tag-category-media"),
+        "medium" => fl!("tag-category-medium"),
+        "microgames" => fl!("tag-category-microgames"),
+        "minigame" => fl!("tag-category-minigame"),
+        "minigames" => fl!("tag-category-minigames"),
+        "mmo" => fl!("tag-category-mmo"),
+        "mobs" => fl!("tag-category-mobs"),
+        "modded" => fl!("tag-category-modded"),
+        "models" => fl!("tag-category-models"),
+        "multiplayer" => fl!("tag-category-multiplayer"),
+        "network" => fl!("tag-category-network"),
+        "offline-mode" => fl!("tag-category-offline-mode"),
+        "oneblock" => fl!("tag-category-oneblock"),
+        "op" => fl!("tag-category-op"),
+        "optimization" => fl!("tag-category-optimization"),
+        "parkour" => fl!("tag-category-parkour"),
+        "path-tracing" => fl!("tag-category-path-tracing"),
+        "pbr" => fl!("tag-category-pbr"),
+        "personal-worlds" => fl!("tag-category-personal-worlds"),
+        "plots" => fl!("tag-category-plots"),
+        "pokemon" => fl!("tag-category-pokemon"),
+        "potato" => fl!("tag-category-potato"),
+        "prison" => fl!("tag-category-prison"),
+        "pve" => fl!("tag-category-pve"),
+        "pvp" => fl!("tag-category-pvp"),
+        "questing" => fl!("tag-category-questing"),
+        "quests" => fl!("tag-category-quests"),
+        "racing" => fl!("tag-category-racing"),
+        "realistic" => fl!("tag-category-realistic"),
+        "recording-smp" => fl!("tag-category-recording-smp"),
+        "reflections" => fl!("tag-category-reflections"),
+        "roleplay" => fl!("tag-category-roleplay"),
+        "rpg" => fl!("tag-category-rpg"),
+        "screenshot" => fl!("tag-category-screenshot"),
+        "semi-realistic" => fl!("tag-category-semi-realistic"),
+        "shadows" => fl!("tag-category-shadows"),
+        "simplistic" => fl!("tag-category-simplistic"),
+        "skyblock" => fl!("tag-category-skyblock"),
+        "smp" => fl!("tag-category-smp"),
+        "social" => fl!("tag-category-social"),
+        "storage" => fl!("tag-category-storage"),
+        "survival-mode" => fl!("tag-category-survival-mode"),
+        "teams" => fl!("tag-category-teams"),
+        "technical" => fl!("tag-category-technical"),
+        "technology" => fl!("tag-category-technology"),
+        "themed" => fl!("tag-category-themed"),
+        "towns" => fl!("tag-category-towns"),
+        "transportation" => fl!("tag-category-transportation"),
+        "tweaks" => fl!("tag-category-tweaks"),
+        "utility" => fl!("tag-category-utility"),
+        "vanilla-like" => fl!("tag-category-vanilla-like"),
+        "whitelisted" => fl!("tag-category-whitelisted"),
+        "world-resets" => fl!("tag-category-world-resets"),
+        "worldgen" => fl!("tag-category-worldgen"),
+        _ => return None,
+    })
+}
 
 const SERVER_CATEGORY_ICONS: &[(&str, &str)] = &[
     ("adventure-mode", "compass"),
@@ -135,7 +234,7 @@ pub const DEFAULT_MOD_LOADERS: &[&str] = &["fabric", "forge", "neoforge"];
 pub const DEFAULT_SHADER_LOADERS: &[&str] = &["iris", "optifine", "vanilla"];
 
 pub fn is_loader(tag: &str) -> bool {
-    LOADER_LABELS.iter().any(|(id, _)| *id == tag)
+    loader_label(tag).is_some()
 }
 
 fn title_case(tag: &str) -> String {
@@ -150,20 +249,12 @@ fn title_case(tag: &str) -> String {
 
 /// `formatLoader`: the display name of a loader tag.
 pub fn format_loader(tag: &str) -> String {
-    LOADER_LABELS
-        .iter()
-        .find(|(id, _)| *id == tag)
-        .map(|(_, label)| label.to_string())
-        .unwrap_or_else(|| capitalize(tag))
+    loader_label(tag).unwrap_or_else(|| capitalize(tag))
 }
 
 /// `formatCategory`: the display name of a category tag.
 pub fn format_category(tag: &str) -> String {
-    CATEGORY_LABELS
-        .iter()
-        .find(|(id, _)| *id == tag)
-        .map(|(_, label)| label.to_string())
-        .unwrap_or_else(|| title_case(tag))
+    category_label(tag).unwrap_or_else(|| title_case(tag))
 }
 
 /// `formatTag`: loader names first, then categories.
@@ -173,14 +264,14 @@ pub fn format_tag(tag: &str) -> String {
 
 pub fn format_category_header(header: &str) -> String {
     match header {
-        "resolutions" => "Resolution".into(),
-        "categories" => "Category".into(),
-        "features" => "Feature".into(),
-        "performance impact" => "Performance impact".into(),
-        "minecraft_server_community" => "Community".into(),
-        "minecraft_server_features" => "Features".into(),
-        "minecraft_server_gameplay" => "Gameplay".into(),
-        "minecraft_server_meta" => "Meta".into(),
+        "resolutions" => fl!("header-category-resolutions").into(),
+        "categories" => fl!("header-category-category").into(),
+        "features" => fl!("header-category-feature").into(),
+        "performance impact" => fl!("header-category-performance-impact").into(),
+        "minecraft_server_community" => fl!("header-category-minecraft-server-community").into(),
+        "minecraft_server_features" => fl!("header-category-minecraft-server-features").into(),
+        "minecraft_server_gameplay" => fl!("header-category-minecraft-server-gameplay").into(),
+        "minecraft_server_meta" => fl!("header-category-minecraft-server-meta").into(),
         other => capitalize(other),
     }
 }
@@ -382,10 +473,10 @@ fn consecutive_ranges(versions: &[&str], reference: &[&str]) -> Vec<String> {
             let members = &sorted[start..i];
             let label = format!("{}–{}", members[members.len() - 1], members[0]);
             out.push(match label.as_str() {
-                "rd-132211–b1.8.1" => "All legacy versions".into(),
-                "a1.0.4–b1.8.1" => "All alpha and beta versions".into(),
-                "a1.0.4–a1.2.6" => "All alpha versions".into(),
-                "b1.0–b1.8.1" => "All beta versions".into(),
+                "rd-132211–b1.8.1" => fl!("monolith-ui-tags-all-legacy-versions").into(),
+                "a1.0.4–b1.8.1" => fl!("monolith-ui-tags-all-alpha-and-beta-versions").into(),
+                "a1.0.4–a1.2.6" => fl!("monolith-ui-tags-all-alpha-versions").into(),
+                "b1.0–b1.8.1" => fl!("monolith-ui-tags-all-beta-versions").into(),
                 _ if members.len() == 1 => members[0].to_string(),
                 _ => label,
             });
@@ -457,85 +548,22 @@ pub fn format_versions_for_display(game_versions: &[String], all: &[GameVersionT
     output
 }
 
-fn group_thousands(n: u64) -> String {
-    let s = n.to_string();
-    let mut out = String::new();
-    for (i, c) in s.chars().enumerate() {
-        if i > 0 && (s.len() - i) % 3 == 0 {
-            out.push(',');
-        }
-        out.push(c);
-    }
-    out
-}
-
-fn compact(n: u64, digits: usize) -> String {
-    let (value, suffix) = match n {
-        0..1_000 => return n.to_string(),
-        1_000..1_000_000 => (n as f64 / 1e3, "K"),
-        1_000_000..1_000_000_000 => (n as f64 / 1e6, "M"),
-        _ => (n as f64 / 1e9, "B"),
-    };
-    let s = format!("{value:.digits$}");
-    let s = if s.contains('.') { s.trim_end_matches('0').trim_end_matches('.').to_string() } else { s };
-    format!("{s}{suffix}")
-}
-
 /// `useCompactNumber`: full numbers under 10,000, then "38.9K" and "306.38M".
 pub fn compact_number(n: u64) -> String {
-    match n {
-        0..10_000 => group_thousands(n),
-        10_000..1_000_000 => compact(n, 1),
-        _ => compact(n, 2),
-    }
+    crate::i18n::format_compact(n as f64)
 }
 
 /// `Intl.NumberFormat` compact notation (one fraction digit): "268.8M", "44K".
+/// The page headers' compact numbers ("20.4M"), formatted in the system locale like the original.
 pub fn compact_number_short(n: u64) -> String {
-    compact(n, 1)
+    crate::i18n::format_compact_system(n as f64)
 }
 
 pub fn thousands(n: u64) -> String {
-    group_thousands(n)
+    crate::i18n::format_number(n as f64)
 }
 
 /// `formatRelativeTime` with `numeric: 'auto'`; `short` gives the narrow style ("15d ago").
 pub fn relative_time(time: chrono::DateTime<chrono::Utc>, short: bool) -> String {
-    let diff = (chrono::Utc::now() - time).num_milliseconds() as f64;
-    let seconds = (diff / 1000.).round() as i64;
-    let minutes = (diff / 60000.).round() as i64;
-    let hours = (diff / 3_600_000.).round() as i64;
-    let days = (diff / 86_400_000.).trunc() as i64;
-    let weeks = (diff / 604_800_000.).trunc() as i64;
-    let months = (diff / 2_629_746_000.).trunc() as i64;
-    let years = (diff / 31_556_952_000.).trunc() as i64;
-    let (value, unit, narrow) = if seconds.abs() < 60 {
-        if seconds == 0 {
-            return "now".into();
-        }
-        (seconds, "second", "s")
-    } else if minutes.abs() < 60 {
-        (minutes, "minute", "m")
-    } else if hours.abs() < 48 {
-        (hours, "hour", "h")
-    } else if months.abs() < 1 {
-        (days, "day", "d")
-    } else if months.abs() < 3 {
-        if weeks == 1 && !short {
-            return "last week".into();
-        }
-        (weeks, "week", "w")
-    } else if months.abs() < 24 {
-        (months, "month", "mo")
-    } else {
-        if years == 1 && !short {
-            return "last year".into();
-        }
-        (years, "year", "y")
-    };
-    if short {
-        format!("{value}{narrow} ago")
-    } else {
-        format!("{value} {unit}{} ago", if value == 1 { "" } else { "s" })
-    }
+    crate::i18n::relative_time(time, short)
 }

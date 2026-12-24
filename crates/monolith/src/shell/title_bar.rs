@@ -22,7 +22,7 @@ pub fn render(shell: &mut Shell, window: &mut Window, cx: &mut Context<Shell>) -
     let crumbs = shell.page.breadcrumbs(cx);
     let crumb_count = crumbs.len();
 
-    let history_button = |id: &'static str, icon: &'static str, _label: &'static str, enabled: bool| {
+    let history_button = |id: &'static str, icon: &'static str, _label: String, enabled: bool| {
         // A 28px circle with a 1px surface-4 border inside a 1px surface-5 ring.
         div()
             .id(id)
@@ -107,11 +107,11 @@ pub fn render(shell: &mut Shell, window: &mut Window, cx: &mut Context<Shell>) -
                 .ml(px(8.))
                 .flex()
                 .gap(px(8.))
-                .child(history_button("back", "chevron-left", "Go back", can_back).on_click(
+                .child(history_button("back", "chevron-left", fl!("app-navigation-go-back"), can_back).on_click(
                     cx.listener(|shell, _, _, cx| shell.back(cx)),
                 ))
                 .child(
-                    history_button("forward", "chevron-right", "Go forward", can_forward)
+                    history_button("forward", "chevron-right", fl!("app-navigation-go-forward"), can_forward)
                         .on_click(cx.listener(|shell, _, _, cx| shell.forward(cx))),
                 ),
         )
@@ -207,7 +207,7 @@ pub fn download_items(store: &Store) -> Vec<ProgressItem> {
                 });
             ProgressItem {
                 key: bar.loader_uuid.clone().into(),
-                title: if title.is_empty() { "Downloads".into() } else { title.into() },
+                title: if title.is_empty() { fl!("app-action-bar-downloads").into() } else { title.into() },
                 text: bar.message.clone().into(),
                 icon: AvatarSource::from_icon(icon.as_deref()),
                 progress: bar.fraction.unwrap_or(0.) as f32,
@@ -225,7 +225,7 @@ fn action_bar(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoElement {
     let keys: Vec<SharedString> = download_items(store).into_iter().map(|item| item.key).collect();
     let notifications = ui::notifications(cx);
     let hidden = keys.iter().filter(|k| notifications.read(cx).is_download_hidden(k)).count();
-    let label = if hidden > 0 { "Show active downloads" } else { "Hide active downloads" };
+    let label = if hidden > 0 { fl!("app-action-bar-show-downloads") } else { fl!("app-action-bar-hide-downloads") };
     div()
         .flex()
         .items_center()
@@ -233,7 +233,7 @@ fn action_bar(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoElement {
         .children(super::downloads::bar(&shell.downloads, cx))
         .when(!keys.is_empty(), |el| {
             el.child(
-                Button::icon_button("toggle-downloads", "download", label)
+                Button::icon_button("toggle-downloads", "download", &label)
                     .kind(ButtonKind::Quiet(if hidden > 0 { Some(ButtonColor::Brand) } else { None }))
                     .on_click(move |_, _, cx| {
                         let keys = keys.clone();
@@ -248,7 +248,7 @@ fn action_bar(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoElement {
                     .items_center()
                     .gap(px(4.))
                     .child(icon_sized("unplug", px(20.), t.secondary))
-                    .child(div().text_size(px(14.)).text_color(t.contrast).child("Offline")),
+                    .child(div().text_size(px(14.)).text_color(t.contrast).child(fl!("app-action-bar-offline"))),
             )
         })
         .child(running_pill(shell, cx))
@@ -259,7 +259,7 @@ thread_local! {
 }
 
 /// A bare `StopCircleIcon` / `TerminalSquareIcon` button from the running pill.
-fn pill_icon(id: SharedString, icon: &'static str, label: &'static str, color: Hsla) -> gpui::Stateful<gpui::Div> {
+fn pill_icon(id: SharedString, icon: &'static str, label: String, color: Hsla) -> gpui::Stateful<gpui::Div> {
     div()
         .id(id)
         .flex()
@@ -309,7 +309,7 @@ fn running_pill(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoElement {
     let Some(process) = selected else {
         return pill
             .child(div().size(px(8.)).rounded_full().bg(t.secondary))
-            .child(div().text_color(t.secondary).child("No instances running"));
+            .child(div().text_color(t.secondary).child(fl!("app-action-bar-no-instances-running")));
     };
     let name = store.instance(&process.instance_id).map(|i| i.instance.name.clone()).unwrap_or_default();
     let id = process.instance_id.clone();
@@ -331,7 +331,7 @@ fn running_pill(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoElement {
                         .cursor_pointer()
                         .hover(|s| s.underline())
                         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                        .tooltip_text("View instance")
+                        .tooltip_text(fl!("app-action-bar-view-instance"))
                         .on_click(move |_, _, cx| {
                             navigate(Route::Instance { id: id.clone(), tab: InstanceTab::Content }, cx)
                         })
@@ -353,9 +353,9 @@ fn running_pill(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoElement {
                             .hover(|s| s.bg(t.hover(t.surface_4)))
                             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                             .tooltip_text(if open {
-                                "Hide more running instances"
+                                fl!("app-action-bar-hide-more-running-instances")
                             } else {
-                                "Show more running instances"
+                                fl!("app-action-bar-show-more-running-instances")
                             })
                             .on_click(move |_, _, cx| toggle_running_menu(shell_handle.clone(), cx))
                             .child(
@@ -376,11 +376,11 @@ fn running_pill(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoElement {
                 }),
         )
         .child(
-            pill_icon("stop-running".into(), "stop-circle", "Stop instance", t.red)
+            pill_icon("stop-running".into(), "stop-circle", fl!("app-action-bar-stop-instance"), t.red)
                 .on_click(move |_, _, cx| stop_process(uuid, cx)),
         )
         .child(
-            pill_icon("view-logs".into(), "terminal-square", "View logs", t.secondary)
+            pill_icon("view-logs".into(), "terminal-square", fl!("app-action-bar-view-logs"), t.secondary)
                 .on_click(move |_, _, cx| view_logs(logs_id.clone(), cx)),
         )
 }
@@ -446,7 +446,7 @@ impl Render for RunningMenu {
                             .min_w_0()
                             .items_center()
                             .gap(px(8.))
-                            .tooltip_on(ui::Side::Left, if is_primary { "Primary instance" } else { "Make primary instance" })
+                            .tooltip_on(ui::Side::Left, if is_primary { fl!("app-action-bar-primary-instance") } else { fl!("app-action-bar-make-primary-instance") })
                             .when(!is_primary, |el| {
                                 el.cursor_pointer().on_click(move |_, _, cx| {
                                     handle.update(cx, |shell, cx| {
@@ -468,11 +468,11 @@ impl Render for RunningMenu {
                             ),
                     )
                     .child(
-                        pill_icon(SharedString::from(format!("running-stop-{i}")), "stop-circle", "Stop instance", t.red)
+                        pill_icon(SharedString::from(format!("running-stop-{i}")), "stop-circle", fl!("app-action-bar-stop-instance"), t.red)
                             .on_click(move |_, _, cx| stop_process(uuid, cx)),
                     )
                     .child(
-                        pill_icon(SharedString::from(format!("running-logs-{i}")), "terminal-square", "View logs", t.secondary)
+                        pill_icon(SharedString::from(format!("running-logs-{i}")), "terminal-square", fl!("app-action-bar-view-logs"), t.secondary)
                             .on_click(move |_, _, cx| {
                                 RUNNING_MENU_OPEN.set(false);
                                 ui::close_menu(cx);
@@ -528,7 +528,7 @@ impl Render for RunningMenu {
 fn window_controls(window: &Window, cx: &mut Context<Shell>) -> impl IntoElement {
     let t = cx.theme().clone();
     let maximized = window.is_maximized();
-    let control = |id: &'static str, icon: &'static str, _label: &'static str, close: bool| {
+    let control = |id: &'static str, icon: &'static str, _label: String, close: bool| {
         let t = t.clone();
         div()
             .id(id)
@@ -559,17 +559,17 @@ fn window_controls(window: &Window, cx: &mut Context<Shell>) -> impl IntoElement
         .rounded_bl(px(16.))
         .bg(t.surface_3)
         .child(
-            control("minimize", "minimize", "Minimize window", false)
+            control("minimize", "minimize", fl!("monolith-shell-title-bar-minimize-window"), false)
                 .on_click(|_, window, _| window.minimize_window()),
         )
         .child(
             control(
                 "maximize",
                 if maximized { "restore" } else { "maximize" },
-                "Toggle maximize window",
+                fl!("monolith-shell-title-bar-toggle-maximize-window"),
                 false,
             )
             .on_click(|_, window, _| window.zoom_window()),
         )
-        .child(control("close", "x", "Close window", true).on_click(|_, window, _| window.remove_window()))
+        .child(control("close", "x", fl!("monolith-shell-title-bar-close-window"), true).on_click(|_, window, _| window.remove_window()))
 }

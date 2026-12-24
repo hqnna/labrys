@@ -343,5 +343,5 @@ fn splash(cx: &App) -> impl IntoElement {
         .justify_center()
         .gap(px(16.))
         .child(ui::icon_sized("spinner", px(32.), t.brand))
-        .child(div().text_color(t.secondary).child("Loading…"))
+        .child(div().text_color(t.secondary).child(fl!("monolith-shell-loading")))
 }

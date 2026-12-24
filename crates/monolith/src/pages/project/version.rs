@@ -31,7 +31,7 @@ pub struct VersionView {
 
 impl VersionView {
     pub fn new(id: String, listed: Option<&Version>, cx: &mut Context<ProjectPage>) -> Self {
-        let content_search = cx.new(|cx| TextInput::new("Search content...", cx));
+        let content_search = cx.new(|cx| TextInput::new(fl!("version-section-content-search-placeholder"), cx));
         cx.subscribe(&content_search, |_, _, event: &InputEvent, cx| {
             if matches!(event, InputEvent::Changed) {
                 cx.notify();
@@ -112,9 +112,9 @@ fn card(t: &Theme) -> gpui::Div {
 /// `VersionChannelTag`.
 fn channel_tag(channel: &str, t: &Theme) -> impl IntoElement {
     let (label, fg, bg) = match channel {
-        "beta" => ("Beta", t.orange, t.orange_bg),
-        "alpha" => ("Alpha", t.red, t.red_bg),
-        _ => ("Release", t.green, t.green_bg),
+        "beta" => (fl!("hosting-settings-update-channel-beta"), t.orange, t.orange_bg),
+        "alpha" => (fl!("hosting-settings-update-channel-alpha"), t.red, t.red_bg),
+        _ => (fl!("hosting-settings-update-channel-release"), t.green, t.green_bg),
     };
     div()
         .flex_none()
@@ -128,15 +128,15 @@ fn channel_tag(channel: &str, t: &Theme) -> impl IntoElement {
         .child(label)
 }
 
-fn file_type_label(file_type: Option<FileType>) -> &'static str {
+fn file_type_label(file_type: Option<FileType>) -> String {
     match file_type {
-        Some(FileType::RequiredResourcePack) => "Required resource pack",
-        Some(FileType::OptionalResourcePack) => "Optional resource pack",
-        Some(FileType::SourcesJar) => "Sources jar",
-        Some(FileType::DevJar) => "Dev jar",
-        Some(FileType::JavadocJar) => "Javadocs jar",
-        Some(FileType::Signature) => "Signature",
-        Some(FileType::Unknown) | None => "Unknown",
+        Some(FileType::RequiredResourcePack) => fl!("version-file-type-required-resource-pack"),
+        Some(FileType::OptionalResourcePack) => fl!("version-file-type-optional-resource-pack"),
+        Some(FileType::SourcesJar) => fl!("version-file-type-sources-jar"),
+        Some(FileType::DevJar) => fl!("version-file-type-dev-jar"),
+        Some(FileType::JavadocJar) => fl!("version-file-type-javadoc-jar"),
+        Some(FileType::Signature) => fl!("monolith-project-version-signature").to_string(),
+        Some(FileType::Unknown) | None => fl!("content-diff-modal-unknown-project"),
     }
 }
 
@@ -154,14 +154,14 @@ fn dependency_item(
     let title = project.map(|p| p.title.clone()).or_else(|| dependency.file_name.clone()).unwrap_or_default();
     let incompatible = matches!(dependency.dependency_type, DependencyType::Incompatible);
     let subtitle: AnyElement = if dependency.version_id.is_none() {
-        div().child(if incompatible { "Any version" } else { "Any compatible version" }).into_any_element()
+        div().child(if incompatible { fl!("version-section-dependencies-any-version") } else { fl!("version-section-dependencies-any-compatible-version") }).into_any_element()
     } else if let Some(version) = version {
         div().child(version.version_number.clone()).into_any_element()
     } else {
         let tip = if matches!(dependency.dependency_type, DependencyType::Required) {
-            "The required version may have been deleted or is being reviewed by moderators."
+            fl!("version-section-dependencies-unavailable-version-description-required")
         } else {
-            "This version may have been deleted or is being reviewed by moderators."
+            fl!("version-section-dependencies-unavailable-version-description")
         };
         div()
             .id(SharedString::from(format!("{id}-unavailable")))
@@ -169,7 +169,7 @@ fn dependency_item(
             .items_center()
             .gap(px(4.))
             .tooltip_text(tip)
-            .child("Unavailable version")
+            .child(fl!("version-section-dependencies-unavailable-version"))
             .child(icon_sized("info", px(16.), t.secondary))
             .into_any_element()
     };
@@ -321,7 +321,7 @@ pub fn render(page: &mut ProjectPage, data: &Rc<Data>, id: &str, window: &mut Wi
             let _ = back_page.update(cx, |this, cx| this.set_tab(ProjectTab::Versions, cx));
         })
         .child(icon_sized("chevron-left", px(20.), t.link))
-        .child("All versions");
+        .child(fl!("app-project-version-all-versions"));
 
     let Some(view) = page.version_view.as_ref() else { return div().into_any_element() };
     let version = view.full.clone().or_else(|| data.versions.iter().find(|v| v.id == id).cloned());
@@ -329,7 +329,7 @@ pub fn render(page: &mut ProjectPage, data: &Rc<Data>, id: &str, window: &mut Wi
         let body = if view.enrichment_loading {
             crate::ui::spinner("version-loading", px(32.), t.secondary).into_any_element()
         } else {
-            div().text_color(t.base).child("Version not found.").into_any_element()
+            div().text_color(t.base).child(fl!("monolith-project-version-version-not-found")).into_any_element()
         };
         return div().flex().flex_col().child(back).child(div().py(px(48.)).flex().justify_center().child(body)).into_any_element();
     };
@@ -340,13 +340,13 @@ pub fn render(page: &mut ProjectPage, data: &Rc<Data>, id: &str, window: &mut Wi
     let installed_version = page.installed_version_id();
     let current = installed && installed_version.as_deref() == Some(version.id.as_str());
     let (label, icon) = if installing {
-        ("Installing", "download")
+        (fl!("app-project-version-installing"), "download")
     } else if current {
-        ("Installed", "check")
+        (fl!("instances-content-install-installed-badge"), "check")
     } else if installed {
-        ("Switch to version", "arrow-left-right")
+        (fl!("button-switch-to-version"), "arrow-left-right")
     } else {
-        ("Install", "download")
+        (fl!("files-zip-url-modal-install-button"), "download")
     };
     let primary = version.files.iter().find(|f| f.primary).or_else(|| version.files.first()).cloned();
     let weak = cx.weak_entity();
@@ -365,21 +365,21 @@ pub fn render(page: &mut ProjectPage, data: &Rc<Data>, id: &str, window: &mut Wi
     }
     let browser_url = format!("{}/version/{}", data.modrinth_url(), version.id);
     let report_url = format!("https://modrinth.com/report?item=version&itemID={}", version.id);
-    let more = Button::icon_button("version-more", "more-vertical", "More options")
+    let more = Button::icon_button("version-more", "more-vertical", &fl!("app-behavior-settings-hidden-instances-more-options"))
         .kind(ButtonKind::Outlined(None))
         .circular(true)
-        .tooltip("More options")
+        .tooltip(fl!("app-behavior-settings-hidden-instances-more-options"))
         .on_click(move |event, _, cx| {
             let (browser, report) = (browser_url.clone(), report_url.clone());
             open_menu(
                 event.position(),
                 Anchor::TopRight,
                 vec![
-                    MenuItem::new("Open in browser", move |_, _| {
+                    MenuItem::new(fl!("button-open-in-browser"), move |_, _| {
                         let _ = open::that_detached(&browser);
                     })
                     .icon("external"),
-                    MenuItem::new("Report", move |_, _| {
+                    MenuItem::new(fl!("button-report"), move |_, _| {
                         let _ = open::that_detached(&report);
                     })
                     .icon("report")
@@ -431,11 +431,7 @@ pub fn render(page: &mut ProjectPage, data: &Rc<Data>, id: &str, window: &mut Wi
                             div()
                                 .id("version-date")
                                 .tooltip_text(
-                                    version
-                                        .date_published
-                                        .with_timezone(&chrono::Local)
-                                        .format("%B %-d, %Y at %-I:%M %p")
-                                        .to_string(),
+                                    crate::i18n::format_date(version.date_published, crate::i18n::DateStyle::LongWithTime),
                                 )
                                 .child(time_ago(version.date_published)),
                         )
@@ -446,7 +442,7 @@ pub fn render(page: &mut ProjectPage, data: &Rc<Data>, id: &str, window: &mut Wi
                                 .flex()
                                 .items_center()
                                 .gap(px(4.))
-                                .when(compact != full_count, |el| el.tooltip_text(format!("{full_count} downloads")))
+                                .when(compact != full_count, |el| el.tooltip_text(fl!("monolith-project-version-downloads-tooltip", count = full_count.clone())))
                                 .child(icon_sized("download", px(20.), t.base))
                                 .child(compact),
                         ),
@@ -477,37 +473,37 @@ pub fn render(page: &mut ProjectPage, data: &Rc<Data>, id: &str, window: &mut Wi
             .child(div().mt(px(8.)).flex().flex_wrap().gap(px(4.)).children(tags))
     };
     let platform_tags: Vec<AnyElement> = if no_loader {
-        vec![TagItem::new("No mod loader").into_any_element()]
+        vec![TagItem::new(fl!("version-section-no-modpack-mod-loader")).into_any_element()]
     } else {
         platforms.iter().map(|p| TagItem::tag(p, false, cx).into_any_element()).collect()
     };
     let compatibility = div()
-        .child(section_title("Compatibility", &t))
+        .child(section_title(&fl!("version-section-compatibility"), &t))
         .child(
             div()
                 .flex()
                 .gap(px(16.))
                 .child(compat_card(
-                    "Minecraft: Java Edition".into(),
+                    fl!("project-about-compatibility-game-minecraftJava").into(),
                     game_versions.into_iter().map(|g| TagItem::new(g).into_any_element()).collect(),
                 ))
                 .child(compat_card(
-                    if platforms.len() == 1 { "Platform".into() } else { "Platforms".into() },
+                    if platforms.len() == 1 { fl!("changelog-product-web").into() } else { fl!("project-about-compatibility-platforms").into() },
                     platform_tags,
                 )),
         );
 
     let instance = page.instance.clone();
-    let required = dependency_section("Required content", "dep-required", view, &version, DependencyType::Required, &instance, &t);
-    let optional = dependency_section("Optional dependencies", "dep-optional", view, &version, DependencyType::Optional, &instance, &t);
+    let required = dependency_section(&fl!("version-section-required-content"), "dep-required", view, &version, DependencyType::Required, &instance, &t);
+    let optional = dependency_section(&fl!("version-section-optional-dependencies"), "dep-optional", view, &version, DependencyType::Optional, &instance, &t);
     let incompatible =
-        dependency_section("Known incompatibilities", "dep-incompatible", view, &version, DependencyType::Incompatible, &instance, &t);
+        dependency_section(&fl!("version-section-known-incompatibilities"), "dep-incompatible", view, &version, DependencyType::Incompatible, &instance, &t);
 
     // The main column is the window minus the nav rail, the sidebar, page and card padding.
     let width = window.viewport_size().width - px(65.) - crate::shell::sidebar_width() - px(48.) - px(34.);
-    let changes = div().child(section_title("Changes", &t)).child(card(&t).p(px(16.)).child(match &view.changelog {
+    let changes = div().child(section_title(&fl!("version-section-changes"), &t)).child(card(&t).p(px(16.)).child(match &view.changelog {
         Some(doc) => MarkdownView::new(format!("version-changelog-{}", version.id), doc, width.max(px(200.))).into_any_element(),
-        None => div().text_color(t.secondary).child("No changelog was provided.").into_any_element(),
+        None => div().text_color(t.secondary).child(fl!("version-section-no-changes")).into_any_element(),
     }));
 
     // Included content (embedded dependencies).
@@ -534,10 +530,10 @@ pub fn render(page: &mut ProjectPage, data: &Rc<Data>, id: &str, window: &mut Wi
         let sort_name = |s: &str| s.chars().filter(|c| c.is_ascii_alphanumeric()).collect::<String>().to_lowercase();
         rows.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| sort_name(&a.1).cmp(&sort_name(&b.1))));
         let has_version = rows.iter().any(|r| r.3.is_some());
-        let mut header = vec![(String::new(), Some(60.)), ("Name".to_string(), None)];
+        let mut header = vec![(String::new(), Some(60.)), (fl!("version-content-name").to_string(), None)];
         let mut widths = vec![Some(60.), None];
         if has_version {
-            header.push(("Version".into(), None));
+            header.push((fl!("version-content-version").into(), None));
             widths.push(None);
         }
         let table_rows: Vec<Vec<AnyElement>> = rows
@@ -568,7 +564,7 @@ pub fn render(page: &mut ProjectPage, data: &Rc<Data>, id: &str, window: &mut Wi
             .collect();
         let search = div().w(px(256.)).child(InputFrame::new(&view.content_search).icon("search")).into_any_element();
         div()
-            .child(section_title(if is_modpack { "Content" } else { "Included content" }, &t))
+            .child(section_title(&if is_modpack { fl!("version-section-content") } else { fl!("version-section-included-content") }, &t))
             .child(table(header, Some(search), table_rows, &widths, &t))
             .into_any_element()
     });
@@ -595,7 +591,7 @@ pub fn render(page: &mut ProjectPage, data: &Rc<Data>, id: &str, window: &mut Wi
                     div()
                         .flex()
                         .justify_end()
-                        .child(Button::new(("version-file-download", i)).label("Download in browser").icon("download").on_click(
+                        .child(Button::new(("version-file-download", i)).label(fl!("app-project-version-download-in-browser")).icon("download").on_click(
                             move |_, _, _| {
                                 let _ = open::that_detached(&url);
                             },
@@ -605,9 +601,9 @@ pub fn render(page: &mut ProjectPage, data: &Rc<Data>, id: &str, window: &mut Wi
             })
             .collect();
         div()
-            .child(section_title("Supplementary resources", &t))
+            .child(section_title(&fl!("version-section-supplementary-resources"), &t))
             .child(table(
-                vec![("File".into(), Some(320.)), ("Type".into(), Some(224.)), ("Size".into(), Some(80.)), (String::new(), None)],
+                vec![(fl!("version-supplementary-resources-file").into(), Some(320.)), (fl!("version-supplementary-resources-type").into(), Some(224.)), (fl!("version-supplementary-resources-size").into(), Some(80.)), (String::new(), None)],
                 None,
                 rows,
                 &widths,
@@ -646,8 +642,8 @@ pub fn crumb_label(data: &Data, id: &str, view: Option<&VersionView>) -> String 
         .map(|v| v.version_number.clone())
         .or_else(|| data.versions.iter().find(|v| v.id == id).map(|v| v.version_number.clone()));
     match number {
-        Some(n) => format!("Version {n}"),
-        None => "Version".into(),
+        Some(n) => fl!("monolith-project-version-breadcrumb", version = n),
+        None => fl!("version-content-version").into(),
     }
 }
 

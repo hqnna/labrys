@@ -59,16 +59,13 @@ impl UpdateModal {
 
     /// "An update is required to play **name**. …", wrapping like inline text.
     fn member_description(name: &str) -> AnyElement {
-        let words = |text: &str| -> Vec<String> {
-            text.split_inclusive(' ').map(|word| word.replace(' ', "\u{a0}")).collect()
-        };
-        div()
-            .flex()
-            .flex_wrap()
-            .children(words("An update is required to play "))
-            .children(words(name).into_iter().map(|word| div().font_weight(FontWeight::MEDIUM).child(word)))
-            .children(words(". Please update to the latest version to launch the game."))
-            .into_any_element()
+        crate::i18n::rich_text(
+            "update-required-description",
+            crate::i18n::rich(&fl!("app-modal-update-to-play-update-required-description", name = name.to_string())),
+            |_| gpui::HighlightStyle { font_weight: Some(FontWeight::MEDIUM), ..Default::default() },
+            |_, _, _| {},
+        )
+        .into_any_element()
     }
 }
 
@@ -102,14 +99,14 @@ impl Render for UpdateModal {
             .items_center()
             .gap(px(8.))
             .text_color(t.base)
-            .when(updated > 0, |el| el.child(stat("refresh-cw", format!("{updated} updated"))))
-            .when(added > 0, |el| el.child(stat("plus", format!("{added} added"))))
-            .when(removed > 0, |el| el.child(stat("minus", format!("{removed} removed"))))
-            .when(removed_disabled > 0, |el| el.child(stat("minus", format!("{removed_disabled} removed (disabled)"))))
+            .when(updated > 0, |el| el.child(stat("refresh-cw", fl!("content-diff-modal-updated-count", count = updated))))
+            .when(added > 0, |el| el.child(stat("plus", fl!("content-diff-modal-added-count", count = added))))
+            .when(removed > 0, |el| el.child(stat("minus", fl!("content-diff-modal-removed-count", count = removed))))
+            .when(removed_disabled > 0, |el| el.child(stat("minus", fl!("content-diff-modal-removed-disabled-count", count = removed_disabled))))
             .when(config_files > 0, |el| {
                 el.child(stat(
                     "file-cog",
-                    format!("{config_files} {}", if config_files == 1 { "config file" } else { "config files" }),
+                    fl!("content-diff-modal-config-file-count", count = config_files),
                 ))
             });
 
@@ -117,21 +114,21 @@ impl Render for UpdateModal {
             Some((name, _)) => Self::member_description(name),
             None => div()
                 .child(
-                    "These changes were pushed from another Monolith installation. Unpushed changes to shared content on this installation will be replaced.",
+                    fl!("app-modal-update-to-play-owner-description"),
                 )
                 .into_any_element(),
         };
         let mut header = div().flex().flex_col().gap(px(16.));
         header = if has_external {
             header.px(px(24.)).py(px(16.)).child(div().text_color(t.base).child(description)).child(
-                Admonition::new(AdmonitionKind::Warning).header("Unknown files warning").child(
-                    "This shared instance update contains files that aren’t published on Modrinth. We strongly recommend only installing files from sources you trust.",
+                Admonition::new(AdmonitionKind::Warning).header(fl!("app-modal-install-to-play-unknown-files-warning")).child(
+                    fl!("app-modal-update-to-play-shared-instance-unknown-files-description"),
                 ),
             )
         } else {
             header.p(px(16.)).child(
                 Admonition::new(AdmonitionKind::Info)
-                    .header(if member.is_some() { "Update required" } else { "Pushed from another installation" })
+                    .header(if member.is_some() { fl!("app-modal-update-to-play-update-required") } else { fl!("app-modal-update-to-play-owner-admonition-header") })
                     .child(description),
             )
         };
@@ -147,7 +144,7 @@ impl Render for UpdateModal {
         let report = member.as_ref().map(|(_, on_report)| {
             let on_report = on_report.clone();
             Button::new("update-report")
-                .label("Report")
+                .label(fl!("button-report"))
                 .icon("report")
                 .kind(ButtonKind::Quiet(Some(ButtonColor::Red)))
                 .on_click(move |_, _, cx| on_report(cx))
@@ -158,7 +155,7 @@ impl Render for UpdateModal {
                 .flex_col()
                 .gap(px(24.))
                 .p(px(8.))
-                .child(div().text_color(t.base).child("Files that aren't published to Modrinth aren't reviewed."))
+                .child(div().text_color(t.base).child(fl!("app-modal-install-to-play-reviewed-files")))
                 .child(
                     div()
                         .flex()
@@ -171,13 +168,13 @@ impl Render for UpdateModal {
                                 .gap(px(8.))
                                 .child(
                                     Button::new("update-install-anyway")
-                                        .label("Install anyway")
+                                        .label(fl!("app-modal-install-to-play-install-anyway"))
                                         .kind(ButtonKind::Quiet(Some(ButtonColor::Orange)))
                                         .on_click(cx.listener(|this, _, _, cx| this.confirm(cx))),
                                 )
                                 .child(
                                     Button::new("update-dont-install")
-                                        .label("Don't install")
+                                        .label(fl!("app-modal-install-to-play-external-files-dont-install"))
                                         .icon("ban")
                                         .kind(ButtonKind::Colored(ButtonColor::Brand))
                                         .on_click(|_, _, cx| close_modal(cx)),
@@ -197,21 +194,21 @@ impl Render for UpdateModal {
                         .gap(px(8.))
                         .child(
                             Button::new("update-cancel")
-                                .label("Cancel")
+                                .label(fl!("button-cancel"))
                                 .icon("x")
                                 .kind(ButtonKind::Outlined(None))
                                 .on_click(|_, _, cx| close_modal(cx)),
                         )
                         .child(
                             Button::new("update-confirm")
-                                .label("Update")
+                                .label(fl!("button-update"))
                                 .icon("download")
                                 .kind(ButtonKind::Colored(ButtonColor::Brand))
                                 .on_click(cx.listener(|this, _, _, cx| this.confirm(cx))),
                         ),
                 )
         };
-        ModalFrame::new(if member.is_some() { "Update to play" } else { "Update available" })
+        ModalFrame::new(if member.is_some() { fl!("app-modal-update-to-play-header") } else { fl!("app-modal-update-to-play-owner-header") })
             .width(px(544.))
             .flush_scroll()
             .child(div().flex().flex_col().child(header).child(list))

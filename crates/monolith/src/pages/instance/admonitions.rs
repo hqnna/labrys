@@ -210,7 +210,7 @@ impl InstanceAdmonitions {
                     }
                 } else {
                     let code = job.error.as_ref().map(|e| e.code.as_str()).unwrap_or_default();
-                    let message = job.error.as_ref().map(|e| e.message.clone()).unwrap_or_else(|| "Unknown error".into());
+                    let message = job.error.as_ref().map(|e| e.message.clone()).unwrap_or_else(|| fl!("servers-manage-error-unknown").into());
                     match code {
                         "shared_instance_deleted" => self.handle_unavailable(Some(Unavailable::Deleted), cx),
                         "shared_instance_access_revoked" => self.handle_unavailable(Some(Unavailable::AccessRevoked), cx),
@@ -472,14 +472,14 @@ impl InstanceAdmonitions {
         let t = cx.theme();
         let user = self.expected_user.as_ref().and_then(|(_, user)| user.as_ref());
         let header = if inputs.signed_out {
-            "You need to sign in to Modrinth"
+            fl!("app-instance-shared-instance-wrong-account-signed-out-header")
         } else {
-            "You are using the wrong Modrinth account"
+            fl!("app-instance-shared-instance-wrong-account-warning-header")
         };
         let body = if inputs.role == Some(SharedInstanceRole::Owner) {
-            "to manage this shared instance. You won't be able to push updates to users."
+            fl!("app-instance-shared-instance-wrong-account-owner-admonition-body-v2")
         } else {
-            "to receive updates for this shared instance."
+            fl!("app-instance-shared-instance-wrong-account-user-admonition-body-v2")
         };
         let name = match user {
             Some(user) => div()
@@ -495,7 +495,7 @@ impl InstanceAdmonitions {
                         .tint_by(user.id.clone()),
                 )
                 .child(div().min_w_0().truncate().child(user.username.clone())),
-            None => div().font_weight(FontWeight::SEMIBOLD).child("the linked account"),
+            None => div().font_weight(FontWeight::SEMIBOLD).child(fl!("app-instance-shared-instance-wrong-account-fallback-username")),
         };
         Admonition::new(AdmonitionKind::Warning).header(header).child(
             div()
@@ -504,7 +504,7 @@ impl InstanceAdmonitions {
                 .items_center()
                 .gap_x(px(6.))
                 .gap_y(px(4.))
-                .child("Sign in as")
+                .child(fl!("app-instance-shared-instance-wrong-account-sign-in-as-label"))
                 .child(name)
                 .child(body),
         )
@@ -564,7 +564,7 @@ impl InstanceAdmonitions {
                         el.child(
                             div().mt(px(8.)).flex().child(
                                 Button::new("instance-locked-delete")
-                                    .label("Delete instance")
+                                    .label(fl!("app-instance-confirm-delete-header"))
                                     .icon("trash")
                                     .size(ButtonSize::Lg)
                                     .kind(ButtonKind::Colored(ButtonColor::Orange))
@@ -578,14 +578,14 @@ impl InstanceAdmonitions {
 
     fn owner_update_card(&self, cx: &mut Context<Self>) -> Admonition {
         Admonition::new(AdmonitionKind::Info)
-            .header("Update available")
+            .header(fl!("app-instance-admonitions-shared-instance-owner-update-header"))
             .child(
-                "You pushed an update to this shared instance from another Monolith installation. Download the latest changes to keep managing it from here.",
+                fl!("app-instance-admonitions-shared-instance-owner-update-body"),
             )
             .inline_actions()
             .actions(
                 Button::new("instance-owner-update")
-                    .label("Download update")
+                    .label(fl!("app-instance-admonitions-shared-instance-owner-update-button"))
                     .icon("download")
                     .size(ButtonSize::Lg)
                     .kind(ButtonKind::Colored(ButtonColor::Blue))
@@ -600,15 +600,15 @@ impl InstanceAdmonitions {
         let reviewing = self.publish_state == PublishState::Reviewing;
         let progress = task.map(|(uploaded, total)| if total > 0 { uploaded as f32 / total as f32 } else { 0. });
         let label = if publishing {
-            "Pushing..."
+            fl!("app-instance-admonitions-shared-instance-publishing-button")
         } else if reviewing {
-            "Reviewing..."
+            fl!("app-instance-admonitions-shared-instance-reviewing-button")
         } else {
-            "Push update"
+            fl!("app-instance-admonitions-shared-instance-publish-button")
         };
         Admonition::new(AdmonitionKind::Info)
-            .header("Your changes haven't been shared yet")
-            .child("Your local instance is ahead of the users you've shared it with.")
+            .header(fl!("app-instance-admonitions-shared-instance-changes-header"))
+            .child(fl!("app-instance-admonitions-shared-instance-changes-body"))
             .inline_actions()
             .progress(publishing.then(|| progress.unwrap_or(0.)))
             .waiting(publishing && task.is_none_or(|(_, total)| total == 0))
@@ -626,9 +626,9 @@ impl InstanceAdmonitions {
 
     fn restored_card(&self, cx: &mut Context<Self>) -> Admonition {
         Admonition::new(AdmonitionKind::Info)
-            .header("Only pushed content was downloaded")
+            .header(fl!("app-instance-admonitions-shared-instance-restored-header"))
             .child(
-                "This instance was restored from the last version you pushed. Anything you hadn't pushed yet, like config changes or content on your other installation, isn't included.",
+                fl!("app-instance-admonitions-shared-instance-restored-body"),
             )
             .dismissible("instance-restored-dismiss", cx.listener(|this, _, _, cx| this.dismiss_restored(cx)))
     }

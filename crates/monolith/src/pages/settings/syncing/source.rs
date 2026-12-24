@@ -19,7 +19,7 @@ pub struct SyncSourceModal {
 
 impl SyncSourceModal {
     pub fn new(parent: WeakEntity<SyncingSettings>, cx: &mut Context<Self>) -> Self {
-        let search = cx.new(|cx| TextInput::new("Search instance", cx));
+        let search = cx.new(|cx| TextInput::new(fl!("app-settings-synced-options-choose-sync-source-search-placeholder"), cx));
         cx.subscribe(&search, |_, _, _: &InputEvent, cx| cx.notify()).detach();
         if let Some(parent) = parent.upgrade() {
             cx.observe(&parent, |_, _, cx| cx.notify()).detach();
@@ -53,8 +53,8 @@ impl Render for SyncSourceModal {
             let weak = self.parent.clone();
             centered()
                 .gap(px(12.))
-                .child(div().text_center().text_color(t.base).child("Could not load sync sources. Please try again."))
-                .child(Button::new("sync-source-retry").label("Try again").on_click(move |_, window, cx| {
+                .child(div().text_center().text_color(t.base).child(fl!("app-settings-synced-options-choose-sync-source-load-error")))
+                .child(Button::new("sync-source-retry").label(fl!("app-settings-synced-options-choose-sync-source-retry")).on_click(move |_, window, cx| {
                     let _ = weak.update(cx, |this, cx| {
                         if let Some(option) = this.base.as_ref().map(|b| b.option) {
                             this.choose_base(option, window, cx);
@@ -63,7 +63,7 @@ impl Render for SyncSourceModal {
                 }))
                 .into_any_element()
         } else if filtered.is_empty() {
-            centered().text_color(t.secondary).child("No instances found").into_any_element()
+            centered().text_color(t.secondary).child(fl!("app-settings-synced-options-choose-sync-source-no-instances-found")).into_any_element()
         } else {
             div()
                 .flex()
@@ -141,7 +141,7 @@ impl Render for SyncSourceModal {
                     if source.eligible {
                         row.into_any_element()
                     } else {
-                        row.tooltip_text("You cannot choose this instance as a sync source").into_any_element()
+                        row.tooltip_text(fl!("app-settings-synced-options-choose-sync-source-ineligible")).into_any_element()
                     }
                 }))
                 .into_any_element()
@@ -156,7 +156,7 @@ impl Render for SyncSourceModal {
             .p(px(8.))
             .child(
                 Button::new("sync-source-cancel")
-                    .label("Cancel")
+                    .label(fl!("app-java-detection-cancel"))
                     .icon("x")
                     .kind(ButtonKind::Outlined(None))
                     .disabled(pending)
@@ -170,7 +170,7 @@ impl Render for SyncSourceModal {
             )
             .child(
                 Button::new("sync-source-sync")
-                    .label("Sync")
+                    .label(fl!("app-settings-synced-options-choose-sync-source-sync"))
                     .custom(if pending {
                         spinner("sync-source-spin", px(20.), t.accent_contrast).into_any_element()
                     } else {

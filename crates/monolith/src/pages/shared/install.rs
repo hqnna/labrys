@@ -158,17 +158,21 @@ impl Render for AlreadyInstalledModal {
         let t = cx.theme();
         let go = self.on_go_to_instance.clone();
         let id = self.instance_id.clone();
-        ModalFrame::new("Shared instance already installed")
+        ModalFrame::new(fl!("app-instance-shared-instance-already-installed-header"))
             .width(px(500.))
-            .child(
-                div()
-                    .flex()
-                    .flex_wrap()
-                    .text_color(t.secondary)
-                    .child("This shared instance is already installed as ")
-                    .child(div().font_weight(FontWeight::MEDIUM).text_color(t.contrast).child(self.instance_name.clone()))
-                    .child(". Are you sure you want to install another copy?"),
-            )
+            .child({
+                let highlight =
+                    gpui::HighlightStyle { font_weight: Some(FontWeight::MEDIUM), color: Some(t.contrast), ..Default::default() };
+                div().text_color(t.secondary).child(crate::i18n::rich_text(
+                    "shared-already-installed",
+                    crate::i18n::rich(&fl!(
+                        "app-instance-shared-instance-already-installed-body",
+                        instanceName = self.instance_name.to_string()
+                    )),
+                    move |_| highlight,
+                    |_, _, _| {},
+                ))
+            })
             .actions(
                 div()
                     .flex()
@@ -176,14 +180,14 @@ impl Render for AlreadyInstalledModal {
                     .gap(px(8.))
                     .child(
                         Button::new("already-installed-cancel")
-                            .label("Cancel")
+                            .label(fl!("app-instance-add-server-cancel"))
                             .icon("x")
                             .kind(ButtonKind::Outlined(None))
                             .on_click(|_, _, cx| close_modal(cx)),
                     )
                     .child(
                         Button::new("already-installed-instance")
-                            .label("Instance")
+                            .label(fl!("app-instance-shared-instance-already-installed-instance"))
                             .trailing_icon("right-arrow")
                             .on_click(move |_, _, cx| {
                                 close_modal(cx);
@@ -198,7 +202,7 @@ impl Render for AlreadyInstalledModal {
                     )
                     .child(
                         Button::new("already-installed-anyway")
-                            .label("Install anyway")
+                            .label(fl!("app-instance-shared-instance-already-installed-install-anyway"))
                             .icon("download")
                             .kind(ButtonKind::Colored(ButtonColor::Orange))
                             .on_click(cx.listener(|this, _, _, cx| {
@@ -210,7 +214,15 @@ impl Render for AlreadyInstalledModal {
     }
 }
 
-const REPORT_REASONS: [(&str, &str); 3] = [("malicious", "Malicious"), ("inappropriate", "Inappropriate"), ("spam", "Spam")];
+const REPORT_REASONS: [&str; 3] = ["malicious", "inappropriate", "spam"];
+
+fn report_reason_label(reason: &str) -> String {
+    match reason {
+        "malicious" => fl!("report-type-malicious"),
+        "inappropriate" => fl!("report-type-inappropriate"),
+        _ => fl!("report-type-spam"),
+    }
+}
 
 /// "Install to play" (`SharedInstanceInstallModal`), and "Report shared instance" in report mode.
 pub struct InstallModal {
@@ -259,7 +271,7 @@ impl InstallModal {
     ) {
         let report_only = on_reported.is_some();
         let modal = cx.new(|cx: &mut Context<Self>| {
-            let context = cx.new(|cx| TextArea::new("Include links and images if possible and relevant", cx));
+            let context = cx.new(|cx| TextArea::new(fl!("app-modal-install-to-play-additional-context-placeholder"), cx));
             cx.observe(&context, |_, _, cx| cx.notify()).detach();
             let offer = crate::pages::unknown_file::offer_sandbox(None);
             cx.spawn(async move |this, cx| {
@@ -312,7 +324,7 @@ impl InstallModal {
         self.submitting = true;
         cx.notify();
         let request = CreateReportRequest {
-            report_type: REPORT_REASONS[self.reason].0.to_string(),
+            report_type: REPORT_REASONS[self.reason].to_string(),
             item_id: format!("{}/{}", self.preview.shared_instance_id, self.preview.version),
             item_type: ReportItemType::SharedInstance,
             body,
@@ -336,7 +348,7 @@ impl InstallModal {
                 match blocked {
                     Ok(true) => {
                         this.block_user = false;
-                        notify(cx, Toast::new(ToastKind::Success, "User blocked"));
+                        notify(cx, Toast::new(ToastKind::Success, fl!("app-modal-install-to-play-user-blocked")));
                     }
                     Ok(false) => {}
                     Err(error) => crate::ui::notify_error(cx, &error),
@@ -345,7 +357,7 @@ impl InstallModal {
                     Ok(()) => {
                         let delete = this.report_only && this.delete_instance;
                         close_modal(cx);
-                        notify(cx, Toast::new(ToastKind::Success, "Report submitted"));
+                        notify(cx, Toast::new(ToastKind::Success, fl!("app-modal-install-to-play-report-submitted")));
                         if let Some(on_reported) = this.on_reported.clone() {
                             on_reported(delete, cx);
                         }
@@ -363,17 +375,15 @@ impl InstallModal {
         let Some(creator) = self.creator.clone() else {
             return div()
                 .text_color(t.base)
-                .child("This invite was created by another Modrinth user, not Modrinth. Only accept invites from people you trust.")
+                .child(fl!("app-modal-install-to-play-invite-warning"))
                 .into_any_element();
         };
         let username = creator.username.clone();
-        div()
-            .flex()
-            .flex_wrap()
-            .items_center()
-            .text_color(t.base)
-            .child("This invite was created by\u{a0}")
-            .child(
+        let segments = crate::i18n::rich(&fl!(
+            "app-modal-install-to-play-invite-warning-with-creator",
+            username = creator.username.clone()
+        ));
+        let mut chip = Some(
                 div()
                     .id("install-creator")
                     .flex()
@@ -392,23 +402,29 @@ impl InstallModal {
                             .tint_by(creator.username.clone()),
                     )
                     .child(creator.username.clone()),
-            )
-            // One element per word so the sentence wraps like inline text around the creator chip.
-            .children(
-                ", not Modrinth. Only accept invites from people you trust."
-                    .split_inclusive(' ')
-                    .map(|word| word.replace(' ', "\u{a0}")),
-            )
-            .into_any_element()
+        );
+        let mut line = div().flex().flex_wrap().items_center().text_color(t.base);
+        for segment in segments {
+            if segment.tag.as_deref() == Some("creator") {
+                if let Some(chip) = chip.take() {
+                    line = line.child(chip);
+                }
+            } else {
+                // One element per word so the sentence wraps like inline text around the creator chip.
+                line = line.children(
+                    segment.text.split_inclusive(' ').map(|word| word.replace(' ', "\u{a0}")).collect::<Vec<_>>(),
+                );
+            }
+        }
+        line.into_any_element()
     }
 
-    fn summary(&self, heading: &'static str, cx: &mut Context<Self>) -> AnyElement {
+    fn summary(&self, heading: String, cx: &mut Context<Self>) -> AnyElement {
         let t = cx.theme().clone();
         let preview = self.preview.clone();
         let mods = match preview.mod_count {
             0 => String::new(),
-            1 => " · 1 mod".to_string(),
-            n => format!(" · {n} mods"),
+            n => format!(" · {}", fl!("app-modal-install-to-play-mod-count", count = n)),
         };
         let loader = crate::ui::loader_label(preview.loader.as_str());
         div()
@@ -423,7 +439,7 @@ impl InstallModal {
                     .child(div().font_weight(FontWeight::SEMIBOLD).text_color(t.contrast).child(heading))
                     .child(
                         Button::new("install-view-contents")
-                            .label("View contents")
+                            .label(fl!("app-modal-install-to-play-view-contents"))
                             .icon("eye")
                             .kind(ButtonKind::Quiet(None))
                             .on_click(move |_, _, cx| ContentModal::open(preview.clone(), cx)),
@@ -475,8 +491,8 @@ impl InstallModal {
             .gap(px(24.))
             .child(
                 Admonition::new(AdmonitionKind::Warning)
-                    .header("Unknown files warning")
-                    .child("This shared instance contains files that aren’t published on Modrinth. We strongly recommend only installing files from sources you trust."),
+                    .header(fl!("app-modal-install-to-play-unknown-files-warning"))
+                    .child(fl!("app-modal-install-to-play-shared-instance-unknown-files-description")),
             )
             .child(
                 div()
@@ -496,7 +512,7 @@ impl InstallModal {
                             .bg(t.surface_3)
                             .font_weight(FontWeight::SEMIBOLD)
                             .text_color(t.secondary)
-                            .child("Unrecognized files"),
+                            .child(fl!("app-modal-install-to-play-unrecognized-files")),
                     )
                     .children(names.into_iter().enumerate().map(|(i, name)| {
                         div()
@@ -514,26 +530,33 @@ impl InstallModal {
             .child(if self.offer_sandbox {
                 crate::pages::unknown_file::sandbox_notice(&t)
             } else {
-                div().text_color(t.base).child("Files that aren't published to Modrinth aren't reviewed.").into_any_element()
+                div().text_color(t.base).child(fl!("app-modal-install-to-play-reviewed-files")).into_any_element()
             })
             .into_any_element()
     }
 
     fn report_fields(&self, cx: &mut Context<Self>) -> AnyElement {
         let t = cx.theme().clone();
-        let link = |id: &'static str, label: &'static str, url: &'static str| {
-            div()
-                .id(id)
-                .text_color(t.link)
-                .cursor_pointer()
-                .hover(|s| s.underline())
-                .on_click(move |_, _, _| {
+        let link_color = t.link;
+        let link = move |id: &'static str, message: String| {
+            crate::i18n::rich_text(
+                id,
+                crate::i18n::rich(&message),
+                move |_| gpui::HighlightStyle { color: Some(link_color), ..Default::default() },
+                |tag, _, _| {
+                    let url = match tag {
+                        "rules-link" => "https://modrinth.com/legal/rules",
+                        "terms-link" => "https://modrinth.com/legal/terms",
+                        "support-link" => "https://support.modrinth.com",
+                        "github-link" => "https://github.com/modrinth/code/issues",
+                        _ => "https://modrinth.com/legal/copyright",
+                    };
                     let _ = open::that_detached(url);
-                })
-                .child(label)
+                },
+            )
         };
         let weak = cx.weak_entity();
-        let reasons: Vec<SharedString> = REPORT_REASONS.iter().map(|(_, l)| SharedString::from(*l)).collect();
+        let reasons: Vec<SharedString> = REPORT_REASONS.iter().map(|r| SharedString::from(report_reason_label(r))).collect();
         let block_target = self.block_target.clone();
         div()
             .flex()
@@ -545,43 +568,18 @@ impl InstallModal {
                         .flex()
                         .flex_col()
                         .gap(px(8.))
-                        .child(
-                            div()
-                                .flex()
-                                .flex_wrap()
-                                .child("Use this form to report instances that may violate our\u{a0}")
-                                .child(link("report-rules", "Rules", "https://modrinth.com/legal/rules"))
-                                .child("\u{a0}or\u{a0}")
-                                .child(link("report-terms", "Terms of Use", "https://modrinth.com/legal/terms"))
-                                .child("."),
-                        )
-                        .child(
-                            div()
-                                .flex()
-                                .flex_wrap()
-                                .child("•\u{a0}For support requests, contact our\u{a0}")
-                                .child(link("report-support", "support team", "https://support.modrinth.com"))
-                                .child(". For bug reports, open a\u{a0}")
-                                .child(link("report-github", "GitHub issue", "https://github.com/modrinth/code/issues"))
-                                .child("."),
-                        )
-                        .child(
-                            div()
-                                .flex()
-                                .flex_wrap()
-                                .child("•\u{a0}For DMCA notices or other legal claims, see our\u{a0}")
-                                .child(link("report-copyright", "Copyright Policy", "https://modrinth.com/legal/copyright"))
-                                .child("."),
-                        ),
+                        .child(link("report-rules", fl!("app-modal-install-to-play-report-description")))
+                        .child(link("report-support", fl!("app-modal-install-to-play-report-support-and-bugs")))
+                        .child(link("report-copyright", fl!("app-modal-install-to-play-report-legal-claims"))),
                 ),
             )
-            .child(self.summary("Instance you’re reporting", cx))
+            .child(self.summary(fl!("app-modal-install-to-play-content-you-are-reporting"), cx))
             .child(
                 div()
                     .flex()
                     .flex_col()
                     .gap(px(10.))
-                    .child(div().font_weight(FontWeight::SEMIBOLD).text_color(t.contrast).child("Which rule does this instance violate?"))
+                    .child(div().font_weight(FontWeight::SEMIBOLD).text_color(t.contrast).child(fl!("app-modal-install-to-play-report-reason")))
                     .child(Dropdown::new("report-reason", reasons, Some(self.reason)).on_select(move |i, _, cx| {
                         let _ = weak.update(cx, |this, cx| {
                             this.reason = i;
@@ -594,7 +592,7 @@ impl InstallModal {
                     .flex()
                     .flex_col()
                     .gap(px(10.))
-                    .child(div().font_weight(FontWeight::SEMIBOLD).text_color(t.contrast).child("Additional context"))
+                    .child(div().font_weight(FontWeight::SEMIBOLD).text_color(t.contrast).child(fl!("app-modal-install-to-play-additional-context")))
                     .child(
                         div()
                             .min_h(px(120.))
@@ -615,7 +613,7 @@ impl InstallModal {
                         .when(self.report_only, |el| {
                             el.child(
                                 Checkbox::new("report-delete-instance", self.delete_instance)
-                                    .label("Delete instance")
+                                    .label(fl!("app-modal-install-to-play-delete-instance"))
                                     .on_click(cx.listener(|this, _, _, cx| {
                                         this.delete_instance = !this.delete_instance;
                                         cx.notify();
@@ -625,7 +623,7 @@ impl InstallModal {
                         .when(block_target.is_some(), |el| {
                             el.child(
                                 Checkbox::new("report-block-user", self.block_user)
-                                    .label("Block user")
+                                    .label(fl!("app-modal-install-to-play-block-user"))
                                     .on_click(cx.listener(|this, _, _, cx| {
                                         this.block_user = !this.block_user;
                                         cx.notify();
@@ -645,7 +643,7 @@ impl Render for InstallModal {
             let can_submit = !self.context.read(cx).text().trim().is_empty() && !self.submitting;
             let submitting = self.submitting;
             let fields = self.report_fields(cx);
-            return ModalFrame::new("Report shared instance")
+            return ModalFrame::new(fl!("app-modal-install-to-play-report-shared-instance-header"))
                 .width(px(816.))
                 .closable(!submitting)
                 .child(div().pb(px(8.)).child(fields))
@@ -656,7 +654,7 @@ impl Render for InstallModal {
                         .gap(px(8.))
                         .child(
                             Button::new("report-cancel")
-                                .label("Cancel")
+                                .label(fl!("app-instance-add-server-cancel"))
                                 .icon("x")
                                 .kind(ButtonKind::Outlined(None))
                                 .disabled(submitting)
@@ -664,7 +662,7 @@ impl Render for InstallModal {
                         )
                         .child(
                             Button::new("report-submit")
-                                .label("Report")
+                                .label(fl!("button-report"))
                                 .kind(ButtonKind::Colored(ButtonColor::Brand))
                                 .disabled(!can_submit)
                                 .when(submitting, |b| b.custom(spinner("report-spinner", px(20.), t.accent_contrast)))
@@ -682,19 +680,19 @@ impl Render for InstallModal {
                 .gap(px(8.))
                 .child(
                     Button::new("install-anyway")
-                        .label("Install anyway")
+                        .label(fl!("app-instance-shared-instance-already-installed-install-anyway"))
                         .kind(ButtonKind::Quiet((!self.offer_sandbox).then_some(ButtonColor::Orange)))
                         .on_click(cx.listener(|this, _, _, cx| this.accept(false, cx))),
                 )
                 .child(if self.offer_sandbox {
                     Button::new("install-sandbox")
-                        .label("Sandbox and install")
+                        .label(fl!("app-modal-install-to-play-sandbox-and-install"))
                         .icon("shield-check")
                         .kind(ButtonKind::Colored(ButtonColor::Brand))
                         .on_click(cx.listener(|this, _, _, cx| this.accept(true, cx)))
                 } else {
                     Button::new("install-dont")
-                        .label("Don't install")
+                        .label(fl!("app-modal-install-to-play-external-files-dont-install"))
                         .icon("ban")
                         .kind(ButtonKind::Colored(ButtonColor::Brand))
                         .on_click(cx.listener(|this, _, _, cx| this.cancel(cx)))
@@ -706,22 +704,22 @@ impl Render for InstallModal {
                 .gap(px(8.))
                 .child(
                     Button::new("install-cancel")
-                        .label("Cancel")
+                        .label(fl!("app-instance-add-server-cancel"))
                         .icon("x")
                         .kind(ButtonKind::Outlined(None))
                         .on_click(cx.listener(|this, _, _, cx| this.cancel(cx))),
                 )
                 .child(
                     Button::new("install-confirm")
-                        .label("Install")
+                        .label(fl!("app-modal-install-to-play-install-button"))
                         .icon("download")
                         .kind(ButtonKind::Colored(ButtonColor::Brand))
                         .on_click(cx.listener(|this, _, _, cx| this.accept(false, cx))),
                 )
         };
         let intro = self.intro(cx);
-        let summary = self.summary("Shared instance", cx);
-        ModalFrame::new("Install to play")
+        let summary = self.summary(fl!("app-modal-install-to-play-shared-instance"), cx);
+        ModalFrame::new(fl!("app-modal-install-to-play-header"))
             .width(px(544.))
             .child(
                 div()
@@ -739,7 +737,7 @@ impl Render for InstallModal {
                             .gap(px(8.))
                             .child(
                                 Button::new("install-report")
-                                    .label("Report")
+                                    .label(fl!("button-report"))
                                     .icon("report")
                                     .kind(ButtonKind::Quiet(Some(ButtonColor::Red)))
                                     .on_click(cx.listener(|this, _, _, cx| {
@@ -773,18 +771,22 @@ struct ContentModal {
     search: Entity<TextInput>,
 }
 
-const CONTENT_TYPES: [(&str, &str); 5] = [
-    ("mod", "Mods"),
-    ("resourcepack", "Resource Packs"),
-    ("shader", "Shaders"),
-    ("datapack", "Data Packs"),
-    ("modpack", "Modpacks"),
-];
+fn content_types() -> [(&'static str, String); 5] {
+
+    [
+        ("mod", fl!("app-browse-project-type-mods")),
+        ("resourcepack", fl!("app-browse-project-type-resource-packs")),
+        ("shader", fl!("app-browse-project-type-shaders")),
+        ("datapack", fl!("app-browse-project-type-data-packs")),
+        ("modpack", fl!("app-browse-project-type-modpacks")),
+    ]
+
+}
 
 impl ContentModal {
     fn open(preview: SharedInstanceInstallPreview, cx: &mut App) {
         let modal = cx.new(|cx| {
-            let search = cx.new(|cx| TextInput::new("Search", cx));
+            let search = cx.new(|cx| TextInput::new(fl!("label-search"), cx));
             cx.observe(&search, |_, _, cx| cx.notify()).detach();
             let versions = preview.content_version_ids.clone();
             let external = preview.external_files.clone();
@@ -840,7 +842,7 @@ impl ContentModal {
                     Vec::new()
                 });
                 this.update(cx, |this: &mut Self, cx| {
-                    this.active = CONTENT_TYPES
+                    this.active = content_types()
                         .iter()
                         .position(|(kind, _)| rows.iter().any(|r| r.project_type == *kind))
                         .unwrap_or(0);
@@ -869,7 +871,7 @@ impl Render for ContentModal {
                     .line_height(px(32.))
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(t.contrast)
-                    .child("Shared instance content"),
+                    .child(fl!("app-modal-install-to-play-shared-instance-content")),
             );
         let body: AnyElement = match &self.rows {
             None => div()
@@ -880,13 +882,13 @@ impl Render for ContentModal {
                 .justify_center()
                 .gap(px(8.))
                 .child(spinner("shared-content-loading", px(24.), t.secondary))
-                .child(div().text_color(t.secondary).child("Loading content..."))
+                .child(div().text_color(t.secondary).child(fl!("instances-managed-content-modal-loading")))
                 .into_any_element(),
             Some(rows) => {
-                let types: Vec<usize> = (0..CONTENT_TYPES.len())
-                    .filter(|i| rows.iter().any(|r| r.project_type == CONTENT_TYPES[*i].0))
+                let types: Vec<usize> = (0..content_types().len())
+                    .filter(|i| rows.iter().any(|r| r.project_type == content_types()[*i].0))
                     .collect();
-                let active = CONTENT_TYPES[self.active].0;
+                let active = content_types()[self.active].0;
                 let query = self.search.read(cx).text().to_lowercase();
                 let mut visible: Vec<&ContentRow> = rows
                     .iter()
@@ -899,7 +901,7 @@ impl Render for ContentModal {
                 let selected = types.iter().position(|i| *i == self.active).unwrap_or(0);
                 let mut tabs = crate::ui::Tabs::new("shared-content-types", selected).style(crate::ui::TabsStyle::Toolbar);
                 for i in &types {
-                    tabs = tabs.tab(CONTENT_TYPES[*i].1, None);
+                    tabs = tabs.tab(content_types()[*i].1.clone(), None);
                 }
                 let weak = cx.weak_entity();
                 let ids = types.clone();
@@ -915,9 +917,9 @@ impl Render for ContentModal {
                     list = list.child(
                         div().h(px(160.)).flex().items_center().justify_center().text_color(t.secondary).child(
                             if rows.is_empty() {
-                                "This source does not include any managed content."
+                                fl!("instances-managed-content-modal-empty-description")
                             } else {
-                                "No projects match your search."
+                                fl!("instances-managed-content-modal-no-results")
                             },
                         ),
                     );
@@ -985,6 +987,6 @@ impl Render for ContentModal {
                     .into_any_element()
             }
         };
-        ModalFrame::new("Shared instance content").title_element(title).width(px(928.)).flush_scroll().child(body)
+        ModalFrame::new(fl!("app-modal-install-to-play-shared-instance-content")).title_element(title).width(px(928.)).flush_scroll().child(body)
     }
 }

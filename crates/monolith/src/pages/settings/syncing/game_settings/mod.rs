@@ -159,12 +159,12 @@ fn can_be_enabled(setting: &EditableGameSetting) -> bool {
         && (setting.compatibility.total_participating == 0 || setting.compatibility.will_receive > 0)
 }
 
-fn validation_message(issue: Option<GameOptionValidationIssue>) -> Option<&'static str> {
+fn validation_message(issue: Option<GameOptionValidationIssue>) -> Option<String> {
     Some(match issue? {
-        GameOptionValidationIssue::MissingValue => labels::VALIDATION_MISSING_VALUE,
-        GameOptionValidationIssue::NoCompatibleInstances => labels::VALIDATION_NO_COMPATIBLE_INSTANCES,
-        GameOptionValidationIssue::InvalidValue => labels::VALIDATION_INVALID_VALUE,
-        GameOptionValidationIssue::ChangedSinceOpened => labels::VALIDATION_CHANGED_SINCE_OPENED,
+        GameOptionValidationIssue::MissingValue => labels::validation_missing_value(),
+        GameOptionValidationIssue::NoCompatibleInstances => labels::validation_no_compatible_instances(),
+        GameOptionValidationIssue::InvalidValue => labels::validation_invalid_value(),
+        GameOptionValidationIssue::ChangedSinceOpened => labels::validation_changed_since_opened(),
     })
 }
 
@@ -197,15 +197,10 @@ struct LabelSource {
     project: Option<(String, String, Option<String>)>,
 }
 
-/// `Intl.ListFormat` (English, conjunction) over quoted names.
+/// `Intl.ListFormat` (conjunction) over quoted names.
 fn list_format(names: &[String]) -> String {
     let quoted: Vec<String> = names.iter().map(|n| format!("‘{n}’")).collect();
-    match quoted.len() {
-        0 => String::new(),
-        1 => quoted[0].clone(),
-        2 => format!("{} and {}", quoted[0], quoted[1]),
-        n => format!("{}, and {}", quoted[..n - 1].join(", "), quoted[n - 1]),
-    }
+    crate::i18n::format_list(&quoted)
 }
 
 struct InFlight {
@@ -246,7 +241,7 @@ pub struct GameSettingsModal {
 
 impl GameSettingsModal {
     fn new(instance_id: Option<String>, on_saved: Option<OnSaved>, cx: &mut Context<Self>) -> Self {
-        let search = cx.new(|cx| TextInput::new("Search settings...", cx));
+        let search = cx.new(|cx| TextInput::new(fl!("app-settings-synced-options-game-settings-search"), cx));
         let store = crate::shell::store(cx);
         let locale_events = store.read(cx).game_option_locales_seen;
         let subscriptions = vec![
@@ -408,14 +403,14 @@ impl GameSettingsModal {
             }
             return setting.raw_key.clone().unwrap_or_else(|| setting.option_id.clone());
         }
-        labels::known_setting(&setting.option_id).map_or_else(|| setting.option_id.clone(), |(label, _)| label.to_string())
+        labels::known_setting(&setting.option_id).map_or_else(|| setting.option_id.clone(), |(label, _)| label)
     }
 
-    fn description(setting: &EditableGameSetting) -> &'static str {
+    fn description(setting: &EditableGameSetting) -> String {
         if matches!(setting.kind, GameOptionKind::External) {
-            return "";
+            return String::new();
         }
-        labels::known_setting(&setting.option_id).and_then(|(_, d)| d).unwrap_or("")
+        labels::known_setting(&setting.option_id).and_then(|(_, d)| d).unwrap_or_default()
     }
 
     fn choice_label(&self, setting: &EditableGameSetting, value: &str) -> String {
@@ -426,7 +421,7 @@ impl GameSettingsModal {
                 .and_then(|l| l.choices.get(value).cloned())
                 .unwrap_or_else(|| value.to_string());
         }
-        labels::choice_label(&format!("{}:{value}", setting.option_id)).map_or_else(|| value.to_string(), str::to_string)
+        labels::choice_label(&format!("{}:{value}", setting.option_id)).unwrap_or_else(|| value.to_string())
     }
 
     /// `persist`: shows the edits now and queues them for saving.
@@ -500,8 +495,8 @@ impl GameSettingsModal {
                         if !conflicts.is_empty() {
                             crate::ui::notify(
                                 cx,
-                                Toast::new(ToastKind::Warning, "These settings changed elsewhere")
-                                    .text("We loaded the latest settings. Check your change and try again."),
+                                Toast::new(ToastKind::Warning, fl!("app-settings-synced-options-game-settings-conflict-title"))
+                                    .text(fl!("app-settings-synced-options-game-settings-conflict-text")),
                             );
                         }
                     }
@@ -796,21 +791,21 @@ impl GameSettingsModal {
         let slider = is_slider(setting);
         let editor_disabled = setting.controlled || (show_sync && !setting.sync_enabled);
         let sync_disabled = setting.controlled || (!setting.sync_enabled && !can_be_enabled(setting));
-        let placeholder: Option<&str> = match setting.value_state {
-            GameOptionValueState::Mixed => Some("Different across instances"),
-            GameOptionValueState::Unset => Some("Choose a value"),
-            _ if setting.editor.type_ == "external_raw" => Some(labels::CUSTOM_VALUE_PLACEHOLDER),
+        let placeholder: Option<String> = match setting.value_state {
+            GameOptionValueState::Mixed => Some(fl!("app-settings-synced-options-game-settings-value-mixed")),
+            GameOptionValueState::Unset => Some(fl!("app-settings-synced-options-game-settings-value-unset")),
+            _ if setting.editor.type_ == "external_raw" => Some(labels::custom_value_placeholder()),
             _ => None,
         };
         let validation = validation_message(setting.validation_error);
-        let sync_reason = validation.or(match () {
-            _ if setting.value_state == GameOptionValueState::Invalid => Some(labels::VALIDATION_INVALID_VALUE),
+        let sync_reason = validation.clone().or(match () {
+            _ if setting.value_state == GameOptionValueState::Invalid => Some(labels::validation_invalid_value()),
             _ if matches!(setting.value_state, GameOptionValueState::Mixed | GameOptionValueState::Unset) => {
-                Some(labels::VALIDATION_MISSING_VALUE)
+                Some(labels::validation_missing_value())
             }
-            _ if setting.controlled => Some(labels::BUCKET_LAUNCHER_CONTROLLED),
+            _ if setting.controlled => Some(labels::bucket_launcher_controlled()),
             _ if setting.compatibility.total_participating > 0 && setting.compatibility.will_receive == 0 => {
-                Some(labels::COMPATIBILITY_NONE)
+                Some(labels::compatibility_none())
             }
             _ => None,
         });
@@ -835,7 +830,7 @@ impl GameSettingsModal {
                     disabled_overlay(div().w_full().child(slider).into_any_element(), editor_disabled)
                 }
                 None => {
-                    let input = self.text_input(setting, placeholder, window, cx);
+                    let input = self.text_input(setting, placeholder.as_deref(), window, cx);
                     div().w_full().child(InputFrame::new(&input).clearable(false).disabled(editor_disabled)).into_any_element()
                 }
             }
@@ -847,7 +842,7 @@ impl GameSettingsModal {
             };
             let option_id = id.clone();
             let weak = cx.weak_entity();
-            let control = SegmentedControl::new(("game-setting-bool", index), vec!["On".into(), "Off".into()], selected)
+            let control = SegmentedControl::new(("game-setting-bool", index), vec![fl!("app-settings-synced-options-game-settings-value-on").into(), fl!("app-settings-synced-options-game-settings-value-off").into()], selected)
                 .neutral_items(vec![1])
                 .disabled(editor_disabled)
                 .on_select(move |i, _, cx| {
@@ -859,7 +854,7 @@ impl GameSettingsModal {
                 None => control.into_any_element(),
             }
         } else if setting.option_id == "language" {
-            let combobox = self.language(setting, placeholder, cx);
+            let combobox = self.language(setting, placeholder.as_deref(), cx);
             disabled_overlay(div().w_full().min_w_0().child(combobox).into_any_element(), editor_disabled)
         } else if setting.editor.type_ == "enum" {
             let choices: Vec<String> = setting.editor.choices.iter().map(|c| c.value.clone()).collect();
@@ -868,7 +863,7 @@ impl GameSettingsModal {
             let option_id = id.clone();
             let weak = cx.weak_entity();
             let dropdown = Dropdown::new(SharedString::from(format!("game-setting-enum-{id}")), labels, selected)
-                .placeholder(placeholder.unwrap_or("Select an option"))
+                .placeholder(placeholder.clone().unwrap_or_else(|| fl!("monolith-ui-dropdown-select-an-option")))
                 .width(px(192.))
                 .on_select(move |i, _, cx| {
                     let (option_id, choice) = (option_id.clone(), choices[i].clone());
@@ -878,13 +873,13 @@ impl GameSettingsModal {
         } else if is_keybind(setting) {
             let recording = self.recording.as_deref() == Some(id.as_str());
             let binding = if setting.value_state == GameOptionValueState::Mixed {
-                "Different across instances".to_string()
+                fl!("app-settings-synced-options-game-settings-value-mixed").to_string()
             } else if text.is_empty() {
-                "Choose a key".to_string()
+                fl!("app-settings-game-options-keybind-choose").to_string()
             } else {
                 keybinds::format_keybind(&text)
             };
-            let conflict = (!conflicts.is_empty()).then(|| format!("This is already used by {}.", list_format(conflicts)));
+            let conflict = (!conflicts.is_empty()).then(|| fl!("app-settings-game-options-keybind-conflict-description", settings = list_format(conflicts)));
             let kind = if recording {
                 ButtonKind::Outlined(Some(ButtonColor::Brand))
             } else if conflict.is_some() {
@@ -894,7 +889,7 @@ impl GameSettingsModal {
             };
             let option_id = id.clone();
             let mut button = Button::new(("game-setting-key", index))
-                .label(if recording { "Press a key…".to_string() } else { binding })
+                .label(if recording { fl!("app-settings-game-options-keybind-listen").to_string() } else { binding })
                 .kind(kind)
                 .full_width()
                 .disabled(editor_disabled)
@@ -912,7 +907,7 @@ impl GameSettingsModal {
                 None => wrap.into_any_element(),
             }
         } else {
-            let input = self.text_input(setting, placeholder, window, cx);
+            let input = self.text_input(setting, placeholder.as_deref(), window, cx);
             div().w_full().child(InputFrame::new(&input).clearable(false).disabled(editor_disabled)).into_any_element()
         };
 
@@ -978,9 +973,9 @@ impl GameSettingsModal {
             let tooltip = if sync_disabled && sync_reason.is_some() {
                 sync_reason.unwrap_or_default().to_string()
             } else if synced {
-                "Synced across instances".into()
+                fl!("app-settings-synced-options-game-settings-synced-across-instances").into()
             } else {
-                "Not being synced".into()
+                fl!("app-settings-synced-options-game-settings-not-being-synced").into()
             };
             let option_id = id.clone();
             div()
@@ -1117,12 +1112,12 @@ impl Render for GameSettingsModal {
                             .min_w(px(240.))
                             .line_height(px(18.))
                             .text_color(t.base)
-                            .child("Synced options are applied to every instance and override the values included with a modpack."),
+                            .child(fl!("app-settings-synced-options-game-settings-sync-description")),
                     )
                     .child(
                         div().ml_auto().flex().w(px(192.)).justify_end().child(
                             Button::new("game-settings-sync-all")
-                                .label(if all_synced { "Unsync all" } else { "Sync all" })
+                                .label(if all_synced { fl!("app-settings-synced-options-game-settings-disable-all") } else { fl!("app-settings-synced-options-game-settings-enable-all") })
                                 .icon(if all_synced { "link" } else { "unlink" })
                                 .size(ButtonSize::Lg)
                                 .disabled(ids.is_empty())
@@ -1151,10 +1146,10 @@ impl Render for GameSettingsModal {
                     .justify_center()
                     .gap(px(12.))
                     .text_color(t.secondary)
-                    .child("We couldn’t load your game settings.")
+                    .child(fl!("app-settings-synced-options-game-settings-load-failed"))
                     .child(
                         Button::new("game-settings-retry")
-                            .label("Retry")
+                            .label(fl!("app-settings-synced-options-game-settings-retry"))
                             .icon("refresh-cw")
                             .on_click(cx.listener(|this, _, _, cx| this.load(cx))),
                     ),
@@ -1171,9 +1166,9 @@ impl Render for GameSettingsModal {
                     .text_center()
                     .text_color(t.secondary)
                     .child(if active_custom && !searching {
-                        "Settings added by mods will appear here after Monolith finds them in one of your instances."
+                        fl!("app-settings-synced-options-game-settings-custom-empty")
                     } else {
-                        "No settings match your search or filter."
+                        fl!("app-settings-synced-options-game-settings-empty")
                     }),
             );
         } else {
@@ -1217,7 +1212,7 @@ impl Render for GameSettingsModal {
         let tabs: Vec<ModalTab> = categories
             .iter()
             .map(|(id, _)| ModalTab {
-                name: labels::category_label(id).map_or_else(|| id.clone(), str::to_string).into(),
+                name: labels::category_label(id).unwrap_or_else(|| id.clone()).into(),
                 icon: category_icon(id).into(),
                 category: None,
                 badge: None,
@@ -1226,7 +1221,7 @@ impl Render for GameSettingsModal {
         let ids: Vec<String> = categories.iter().map(|(id, _)| id.clone()).collect();
         let weak = cx.weak_entity();
         let search = self.search.clone();
-        let title = if self.is_local() { "Game settings" } else { "Sync game settings" };
+        let title = if self.is_local() { fl!("app-settings-synced-options-game-settings-title") } else { fl!("app-settings-synced-options-game-settings-sync-title") };
         div().track_focus(&self.focus).child(
             TabbedModal::new(title, tabs, selected)
                 .width(px(1080.))

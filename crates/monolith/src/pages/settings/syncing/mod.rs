@@ -32,50 +32,52 @@ enum Editable {
 
 struct Row {
     option: Opt,
-    title: &'static str,
-    description: &'static str,
+    title: String,
+    description: String,
     editable: Option<Editable>,
 }
 
 /// `globalRows` (data packs are filtered out by `isSyncedOptionAvailable`).
-const ROWS: [Row; 6] = [
+fn rows() -> [Row; 6] {
+    [
     Row {
         option: Opt::GameOptions,
-        title: "Sync game settings",
-        description: "Use the same game settings across your instances.",
+        title: fl!("app-settings-synced-options-game-settings"),
+        description: fl!("app-settings-synced-options-game-settings-description"),
         editable: Some(Editable::GameSettings),
     },
     Row {
         option: Opt::MultiplayerServers,
-        title: "Sync multiplayer servers",
-        description: "Use the same multiplayer servers across your instances.",
+        title: fl!("app-settings-synced-options-multiplayer-servers"),
+        description: fl!("app-settings-synced-options-multiplayer-servers-description"),
         editable: Some(Editable::Servers),
     },
     Row {
         option: Opt::ResourcePacks,
-        title: "Sync resource packs",
-        description: "Use the same resource packs across your instances.",
+        title: fl!("app-settings-synced-options-resource-packs"),
+        description: fl!("app-settings-synced-options-resource-packs-description"),
         editable: Some(Editable::ResourcePack),
     },
     Row {
         option: Opt::DataPacks,
-        title: "Sync data packs",
-        description: "Use the same datapacks across your instances",
+        title: fl!("app-settings-synced-options-data-packs"),
+        description: fl!("app-settings-synced-options-data-packs-description"),
         editable: Some(Editable::DataPack),
     },
     Row {
         option: Opt::CommandHistory,
-        title: "Sync command history",
-        description: "Use the same command history across your instances.",
+        title: fl!("app-settings-synced-options-command-history"),
+        description: fl!("app-settings-synced-options-command-history-description"),
         editable: Some(Editable::Commands),
     },
     Row {
         option: Opt::CreativeHotbars,
-        title: "Sync saved creative hotbars",
-        description: "Use the same saved creative hotbars across your instances.",
+        title: fl!("app-settings-synced-options-creative-hotbars"),
+        description: fl!("app-settings-synced-options-creative-hotbars-description"),
         editable: None,
     },
-];
+    ]
+}
 
 pub(crate) fn option_enabled(options: &GlobalSyncedOptions, option: Opt) -> bool {
     match option {
@@ -132,33 +134,33 @@ pub(crate) struct BaseSource {
 
 impl BaseSource {
     /// `baseInstanceTitle` and `baseInstanceDescription`.
-    pub fn copy(&self) -> (&'static str, &'static str) {
+    pub fn copy(&self) -> (String, String) {
         match self.option {
             Opt::GameOptions => (
-                "Choose game settings source",
-                "Choose which instance to copy your game settings from. These settings are only used for the initial sync, and you can edit them from any instance afterward.",
+                fl!("app-settings-synced-options-choose-sync-source-game-settings-title"),
+                fl!("app-settings-synced-options-choose-sync-source-game-settings-description"),
             ),
             Opt::MultiplayerServers => (
-                "Choose multiplayer servers source",
-                "Choose which instance to copy your multiplayer servers from. These servers are only used for the initial sync, and you can edit them from any instance afterward.",
+                fl!("app-settings-synced-options-choose-sync-source-multiplayer-servers-title"),
+                fl!("app-settings-synced-options-choose-sync-source-multiplayer-servers-description"),
             ),
             Opt::CommandHistory => (
-                "Choose command history source",
-                "Choose which instance to copy your command history from. This history is only used for the initial sync, and you can edit it from any instance afterward.",
+                fl!("app-settings-synced-options-choose-sync-source-command-history-title"),
+                fl!("app-settings-synced-options-choose-sync-source-command-history-description"),
             ),
             Opt::CreativeHotbars => (
-                "Choose creative hotbars source",
-                "Choose which instance to copy your saved creative hotbars from. These hotbars are only used for the initial sync, and you can edit them from any instance afterward.",
+                fl!("app-settings-synced-options-choose-sync-source-creative-hotbars-title"),
+                fl!("app-settings-synced-options-choose-sync-source-creative-hotbars-description"),
             ),
             Opt::ResourcePacks => (
-                "Choose resource packs source",
-                "Choose which instance to copy your resource packs from. These packs are only used for the initial sync, and you can edit them from any instance afterward.",
+                fl!("app-settings-synced-options-choose-sync-source-resource-packs-title"),
+                fl!("app-sync-instances-update-choose-source-resource-packs"),
             ),
             Opt::DataPacks => (
-                "Choose data packs source",
-                "Choose which instance to copy your data packs from. These packs are only used for the initial sync, and you can edit them from any instance afterward.",
+                fl!("app-settings-synced-options-choose-sync-source-data-packs-title"),
+                fl!("app-sync-instances-update-choose-source-data-packs"),
             ),
-            Opt::Screenshots => ("", ""),
+            Opt::Screenshots => (String::new(), String::new()),
         }
     }
 }
@@ -274,13 +276,13 @@ impl SyncingSettings {
     }
 
     /// `emptySyncedContentMessage`.
-    fn empty_message(&self, editable: Editable, cx: &gpui::App) -> Option<&'static str> {
+    fn empty_message(&self, editable: Editable, cx: &gpui::App) -> Option<String> {
         match editable {
             Editable::Servers if self.instances(cx).is_empty() || self.servers.is_empty() => {
-                Some("You haven't synced any servers yet")
+                Some(fl!("app-settings-synced-options-multiplayer-servers-none-synced-yet"))
             }
-            Editable::ResourcePack if self.resource_packs.is_empty() => Some("You haven't synced any resource packs yet"),
-            Editable::DataPack if self.data_packs.is_empty() => Some("You haven't synced any data packs yet"),
+            Editable::ResourcePack if self.resource_packs.is_empty() => Some(fl!("app-settings-synced-options-resource-packs-none-synced-yet")),
+            Editable::DataPack if self.data_packs.is_empty() => Some(fl!("app-settings-synced-options-data-packs-none-synced-yet")),
             _ => None,
         }
     }
@@ -299,30 +301,30 @@ impl SyncingSettings {
     }
 
     /// `editGlobalOptionTooltip`.
-    fn edit_tooltip(&self, row: &Row, cx: &gpui::App) -> &'static str {
-        let Some(editable) = row.editable else { return "" };
+    fn edit_tooltip(&self, row: &Row, cx: &gpui::App) -> String {
+        let Some(editable) = row.editable else { return String::new() };
         if let Some(message) = self.empty_message(editable, cx) {
             return message;
         }
         let enabled = self.global.is_some_and(|g| option_enabled(&g, row.option));
         match editable {
             Editable::ResourcePack | Editable::DataPack => {
-                if enabled { "Edit" } else { "Enable syncing before editing shared packs." }
+                if enabled { fl!("app-instance-action-edit") } else { fl!("app-settings-synced-options-packs-disabled") }
             }
             Editable::GameSettings => {
                 if !self.has_game_options_to_edit(cx) {
-                    "You haven't got any options yet to edit"
+                    fl!("app-settings-synced-options-game-settings-no-options-to-edit")
                 } else if !enabled {
-                    "Enable game settings sync before choosing individual settings."
+                    fl!("app-settings-synced-options-game-settings-disabled-tooltip")
                 } else {
-                    "Edit game settings"
+                    fl!("app-settings-synced-options-game-settings-button")
                 }
             }
-            _ if self.instances(cx).is_empty() => "Add an instance before editing synced data.",
+            _ if self.instances(cx).is_empty() => fl!("app-settings-synced-options-edit-no-instances"),
             _ if !self.initialized.is_some_and(|o| option_enabled(&o, row.option)) => {
-                "Choose a sync source before editing this setting."
+                fl!("app-settings-synced-options-edit-no-synced-data")
             }
-            _ => "Edit",
+            _ => fl!("app-instance-action-edit"),
         }
     }
 
@@ -547,7 +549,7 @@ impl Render for SyncingSettings {
         let t = cx.theme().clone();
         let can_toggle = self.can_toggle();
         let busy = self.initialized.is_none() || self.pending > 0;
-        let rows: Vec<AnyElement> = ROWS
+        let rows: Vec<AnyElement> = rows()
             .iter()
             .enumerate()
             .filter(|(_, row)| row.option.is_available())
@@ -587,9 +589,9 @@ impl Render for SyncingSettings {
                                     .line_height(px(28.))
                                     .font_weight(FontWeight::SEMIBOLD)
                                     .text_color(t.contrast)
-                                    .child(row.title),
+                                    .child(row.title.clone()),
                             )
-                            .child(div().line_height(px(18.)).text_color(t.secondary).child(row.description)),
+                            .child(div().line_height(px(18.)).text_color(t.secondary).child(row.description.clone())),
                     )
                     .child(
                         div()

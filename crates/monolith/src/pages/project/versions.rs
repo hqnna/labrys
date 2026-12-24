@@ -15,22 +15,28 @@ use crate::theme::{ActiveTheme as _, Theme};
 use crate::ui::{
     Button, ButtonColor, ButtonKind, ButtonSize, InputFrame, MenuItem, Pagination, TagItem, TooltipExt as _,
     compact_number, format_loader, format_versions_for_display, icon_sized, loader_icon, open_menu,
-    platform_color, relative_time, thousands,
+    platform_color, relative_time,
 };
 
 const PAGE_SIZE: usize = 20;
 
 /// (label, kind) — kind picks the direction labels and icons, like `SortMenu.vue`.
-const SORT_FIELDS: [(&str, &str); 3] = [("Date published", "date"), ("Downloads", "numeric"), ("Version number", "alphabetical")];
+fn sort_fields() -> [(String, &'static str); 3] {
+    [
+        (fl!("project-versions-sort-published"), "date"),
+        (fl!("project-versions-sort-downloads"), "numeric"),
+        (fl!("label-version-number"), "alphabetical"),
+    ]
+}
 
-fn direction_label(kind: &str, desc: bool) -> &'static str {
+fn direction_label(kind: &str, desc: bool) -> String {
     match (kind, desc) {
-        ("date", true) => "Newest first",
-        ("date", false) => "Oldest first",
-        ("numeric", true) => "Highest first",
-        ("numeric", false) => "Lowest first",
-        (_, true) => "Z-A",
-        (_, false) => "A-Z",
+        ("date", true) => fl!("content-page-layout-sort-direction-date-descending"),
+        ("date", false) => fl!("content-page-layout-sort-direction-date-ascending"),
+        ("numeric", true) => fl!("sort-menu-direction-numeric-descending"),
+        ("numeric", false) => fl!("sort-menu-direction-numeric-ascending"),
+        (_, true) => "Z-A".to_string(),
+        (_, false) => "A-Z".to_string(),
     }
 }
 
@@ -232,7 +238,7 @@ fn version_row(page: &ProjectPage, data: &Rc<Data>, version: &Version, last: boo
     }
     let no_loader = data.project_type() == "modpack" && version.loaders.iter().all(|l| l == "minecraft");
     let mut platform_tags: Vec<AnyElement> = if no_loader {
-        vec![TagItem::new("No mod loader").into_any_element()]
+        vec![TagItem::new(fl!("version-section-no-modpack-mod-loader")).into_any_element()]
     } else {
         version
             .loaders
@@ -264,18 +270,18 @@ fn version_row(page: &ProjectPage, data: &Rc<Data>, version: &Version, last: boo
     let install_weak = weak.clone();
     let install_id = version.id.clone();
     let install = if installed {
-        Button::icon_button(SharedString::from(format!("install-{id}")), "check", "This project is already installed")
+        Button::icon_button(SharedString::from(format!("install-{id}")), "check", &fl!("app-project-install-button-already-installed"))
             .kind(ButtonKind::Quiet(Some(ButtonColor::Green)))
             .disabled(true)
     } else {
-        Button::icon_button(SharedString::from(format!("install-{id}")), "download", "Install")
+        Button::icon_button(SharedString::from(format!("install-{id}")), "download", &fl!("files-zip-url-modal-install-button"))
             .kind(ButtonKind::Quiet(Some(ButtonColor::Green)))
             .on_click(move |_, window, cx| {
                 let version = install_id.clone();
                 let _ = install_weak.update(cx, |this, cx| this.install(Some(version), window, cx));
             })
     };
-    let open = Button::icon_button(SharedString::from(format!("open-{id}")), "external", "Open in browser")
+    let open = Button::icon_button(SharedString::from(format!("open-{id}")), "external", &fl!("button-open-in-browser"))
         .kind(ButtonKind::Quiet(None))
         .circular(true)
         .on_click(move |_, _, _| {
@@ -306,7 +312,7 @@ fn version_row(page: &ProjectPage, data: &Rc<Data>, version: &Version, last: boo
         .child(
             div().flex_none().w(px(W_CHANNEL)).pl(px(16.)).pr(px(8.)).flex().justify_center().child(
                 channel_indicator(SharedString::from(format!("channel-{id}")), &channel, &t)
-                    .tooltip_text(format!("Toggle filter for {channel}"))
+                    .tooltip_text(fl!("project-versions-filter-toggle-tooltip", filter = channel.to_string()))
                     .on_click(move |_, _, cx| {
                         cx.stop_propagation();
                         let channel = channel.clone();
@@ -338,7 +344,7 @@ fn version_row(page: &ProjectPage, data: &Rc<Data>, version: &Version, last: boo
                     .font_weight(FontWeight::MEDIUM)
                     .whitespace_nowrap()
                     .tooltip_text(
-                        version.date_published.with_timezone(&chrono::Local).format("%B %-d, %Y at %-I:%M %p").to_string(),
+                        crate::i18n::format_date(version.date_published, crate::i18n::DateStyle::LongWithTime),
                     )
                     .child(relative_time(version.date_published, true)),
             ),
@@ -348,7 +354,7 @@ fn version_row(page: &ProjectPage, data: &Rc<Data>, version: &Version, last: boo
                 div()
                     .id(SharedString::from(format!("downloads-{id}")))
                     .font_weight(FontWeight::MEDIUM)
-                    .tooltip_text(format!("{} downloads", thousands(version.downloads as u64)))
+                    .tooltip_text(fl!("project-download-count-tooltip", count = (version.downloads as u64)))
                     .child(compact_number(version.downloads as u64)),
             ),
         )
@@ -396,23 +402,23 @@ pub fn render(page: &mut ProjectPage, data: &Rc<Data>, _window: &mut Window, cx:
     let weak = cx.weak_entity();
     let sort = page.version_sort;
     let desc = page.version_sort_desc;
-    let (sort_label, kind) = SORT_FIELDS[sort];
+    let (sort_label, kind) = sort_fields()[sort].clone();
     let sort_button = Button::new("version-sort")
-        .label(sort_label)
+        .label(sort_label.clone())
         .icon(direction_icon(kind, desc))
         .trailing_icon("chevrons-up-down")
         .size(ButtonSize::Lg)
-        .tooltip(format!("Sort: {sort_label}, {}", direction_label(kind, desc)))
+        .tooltip(fl!("sort-menu-current-mode", field = sort_label, direction = direction_label(kind, desc).to_string()))
         .on_click({
             let weak = weak.clone();
             move |event, _, cx| {
-                let mut items: Vec<MenuItem> = SORT_FIELDS
-                    .iter()
+                let mut items: Vec<MenuItem> = sort_fields()
+                    .into_iter()
                     .enumerate()
                     .map(|(i, (label, kind))| {
                         let weak = weak.clone();
-                        let default_desc = *kind != "alphabetical";
-                        MenuItem::new(*label, move |_, cx| {
+                        let default_desc = kind != "alphabetical";
+                        MenuItem::new(label, move |_, cx| {
                             let _ = weak.update(cx, |this, cx| {
                                 if this.version_sort != i {
                                     this.version_sort = i;
@@ -441,7 +447,7 @@ pub fn render(page: &mut ProjectPage, data: &Rc<Data>, _window: &mut Window, cx:
                 open_menu(event.position(), Anchor::TopLeft, items, cx);
             }
         });
-    let refresh = Button::icon_button("refresh-versions", "refresh-cw", "Refresh")
+    let refresh = Button::icon_button("refresh-versions", "refresh-cw", &fl!("button-refresh"))
         .kind(ButtonKind::Outlined(None))
         .size(ButtonSize::Lg)
         .circular(true)
@@ -478,10 +484,10 @@ pub fn render(page: &mut ProjectPage, data: &Rc<Data>, _window: &mut Window, cx:
                         .flex()
                         .flex_wrap()
                         .gap(px(8.))
-                        .child(filter_button("filter-channel", "Channel", Filter::Channel, channels, &page.channel_filter, cx))
+                        .child(filter_button("filter-channel", &fl!("project-versions-filter-channel"), Filter::Channel, channels, &page.channel_filter, cx))
                         .child(filter_button(
                             "filter-game-version",
-                            "Game version",
+                            &fl!("app-library-sort-game-version"),
                             Filter::GameVersion,
                             game_versions.into_iter().map(|g| (g.clone(), g)).collect(),
                             &page.game_version_filter,
@@ -489,7 +495,7 @@ pub fn render(page: &mut ProjectPage, data: &Rc<Data>, _window: &mut Window, cx:
                         ))
                         .child(filter_button(
                             "filter-platform",
-                            "Platform",
+                            &fl!("label-platform"),
                             Filter::Platform,
                             platforms.into_iter().map(|p| (p.clone(), format_loader(&p))).collect(),
                             &page.platform_filter,
@@ -523,11 +529,11 @@ pub fn render(page: &mut ProjectPage, data: &Rc<Data>, _window: &mut Window, cx:
         .bg(t.surface_3)
         .text_color(t.base)
         .child(div().flex_none().w(px(W_CHANNEL)))
-        .child(header_cell("Version", None))
-        .child(header_cell("Game version", Some(W_GAME)))
-        .child(header_cell("Platform", Some(W_PLATFORM)))
-        .child(header_cell("Published", Some(W_PUBLISHED)))
-        .child(header_cell("Downloads", Some(W_DOWNLOADS)))
+        .child(header_cell(&fl!("version-content-version"), None))
+        .child(header_cell(&fl!("app-library-sort-game-version"), Some(W_GAME)))
+        .child(header_cell(&fl!("label-platform"), Some(W_PLATFORM)))
+        .child(header_cell(&fl!("monolith-project-versions-published"), Some(W_PUBLISHED)))
+        .child(header_cell(&fl!("project-versions-sort-downloads"), Some(W_DOWNLOADS)))
         .child(div().flex_none().w(px(W_ACTIONS - 16.)));
 
     let body: Vec<AnyElement> = if visible.is_empty() {
@@ -545,7 +551,7 @@ pub fn render(page: &mut ProjectPage, data: &Rc<Data>, _window: &mut Window, cx:
                 .bg(t.surface_2)
                 .text_color(t.secondary)
                 .child(icon_sized("search-x", px(32.), t.secondary))
-                .child("No versions found")
+                .child(fl!("instances-updater-modal-no-versions"))
                 .into_any_element(),
         ]
     } else {

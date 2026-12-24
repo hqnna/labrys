@@ -1,5 +1,7 @@
 #![recursion_limit = "512"]
 
+#[macro_use]
+mod i18n;
 mod assets;
 mod backend;
 mod deep_link;
@@ -56,9 +58,10 @@ fn main() -> anyhow::Result<()> {
                 if theme_applied {
                     return;
                 }
-                if let Some(theme) = store.read(cx).settings.as_ref().map(|s| s.theme) {
+                if let Some((theme, locale)) = store.read(cx).settings.as_ref().map(|s| (s.theme, s.locale.clone())) {
                     theme_applied = true;
                     pages::settings::apply_theme(&theme, cx);
+                    i18n::set_locale(&locale, cx);
                 }
             })
             .detach();

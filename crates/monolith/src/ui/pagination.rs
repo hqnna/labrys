@@ -65,7 +65,7 @@ impl RenderOnce for Pagination {
             .when(page > 1, |el| {
                 let select = select.clone();
                 el.child(
-                    Button::icon_button("page-prev", "chevron-left", "Previous page")
+                    Button::icon_button("page-prev", "chevron-left", fl!("ui-pagination-previous-page"))
                         .kind(ButtonKind::Quiet(None))
                         .on_click(move |_, w, cx| select(page - 1, w, cx)),
                 )
@@ -106,7 +106,7 @@ impl RenderOnce for Pagination {
             .when(Some(page) != last_shown && page < count, |el| {
                 let select = select.clone();
                 el.child(
-                    Button::icon_button("page-next", "chevron-right", "Next page")
+                    Button::icon_button("page-next", "chevron-right", fl!("ui-pagination-next-page"))
                         .kind(ButtonKind::Quiet(None))
                         .on_click(move |_, w, cx| select(page + 1, w, cx)),
                 )

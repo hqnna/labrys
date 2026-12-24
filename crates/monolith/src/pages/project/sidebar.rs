@@ -43,22 +43,22 @@ fn tag_row(tags: Vec<AnyElement>) -> impl IntoElement {
 }
 
 /// `EnvironmentTags.vue`: labels for v3 environment values.
-fn environment_tags(environments: &[String]) -> Vec<(&'static str, &'static str)> {
-    const TAGS: [(&str, &str, &[&str]); 6] = [
-        ("client", "Client-side", &["client_only", "client_only_server_optional", "client_or_server", "client_or_server_prefers_both"]),
-        ("server", "Server-side", &["server_only", "server_only_client_optional", "client_or_server", "client_or_server_prefers_both"]),
-        ("server", "Dedicated servers only", &["dedicated_server_only"]),
-        ("user", "Singleplayer only", &["singleplayer_only"]),
-        ("user", "Singleplayer", &["server_only"]),
+fn environment_tags(environments: &[String]) -> Vec<(&'static str, String)> {
+    let tags: [(&str, String, &[&str]); 6] = [
+        ("client", fl!("project-about-compatibility-environments-client-side"), &["client_only", "client_only_server_optional", "client_or_server", "client_or_server_prefers_both"]),
+        ("server", fl!("project-about-compatibility-environments-server-side"), &["server_only", "server_only_client_optional", "client_or_server", "client_or_server_prefers_both"]),
+        ("server", fl!("project-about-compatibility-environments-dedicated-servers-only"), &["dedicated_server_only"]),
+        ("user", fl!("project-about-compatibility-environments-singleplayer-only"), &["singleplayer_only"]),
+        ("user", fl!("project-about-compatibility-environments-singleplayer"), &["server_only"]),
         (
             "monitor-smartphone",
-            "Client and server",
+            fl!("project-about-compatibility-environments-client-and-server"),
             &["client_and_server", "client_only_server_optional", "server_only_client_optional", "client_or_server_prefers_both"],
         ),
     ];
-    TAGS.iter()
+    tags.into_iter()
         .filter(|(_, _, envs)| environments.iter().any(|e| envs.contains(&e.as_str())))
-        .map(|(icon, label, _)| (*icon, *label))
+        .map(|(icon, label, _)| (icon, label))
         .collect()
 }
 
@@ -67,7 +67,7 @@ fn compatibility(d: &Data, t: &Theme, cx: &App) -> Option<AnyElement> {
     if project.versions.is_empty() || d.project_type() == "minecraft_java_server" {
         return None;
     }
-    let mut body = div().flex().flex_col().gap(px(12.)).child(title("Compatibility", t));
+    let mut body = div().flex().flex_col().gap(px(12.)).child(title(&fl!("version-section-compatibility"), t));
 
     let versions = match data::tags(cx) {
         Some(tags) => format_versions_for_display(&project.game_versions, &tags.version_tags()),
@@ -78,7 +78,7 @@ fn compatibility(d: &Data, t: &Theme, cx: &App) -> Option<AnyElement> {
             .flex()
             .flex_col()
             .gap(px(12.))
-            .child(subheading("Minecraft: Java Edition", t))
+            .child(subheading(&fl!("project-about-compatibility-game-minecraftJava"), t))
             .child(tag_row(versions.into_iter().map(|v| TagItem::new(v).into_any_element()).collect())),
     );
 
@@ -88,7 +88,7 @@ fn compatibility(d: &Data, t: &Theme, cx: &App) -> Option<AnyElement> {
         let no_loader = (is_modpack && mrpack.len() == 1 && mrpack[0] == "minecraft")
             || (d.v3.get("mrpack_loaders").is_some() && mrpack.is_empty());
         let tags: Vec<AnyElement> = if no_loader {
-            vec![TagItem::new("No mod loader").into_any_element()]
+            vec![TagItem::new(fl!("project-about-compatibility-no-mod-loader")).into_any_element()]
         } else {
             project
                 .loaders
@@ -105,7 +105,7 @@ fn compatibility(d: &Data, t: &Theme, cx: &App) -> Option<AnyElement> {
                 })
                 .collect()
         };
-        body = body.child(div().flex().flex_col().gap(px(12.)).child(subheading("Platforms", t)).child(tag_row(tags)));
+        body = body.child(div().flex().flex_col().gap(px(12.)).child(subheading(&fl!("project-about-compatibility-platforms"), t)).child(tag_row(tags)));
     }
 
     let environments = d.v3_str_list("environment");
@@ -117,7 +117,7 @@ fn compatibility(d: &Data, t: &Theme, cx: &App) -> Option<AnyElement> {
             .map(|(icon, label)| TagItem::new(label).icon(icon).into_any_element())
             .collect();
         body = body.child(
-            div().flex().flex_col().gap(px(12.)).child(subheading("Supported environments", t)).child(tag_row(tags)),
+            div().flex().flex_col().gap(px(12.)).child(subheading(&fl!("project-about-compatibility-environments"), t)).child(tag_row(tags)),
         );
     }
     Some(section(body, t))
@@ -150,12 +150,12 @@ fn links(d: &Data, t: &Theme) -> Option<AnyElement> {
     let p = &d.project;
     let mut rows: Vec<AnyElement> = Vec::new();
     let plain = [
-        ("issues", "issues", "Report issues", p.issues_url.clone()),
-        ("source", "code", "View source", p.source_url.clone()),
-        ("wiki", "wiki", "Visit wiki", p.wiki_url.clone()),
-        ("discord", "external/discord", "Join Discord server", p.discord_url.clone()),
-        ("site", "globe", "Visit website", d.link_url("site")),
-        ("store", "store", "Visit store page", d.link_url("store")),
+        ("issues", "issues", fl!("project-about-links-issues"), p.issues_url.clone()),
+        ("source", "code", fl!("project-about-links-source"), p.source_url.clone()),
+        ("wiki", "wiki", fl!("project-about-links-wiki"), p.wiki_url.clone()),
+        ("discord", "external/discord", fl!("project-about-links-discord"), p.discord_url.clone()),
+        ("site", "globe", fl!("project-about-links-site"), d.link_url("site")),
+        ("store", "store", fl!("project-about-links-store"), d.link_url("store")),
     ];
     for (id, icon, label, url) in plain {
         if let Some(url) = url.filter(|u| !u.is_empty()) {
@@ -168,13 +168,13 @@ fn links(d: &Data, t: &Theme) -> Option<AnyElement> {
     }
     for (i, donation) in donations.into_iter().enumerate() {
         let (icon, label) = match donation.id.as_str() {
-            "bmac" => ("external/bmac", "Buy Me a Coffee"),
-            "patreon" => ("external/patreon", "Donate on Patreon"),
-            "ko-fi" => ("external/kofi", "Donate on Ko-fi"),
-            "paypal" => ("external/paypal", "Donate on PayPal"),
-            "open-collective" => ("external/opencollective", "Donate on Open Collective"),
-            "github" => ("heart", "Sponsor on GitHub"),
-            _ => ("currency", "Donate"),
+            "bmac" => ("external/bmac", fl!("project-about-links-donate-bmac")),
+            "patreon" => ("external/patreon", fl!("project-about-links-donate-patreon")),
+            "ko-fi" => ("external/kofi", fl!("project-about-links-donate-kofi")),
+            "paypal" => ("external/paypal", fl!("project-about-links-donate-paypal")),
+            "open-collective" => ("external/opencollective", fl!("monolith-project-sidebar-donate-on-open-collective").to_string()),
+            "github" => ("heart", fl!("project-about-links-donate-github")),
+            _ => ("currency", fl!("project-about-links-donate-generic")),
         };
         rows.push(link_row(
             format!("donation-{i}"),
@@ -188,7 +188,7 @@ fn links(d: &Data, t: &Theme) -> Option<AnyElement> {
         return None;
     }
     Some(section(
-        div().flex().flex_col().gap(px(12.)).child(title("Links", t)).child(div().flex().flex_col().gap(px(12.)).children(rows)),
+        div().flex().flex_col().gap(px(12.)).child(title(&fl!("project-about-links-title"), t)).child(div().flex().flex_col().gap(px(12.)).children(rows)),
         t,
     ))
 }
@@ -203,7 +203,7 @@ fn tags(d: &Data, t: &Theme) -> Option<AnyElement> {
             .flex()
             .flex_col()
             .gap(px(12.))
-            .child(title("Tags", t))
+            .child(title(&fl!("project-about-tags-title"), t))
             .child(tag_row(all.into_iter().map(|c| TagItem::new(format_category(c)).into_any_element()).collect())),
         t,
     ))
@@ -246,7 +246,7 @@ fn creators(d: &Data, t: &Theme) -> AnyElement {
                                 .line_height(px(17.))
                                 .text_color(t.secondary)
                                 .child(icon_sized("organization", px(14.), t.secondary))
-                                .child("Organization"),
+                                .child(fl!("project-about-creators-organization")),
                         ),
                 )
                 .into_any_element(),
@@ -289,7 +289,7 @@ fn creators(d: &Data, t: &Theme) -> AnyElement {
                                     el.child(
                                         div()
                                             .id(SharedString::from(format!("owner-{i}")))
-                                            .tooltip_text("Project owner")
+                                            .tooltip_text(fl!("project-about-creators-owner"))
                                             .child(icon_sized("crown", px(16.), t.orange)),
                                     )
                                 }),
@@ -306,7 +306,7 @@ fn creators(d: &Data, t: &Theme) -> AnyElement {
         );
     }
     section(
-        div().flex().flex_col().gap(px(12.)).child(title("Creators", t)).child(div().flex().flex_col().gap(px(12.)).children(rows)),
+        div().flex().flex_col().gap(px(12.)).child(title(&fl!("project-about-creators-title"), t)).child(div().flex().flex_col().gap(px(12.)).children(rows)),
         t,
     )
 }
@@ -335,15 +335,18 @@ fn details(d: &Data, t: &Theme) -> AnyElement {
             .child(content)
     };
     let long_date = |d: chrono::DateTime<chrono::Utc>| {
-        d.with_timezone(&chrono::Local).format("%B %-d, %Y at %-I:%M %p").to_string()
+        crate::i18n::format_date(d, crate::i18n::DateStyle::LongWithTime)
     };
 
     let license = license_label(if p.license.id.is_empty() { &p.license.name } else { &p.license.id });
+    let licensed = fl!("project-about-details-licensed", license = "\u{0}");
+    let (licensed_before, licensed_after) = licensed.split_once('\u{0}').unwrap_or((licensed.as_str(), ""));
+    let (licensed_before, licensed_after) = (licensed_before.trim().to_string(), licensed_after.trim().to_string());
     let license_el = match p.license.url.clone().filter(|u| !u.is_empty()) {
         Some(url) => div()
             .flex()
             .gap(px(4.))
-            .child("Licensed")
+            .when(!licensed_before.is_empty(), |el| el.child(licensed_before.clone()))
             .child(
                 div()
                     .id("license-link")
@@ -355,6 +358,7 @@ fn details(d: &Data, t: &Theme) -> AnyElement {
                     })
                     .child(license),
             )
+            .when(!licensed_after.is_empty(), |el| el.child(licensed_after.clone()))
             .into_any_element(),
         // `canOpenLicenseModal`: SPDX licenses (and ARR) open their text in a modal.
         None if p.license.id == "LicenseRef-All-Rights-Reserved" || !p.license.id.contains("LicenseRef") => {
@@ -363,7 +367,7 @@ fn details(d: &Data, t: &Theme) -> AnyElement {
             div()
                 .flex()
                 .gap(px(4.))
-                .child("Licensed")
+                .when(!licensed_before.is_empty(), |el| el.child(licensed_before.clone()))
                 .child(
                     div()
                         .id("license-modal-link")
@@ -376,18 +380,24 @@ fn details(d: &Data, t: &Theme) -> AnyElement {
                         })
                         .child(license),
                 )
+                .when(!licensed_after.is_empty(), |el| el.child(licensed_after.clone()))
                 .into_any_element()
         }
-        None => div().child(format!("Licensed {license}")).into_any_element(),
+        None => div().child(fl!("project-about-details-licensed", license = license)).into_any_element(),
     };
     let mut rows = vec![row("license", "book-text", license_el, None).into_any_element()];
     let published = p.approved.unwrap_or(p.published);
-    let verb = if p.approved.is_some() { "Published" } else { "Created" };
+    let when = relative_time(published, false);
+    let published_label = if p.approved.is_some() {
+        fl!("project-about-details-published", date = when)
+    } else {
+        fl!("project-about-details-created", date = when)
+    };
     rows.push(
         row(
             "published",
             "calendar",
-            div().child(capitalize(&format!("{verb} {}", relative_time(published, false)))).into_any_element(),
+            div().child(capitalize(&published_label)).into_any_element(),
             Some(long_date(published)),
         )
         .into_any_element(),
@@ -397,7 +407,7 @@ fn details(d: &Data, t: &Theme) -> AnyElement {
             row(
                 "updated",
                 "version",
-                div().child(capitalize(&format!("Updated {}", relative_time(p.updated, false)))).into_any_element(),
+                div().child(capitalize(&fl!("project-about-details-updated", date = relative_time(p.updated, false)))).into_any_element(),
                 Some(long_date(p.updated)),
             )
             .into_any_element(),
@@ -408,7 +418,7 @@ fn details(d: &Data, t: &Theme) -> AnyElement {
             .flex()
             .flex_col()
             .gap(px(12.))
-            .child(title("Details", t))
+            .child(title(&fl!("label-details"), t))
             .child(div().flex().flex_col().gap(px(12.)).text_color(t.base).children(rows)),
         t,
     )
@@ -469,7 +479,7 @@ impl LicenseModal {
 impl gpui::Render for LicenseModal {
     fn render(&mut self, window: &mut gpui::Window, cx: &mut gpui::Context<Self>) -> impl IntoElement {
         let t = cx.theme();
-        let header = if self.name.is_empty() { "License".to_string() } else { self.name.clone() };
+        let header = if self.name.is_empty() { fl!("project-license-title").to_string() } else { self.name.clone() };
         let title = div()
             .flex()
             .items_center()
@@ -481,9 +491,9 @@ impl gpui::Render for LicenseModal {
             .child(div().text_size(px(18.)).font_weight(gpui::FontWeight::EXTRA_BOLD).text_color(t.contrast).child(header.clone()));
         let width = px(960.).min(window.viewport_size().width - px(96.)) - px(48.);
         let body: AnyElement = match &self.body {
-            None => div().text_color(t.base).child("Loading license text...").into_any_element(),
+            None => div().text_color(t.base).child(fl!("project-license-loading")).into_any_element(),
             Some(Some(doc)) => crate::ui::MarkdownView::new("license-text", doc, width).into_any_element(),
-            Some(None) => div().text_color(t.base).child("License text could not be retrieved.").into_any_element(),
+            Some(None) => div().text_color(t.base).child(fl!("project-license-error")).into_any_element(),
         };
         crate::ui::ModalFrame::new(header).title_element(title).width(px(960.)).child(body)
     }

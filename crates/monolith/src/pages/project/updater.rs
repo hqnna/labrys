@@ -72,7 +72,7 @@ pub fn open(opts: UpdaterOptions, on_confirm: impl Fn(Version, &mut Window, &mut
 
 impl ContentUpdaterModal {
     fn new(opts: UpdaterOptions, on_confirm: OnConfirm, cx: &mut Context<Self>) -> Self {
-        let search = cx.new(|cx| TextInput::new("Search version...", cx));
+        let search = cx.new(|cx| TextInput::new(fl!("instances-updater-modal-search-placeholder"), cx));
         cx.subscribe(&search, |_, _, event: &InputEvent, cx| {
             if matches!(event, InputEvent::Changed) {
                 cx.notify();
@@ -162,12 +162,12 @@ impl ContentUpdaterModal {
         self.opts.project_type == "modpack"
     }
 
-    fn header(&self) -> &'static str {
+    fn header(&self) -> String {
         match self.opts.mode {
-            UpdaterMode::IncompatibilityWarning => "Choose version",
-            _ if self.modpack() => "Switch modpack version",
-            UpdaterMode::Version { switch: true } => "Switch version",
-            UpdaterMode::Version { switch: false } => "Update version",
+            UpdaterMode::IncompatibilityWarning => fl!("instances-updater-modal-incompatibility-warning-header"),
+            _ if self.modpack() => fl!("instances-updater-modal-header-modpack"),
+            UpdaterMode::Version { switch: true } => fl!("instances-updater-modal-header-switch"),
+            UpdaterMode::Version { switch: false } => fl!("instances-updater-modal-header"),
         }
     }
 
@@ -234,7 +234,7 @@ impl ContentUpdaterModal {
             )
             .when(show_badge, |el| {
                 el.child(if current {
-                    badge("Current", t.base, t.surface_4, t.surface_5).into_any_element()
+                    badge(&fl!("instances-updater-modal-badge-current"), t.base, t.surface_4, t.surface_5).into_any_element()
                 } else {
                     div()
                         .id(("updater-incompatible", i))
@@ -244,7 +244,7 @@ impl ContentUpdaterModal {
                         .border_1()
                         .border_color(t.orange)
                         .bg(t.orange_bg)
-                        .tooltip_text("Incompatible")
+                        .tooltip_text(fl!("instances-updater-modal-badge-incompatible"))
                         .child(icon_sized("circle-alert", px(16.), t.orange))
                         .into_any_element()
                 })
@@ -266,9 +266,9 @@ impl ContentUpdaterModal {
                 .text_color(t.secondary)
                 .when(loading, |el| {
                     el.child(spinner("updater-changelog-loading", px(24.), t.secondary))
-                        .child(div().text_size(px(14.)).child("Loading changelog..."))
+                        .child(div().text_size(px(14.)).child(fl!("instances-updater-modal-loading-changelog")))
                 })
-                .when(!loading, |el| el.child("Select a version to view its changelog"))
+                .when(!loading, |el| el.child(fl!("instances-updater-modal-select-version")))
                 .into_any_element();
         };
         let (fg, bg) = channel_colors(&version.version_type, t);
@@ -286,7 +286,7 @@ impl ContentUpdaterModal {
             .filter(|s| !s.is_empty())
             .collect::<Vec<_>>()
             .join(" ");
-        let date = version.date_published.with_timezone(&chrono::Local).format("%B %-d, %Y").to_string();
+        let date = crate::i18n::format_date(version.date_published, crate::i18n::DateStyle::Long);
         // The modal is 928px wide minus the 300px list and the divider; 16px padding on both sides.
         let width = (px(928.).min(window.viewport_size().width - px(96.)) - px(301.) - px(32.)).max(px(200.));
         let body: AnyElement = match self.changelogs.get(&version.id) {
@@ -298,10 +298,10 @@ impl ContentUpdaterModal {
                 .justify_center()
                 .gap(px(8.))
                 .child(spinner("updater-changelog-spinner", px(24.), t.secondary))
-                .child(div().text_size(px(14.)).text_color(t.secondary).child("Loading changelog..."))
+                .child(div().text_size(px(14.)).text_color(t.secondary).child(fl!("instances-updater-modal-loading-changelog")))
                 .into_any_element(),
             Some(Some(Some(doc))) => MarkdownView::new(format!("updater-changelog-{}", version.id), doc, width).into_any_element(),
-            Some(Some(None)) => div().italic().text_color(t.secondary).child("No changelog provided for this version.").into_any_element(),
+            Some(Some(None)) => div().italic().text_color(t.secondary).child(fl!("instances-updater-modal-no-changelog")).into_any_element(),
         };
         div()
             .flex_1()
@@ -344,7 +344,7 @@ impl ContentUpdaterModal {
                             .gap(px(8.))
                             .font_weight(FontWeight::MEDIUM)
                             .text_color(t.base)
-                            .child(div().flex().items_center().gap(px(8.)).child(icon_sized("file-text", px(24.), t.base)).child("Changelog"))
+                            .child(div().flex().items_center().gap(px(8.)).child(icon_sized("file-text", px(24.), t.base)).child(fl!("app-update-popup-changelog")))
                             .child(div().size(px(6.)).rounded_full().bg(t.divider))
                             .child(meta),
                     ),
@@ -416,7 +416,7 @@ impl Render for ContentUpdaterModal {
                         .gap(px(8.))
                         .py(px(48.))
                         .child(spinner("updater-loading", px(32.), t.secondary))
-                        .child(div().text_size(px(14.)).text_color(t.secondary).child("Loading versions...")),
+                        .child(div().text_size(px(14.)).text_color(t.secondary).child(fl!("instances-updater-modal-loading-versions"))),
                 );
             }
             Some(Err(error)) => list = list.child(div().p(px(16.)).text_color(t.red).child(error.clone())),
@@ -426,7 +426,7 @@ impl Render for ContentUpdaterModal {
                 }
                 if filtered.is_empty() {
                     list = list.child(
-                        div().p(px(16.)).text_center().text_size(px(14.)).text_color(t.secondary).child("No versions found"),
+                        div().p(px(16.)).text_center().text_size(px(14.)).text_color(t.secondary).child(fl!("instances-updater-modal-no-versions")),
                     );
                 }
             }
@@ -470,7 +470,7 @@ impl Render for ContentUpdaterModal {
                         ))
                         .child(
                             Button::new("updater-toggle-incompatible")
-                                .label(if hidden { "Show incompatible" } else { "Hide incompatible" })
+                                .label(if hidden { fl!("instances-updater-modal-show-incompatible") } else { fl!("instances-updater-modal-hide-incompatible") })
                                 .icon(if hidden { "eye" } else { "eye-off" })
                                 .kind(ButtonKind::Quiet(None))
                                 .on_click(cx.listener(|this, _, _, cx| {
@@ -491,21 +491,21 @@ impl Render for ContentUpdaterModal {
         };
         let number = selected.as_ref().map(|v| v.version_number.clone()).unwrap_or_else(|| "...".into());
         let label = if warning_mode {
-            "Install anyway".to_string()
+            fl!("instances-updater-modal-install-anyway")
         } else if is_downgrade {
-            format!("Downgrade to {number}")
+            fl!("instances-updater-modal-downgrade-to", version = number.to_string())
         } else if matches!(self.opts.mode, UpdaterMode::Version { switch: true }) {
-            format!("Switch to {number}")
+            fl!("instances-updater-modal-switch-to", version = number.to_string())
         } else {
-            format!("Update to {number}")
+            fl!("instances-updater-modal-update-to", version = number.to_string())
         };
         let disabled = selected.is_none() || (!warning_mode && selected.as_ref().map(|v| &v.id) == current.as_ref());
         let show_warning = !self.modpack() || warning_mode;
         let warning = self.opts.warning.clone().unwrap_or_else(|| {
             if warning_mode {
-                "This version is not marked as compatible with this instance. Dependencies will not be installed automatically.".into()
+                fl!("instances-updater-modal-incompatibility-warning").into()
             } else {
-                "Updating can break your instance. Review version changelogs and back up first.".into()
+                fl!("instances-updater-modal-warning-app").into()
             }
         });
         let on_confirm = self.on_confirm.clone();
@@ -539,7 +539,7 @@ impl Render for ContentUpdaterModal {
                     .gap(px(8.))
                     .child(
                         Button::new("updater-cancel")
-                            .label("Cancel")
+                            .label(fl!("app-instance-add-server-cancel"))
                             .icon("x")
                             .kind(ButtonKind::Outlined(None))
                             .on_click(|_, _, cx| close_modal(cx)),

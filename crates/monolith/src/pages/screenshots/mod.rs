@@ -46,12 +46,12 @@ enum GroupBy {
 }
 
 impl GroupBy {
-    fn label(self) -> &'static str {
+    fn label(self) -> String {
         match self {
-            Self::None => "No grouping",
-            Self::Custom => "Custom group",
-            Self::Instance => "Instance",
-            Self::Date => "Date",
+            Self::None => fl!("grouping-none"),
+            Self::Custom => fl!("app-screenshots-group-custom"),
+            Self::Instance => fl!("app-screenshots-group-instance"),
+            Self::Date => fl!("app-screenshots-group-date"),
         }
     }
 }
@@ -83,15 +83,15 @@ fn date_group(created: chrono::DateTime<chrono::Utc>) -> (String, String) {
     let today = Local::now().date_naive();
     let week_start = |d: chrono::NaiveDate| d - chrono::Days::new(d.weekday().num_days_from_sunday() as u64);
     if created == today {
-        ("date:today".into(), "Today".into())
+        ("date:today".into(), fl!("app-screenshots-group-today").into())
     } else if Some(created) == today.pred_opt() {
-        ("date:yesterday".into(), "Yesterday".into())
+        ("date:yesterday".into(), fl!("app-screenshots-group-yesterday").into())
     } else if week_start(created) == week_start(today) {
-        (format!("date:week:{}", week_start(created)), "This week".into())
+        (format!("date:week:{}", week_start(created)), fl!("app-screenshots-group-this-week").into())
     } else if (created.year(), created.month()) == (today.year(), today.month()) {
-        (format!("date:month:{}", created.format("%Y-%m")), "This month".into())
+        (format!("date:month:{}", created.format("%Y-%m")), fl!("app-screenshots-group-this-month").into())
     } else {
-        (format!("date:month:{}", created.format("%Y-%m")), created.format("%B %Y").to_string())
+        (format!("date:month:{}", created.format("%Y-%m")), crate::i18n::format_date(created.and_hms_opt(12, 0, 0).unwrap_or_default().and_utc(), crate::i18n::DateStyle::MonthYear))
     }
 }
 
@@ -217,7 +217,7 @@ impl ScreenshotsPage {
     /// page to one instance, as the Instance page's Screenshots tab does. `show_heading` adds the
     /// "Screenshots" title.
     pub fn new(instance_id: Option<String>, show_heading: bool, store: Entity<Store>, cx: &mut Context<Self>) -> Self {
-        let search = cx.new(|cx| TextInput::new("Search screenshots", cx));
+        let search = cx.new(|cx| TextInput::new(fl!("app-screenshots-search-label"), cx));
         cx.subscribe(&search, |_, _, event: &InputEvent, cx| {
             if matches!(event, InputEvent::Changed) {
                 cx.notify();
@@ -382,7 +382,7 @@ impl ScreenshotsPage {
     fn grouped(&self, list: &[InstanceScreenshot], searching: bool) -> Vec<Group> {
         match self.prefs.group {
             GroupBy::None => {
-                vec![Group { id: "all".into(), title: "All screenshots".into(), custom_id: None, shots: list.to_vec() }]
+                vec![Group { id: "all".into(), title: fl!("app-screenshots-group-all-screenshots").into(), custom_id: None, shots: list.to_vec() }]
             }
             GroupBy::Instance => {
                 let mut groups: Vec<Group> = Vec::new();
@@ -414,7 +414,7 @@ impl ScreenshotsPage {
                 let valid: HashSet<&str> = self.groups.iter().map(|g| g.id.as_str()).collect();
                 groups.push(Group {
                     id: "custom:ungrouped".into(),
-                    title: "Ungrouped".into(),
+                    title: fl!("grouping-ungrouped").into(),
                     custom_id: None,
                     shots: list.iter().filter(|s| s.group_id.as_deref().is_none_or(|g| !valid.contains(g))).cloned().collect(),
                 });
@@ -535,7 +535,7 @@ pub fn rail_visible(cx: &mut App) -> bool {
 }
 
 pub(crate) fn show_error(error: &anyhow::Error, cx: &mut App) {
-    crate::pages::instance::show_error("An error occurred", error, cx);
+    crate::pages::instance::show_error(&fl!("notification-error-title"), error, cx);
 }
 
 impl ScreenshotsPage {
@@ -581,9 +581,9 @@ impl ScreenshotsPage {
     pub(super) fn request_delete(&mut self, shot: InstanceScreenshot, after: Option<Box<dyn Fn(&mut App)>>, cx: &mut Context<Self>) {
         let page = cx.weak_entity();
         let modal = cx.new(|_| super::placeholder::ConfirmModal {
-            title: "Delete screenshot".into(),
-            body: format!("Permanently delete {}? This action cannot be undone.", shot.file_name).into(),
-            confirm: "Delete".into(),
+            title: fl!("app-screenshots-delete-title").into(),
+            body: fl!("app-screenshots-delete-description", name = shot.file_name.clone()).into(),
+            confirm: fl!("app-settings-game-options-keybind-key-delete").into(),
             on_confirm: Box::new(move |_, cx| {
                 let keys = vec![key_of(&shot)];
                 let page = page.clone();
@@ -649,13 +649,9 @@ impl ScreenshotsPage {
         let count = keys.len();
         let page = cx.weak_entity();
         let modal = cx.new(|_| super::placeholder::ConfirmModal {
-            title: "Delete selected screenshots".into(),
-            body: format!(
-                "Delete {count} {}? This action cannot be undone.",
-                if count == 1 { "screenshot" } else { "screenshots" }
-            )
-            .into(),
-            confirm: "Delete".into(),
+            title: fl!("app-screenshots-selection-delete-title").into(),
+            body: fl!("app-screenshots-selection-delete-description", count = count).into(),
+            confirm: fl!("app-settings-game-options-keybind-key-delete").into(),
             on_confirm: Box::new(move |_, cx| {
                 let keys = keys.clone();
                 let _ = page.update(cx, |page, cx| {
@@ -670,11 +666,11 @@ impl ScreenshotsPage {
     fn export_selected(&mut self, cx: &mut Context<Self>) {
         let keys: Vec<_> = self.selected.iter().cloned().collect();
         let name = match &self.instance_id {
-            Some(id) => format!(
-                "{} screenshots.zip",
-                self.store.read(cx).instance(id).map(|i| i.instance.name.clone()).unwrap_or_default()
+            Some(id) => fl!(
+                "app-screenshots-selection-instance-export-filename",
+                instance = self.store.read(cx).instance(id).map(|i| i.instance.name.clone()).unwrap_or_default()
             ),
-            None => "Monolith screenshots.zip".to_string(),
+            None => fl!("app-screenshots-selection-global-export-filename"),
         };
         let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("/"));
         let path = cx.prompt_for_new_path(&home, Some(&name));
@@ -694,10 +690,10 @@ impl ScreenshotsPage {
         }
         let existing: HashSet<String> = self.groups.iter().map(|g| g.name.trim().to_lowercase()).collect();
         let mut n = self.groups.len() + 1;
-        while existing.contains(&format!("group {n}")) {
+        while existing.contains(&fl!("grouping-default-name", number = n).to_lowercase()) {
             n += 1;
         }
-        let name = format!("Group {n}");
+        let name = fl!("grouping-default-name", number = n);
         let ids: Vec<String> = self.selected_shots().into_iter().map(|s| s.id).collect();
         self.busy = true;
         let task = crate::backend::run(async move { theseus::instance::create_screenshot_group(name, ids).await });
@@ -914,9 +910,9 @@ impl ScreenshotsPage {
     fn delete_group(&mut self, id: String, cx: &mut Context<Self>) {
         let page = cx.weak_entity();
         let modal = cx.new(|_| super::placeholder::ConfirmModal {
-            title: "Delete group".into(),
-            body: "Screenshots in this group will become ungrouped.".into(),
-            confirm: "Delete".into(),
+            title: fl!("external-files-permissions-card-remove-group").into(),
+            body: fl!("app-screenshots-group-delete-description").into(),
+            confirm: fl!("app-settings-game-options-keybind-key-delete").into(),
             on_confirm: Box::new(move |_, cx| {
                 let id = id.clone();
                 let _ = page.update(cx, |page, cx| {
@@ -973,26 +969,26 @@ impl ScreenshotsPage {
         if context {
             let (w, s) = (weak.clone(), shot.clone());
             items.push(
-                MenuItem::new("Edit screenshot", move |_, cx| {
+                MenuItem::new(fl!("app-screenshots-edit"), move |_, cx| {
                     let _ = w.update(cx, |this, cx| this.open_editor(&s, cx));
                 })
                 .icon("edit"),
             );
             let (w, s) = (weak.clone(), shot.clone());
             items.push(
-                MenuItem::new("Copy image", move |_, cx| {
+                MenuItem::new(fl!("app-screenshots-copy"), move |_, cx| {
                     let _ = w.update(cx, |this, cx| this.copy(&s, cx));
                 })
                 .icon("clipboard-copy"),
             );
         }
         let s = shot.clone();
-        items.push(MenuItem::new("Show in folder", move |_, _| Self::show_in_folder(&s)).icon("folder-open"));
+        items.push(MenuItem::new(fl!("app-screenshots-show-in-folder"), move |_, _| Self::show_in_folder(&s)).icon("folder-open"));
         if self.global() {
             let id = shot.instance_id.clone();
             let icon = self.store.read(cx).instance(&id).and_then(|i| i.instance.icon_path.clone());
             items.push(
-                MenuItem::new("Go to instance", move |_, cx| {
+                MenuItem::new(fl!("app-screenshots-go-to-instance"), move |_, cx| {
                     crate::shell::navigate(Route::Instance { id: id.clone(), tab: InstanceTab::Content }, cx)
                 })
                 .avatar(AvatarSource::from_icon(icon.as_deref()), px(16.), false),
@@ -1001,7 +997,7 @@ impl ScreenshotsPage {
         items.push(MenuItem::Divider);
         let (w, s) = (weak, shot.clone());
         items.push(
-            MenuItem::new("Delete", move |_, cx| {
+            MenuItem::new(fl!("app-settings-game-options-keybind-key-delete"), move |_, cx| {
                 let _ = w.update(cx, |this, cx| this.request_delete(s.clone(), None, cx));
             })
             .icon("trash")
@@ -1014,7 +1010,7 @@ impl ScreenshotsPage {
 impl ScreenshotsPage {
     fn sort_menu(&self, event: &ClickEvent, cx: &mut Context<Self>) {
         let weak = cx.weak_entity();
-        let field_item = |label: &'static str, field: SortField| {
+        let field_item = |label: String, field: SortField| {
             let weak = weak.clone();
             MenuItem::new(label, move |_, cx| {
                 let _ = weak.update(cx, |this, cx| {
@@ -1031,10 +1027,10 @@ impl ScreenshotsPage {
             })
             .checked(self.prefs.sort == field)
         };
-        let mut items = vec![field_item("Date taken", SortField::Date), field_item("Name", SortField::Name), MenuItem::Divider];
+        let mut items = vec![field_item(fl!("app-screenshots-sort-date"), SortField::Date), field_item(fl!("files-table-header-name"), SortField::Name), MenuItem::Divider];
         let (first, second) = match self.prefs.sort {
-            SortField::Name => (("A-Z", true), ("Z-A", false)),
-            SortField::Date => (("Newest first", false), ("Oldest first", true)),
+            SortField::Name => (("A-Z".to_string(), true), ("Z-A".to_string(), false)),
+            SortField::Date => ((fl!("content-page-layout-sort-direction-date-descending"), false), (fl!("content-page-layout-sort-direction-date-ascending"), true)),
         };
         for (label, ascending) in [first, second] {
             let weak = weak.clone();
@@ -1071,13 +1067,13 @@ impl ScreenshotsPage {
         let t = cx.theme().clone();
         let count = self.shots.len();
         self.search.update(cx, |input, _| {
-            input.set_placeholder(format!("Search {count} {}...", if count == 1 { "screenshot" } else { "screenshots" }))
+            input.set_placeholder(fl!("app-screenshots-search-placeholder", count = count))
         });
         let (sort_label, sort_icon) = match (self.prefs.sort, self.prefs.ascending) {
-            (SortField::Date, false) => ("Date taken", "clock-arrow-down"),
-            (SortField::Date, true) => ("Date taken", "clock-arrow-up"),
-            (SortField::Name, true) => ("Name", "arrow-down-a-z"),
-            (SortField::Name, false) => ("Name", "arrow-up-z-a"),
+            (SortField::Date, false) => (fl!("app-screenshots-sort-date"), "clock-arrow-down"),
+            (SortField::Date, true) => (fl!("app-screenshots-sort-date"), "clock-arrow-up"),
+            (SortField::Name, true) => (fl!("files-table-header-name"), "arrow-down-a-z"),
+            (SortField::Name, false) => (fl!("files-table-header-name"), "arrow-up-z-a"),
         };
         div()
             .flex()
@@ -1090,13 +1086,13 @@ impl ScreenshotsPage {
                     .justify_between()
                     .gap(px(8.))
                     .when(self.show_heading, |el| {
-                        el.child(div().text_2xl_tw().font_weight(FontWeight::SEMIBOLD).text_color(t.contrast).child("Screenshots"))
+                        el.child(div().text_2xl_tw().font_weight(FontWeight::SEMIBOLD).text_color(t.contrast).child(fl!("app-screenshots-heading")))
                     })
                     .child(div().flex_1())
                     .child(
                         div().when(self.show_heading, |el| el.my(px(-4.))).child(
                             Button::new("screenshots-new-group")
-                                .label("New group")
+                                .label(fl!("grouping-new-group"))
                                 .icon("square-plus")
                                 .kind(ButtonKind::Outlined(None))
                                 .size(ButtonSize::Lg)
@@ -1141,7 +1137,7 @@ impl ScreenshotsPage {
         let subtitle = if show_instance {
             shot.instance_name.clone()
         } else {
-            shot.created_at.with_timezone(&Local).format("%b %-d, %Y, %-I:%M %p").to_string()
+            crate::i18n::format_date(shot.created_at, crate::i18n::DateStyle::MediumWithTime)
         };
         let (s1, s2, s3, s4, s5, s6) = (shot.clone(), shot.clone(), shot.clone(), shot.clone(), shot.clone(), shot.clone());
         let highlighted = self.highlighted.as_ref() == Some(&key);
@@ -1248,7 +1244,7 @@ impl ScreenshotsPage {
                                 .flex_none()
                                 .gap(px(4.))
                                 .child(
-                                    Button::icon_button(SharedString::from(format!("{group}-edit")), "edit", "Edit screenshot")
+                                    Button::icon_button(SharedString::from(format!("{group}-edit")), "edit", &fl!("app-screenshots-edit"))
                                         .kind(ButtonKind::Base)
                                         .on_click(cx.listener(move |this, _, _, cx| {
                                             cx.stop_propagation();
@@ -1259,7 +1255,7 @@ impl ScreenshotsPage {
                                     Button::icon_button(
                                         SharedString::from(format!("{group}-copy")),
                                         if copied { "check" } else { "clipboard-copy" },
-                                        if copied { "Copied" } else { "Copy image" },
+                                        &if copied { fl!("app-screenshots-copied") } else { fl!("app-screenshots-copy") },
                                     )
                                     .kind(ButtonKind::Base)
                                     .on_click(cx.listener(move |this, _, _, cx| {
@@ -1268,7 +1264,7 @@ impl ScreenshotsPage {
                                     })),
                                 )
                                 .child(
-                                    Button::icon_button(SharedString::from(format!("{group}-more")), "more-horizontal", "More actions")
+                                    Button::icon_button(SharedString::from(format!("{group}-more")), "more-horizontal", &fl!("app-screenshots-more-actions"))
                                         .kind(ButtonKind::Base)
                                         .on_click(cx.listener(move |this, event: &ClickEvent, _, cx| {
                                             cx.stop_propagation();
@@ -1288,7 +1284,7 @@ impl ScreenshotsPage {
                     .pt(px(16.))
                     .flex()
                     .justify_center()
-                    .tooltip_text(format!("{} {}", if selected { "Deselect" } else { "Select" }, shot.file_name))
+                    .tooltip_text(format!("{} {}", if selected { fl!("monolith-screenshots-deselect").to_string() } else { fl!("app-java-detection-select") }, shot.file_name))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         cx.stop_propagation();
                         this.toggle_selected(&s5, cx);
@@ -1468,7 +1464,7 @@ impl ScreenshotsPage {
                                     .opacity(0.)
                                     .group_hover(header_group.clone(), |s| s.opacity(1.))
                                     .child(
-                                        Button::icon_button(SharedString::from(format!("{header_group}-edit")), "edit", "Edit group name")
+                                        Button::icon_button(SharedString::from(format!("{header_group}-edit")), "edit", &fl!("app-screenshots-group-edit"))
                                             .kind(ButtonKind::Quiet(None))
                                             .size(ButtonSize::Sm)
                                             .on_click(cx.listener(move |this, _, window, cx| {
@@ -1477,7 +1473,7 @@ impl ScreenshotsPage {
                                             })),
                                     )
                                     .child(
-                                        Button::icon_button(SharedString::from(format!("{header_group}-delete")), "trash", "Delete group")
+                                        Button::icon_button(SharedString::from(format!("{header_group}-delete")), "trash", &fl!("external-files-permissions-card-remove-group"))
                                             .kind(ButtonKind::Quiet(None))
                                             .size(ButtonSize::Sm)
                                             .on_click(cx.listener(move |this, _, _, cx| this.delete_group(delete.clone(), cx))),
@@ -1496,7 +1492,7 @@ impl ScreenshotsPage {
                         .text_base_tw()
                         .text_color(t.secondary)
                         .opacity(0.8)
-                        .child("Drag and drop to add screenshots."),
+                        .child(fl!("app-screenshots-group-empty")),
                 )
             })
             .when(open && !cards.is_empty(), |el| {
@@ -1525,11 +1521,11 @@ impl ScreenshotsPage {
                 div()
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(t.contrast)
-                    .child(format!("{count} selected")),
+                    .child(fl!("content-selection-bar-selected-count-simple", count = count)),
             )
             .child(
                 Button::new("selection-clear")
-                    .label("Clear")
+                    .label(fl!("filter-bar-clear"))
                     .kind(ButtonKind::Quiet(None))
                     .disabled(busy)
                     .on_click(cx.listener(|this, _, _, cx| {
@@ -1540,7 +1536,7 @@ impl ScreenshotsPage {
             .child(div().w(px(32.)))
             .child(
                 Button::new("selection-group")
-                    .label("Group")
+                    .label(fl!("grouping-group"))
                     .icon("square-plus")
                     .kind(ButtonKind::Quiet(None))
                     .disabled(busy)
@@ -1549,7 +1545,7 @@ impl ScreenshotsPage {
             .when(grouped, |el| {
                 el.child(
                     Button::new("selection-ungroup")
-                        .label("Ungroup")
+                        .label(fl!("grouping-ungroup"))
                         .icon("minus")
                         .kind(ButtonKind::Quiet(None))
                         .disabled(busy)
@@ -1558,7 +1554,7 @@ impl ScreenshotsPage {
             })
             .child(
                 Button::new("selection-export")
-                    .label("Export ZIP")
+                    .label(fl!("app-screenshots-selection-export-zip"))
                     .icon("file-archive")
                     .kind(ButtonKind::Quiet(None))
                     .disabled(busy)
@@ -1567,7 +1563,7 @@ impl ScreenshotsPage {
             .child(div().w(px(1.)).h(px(24.)).bg(t.surface_5))
             .child(
                 Button::new("selection-delete")
-                    .label("Delete")
+                    .label(fl!("app-settings-game-options-keybind-key-delete"))
                     .icon("trash")
                     .kind(ButtonKind::QuietFilled(ButtonColor::Red))
                     .disabled(busy)
@@ -1599,11 +1595,11 @@ impl Render for ScreenshotsPage {
         let body: AnyElement = if let Some(error) = self.error.clone() {
             empty_state(
                 "image-off",
-                "Failed to load screenshots",
+                &fl!("app-screenshots-error-heading"),
                 &error,
                 vec![
                     Button::new("screenshots-retry")
-                        .label("Retry")
+                        .label(fl!("servers-play-retry"))
                         .kind(ButtonKind::Outlined(None))
                         .on_click(cx.listener(|this, _, _, cx| this.reload(cx)))
                         .into_any_element(),
@@ -1615,16 +1611,16 @@ impl Render for ScreenshotsPage {
         } else if !has_shots {
             empty_state(
                 "camera",
-                "No screenshots yet",
-                "Screenshots you take in-game will appear here.",
+                &fl!("app-screenshots-empty-heading"),
+                &fl!("app-screenshots-empty-description"),
                 Vec::new(),
                 cx,
             )
         } else if list.is_empty() {
             empty_state(
                 "filter-x",
-                "No matching screenshots",
-                "Try a different search or filter.",
+                &fl!("app-screenshots-no-results-heading"),
+                &fl!("app-screenshots-no-results-description"),
                 Vec::new(),
                 cx,
             )

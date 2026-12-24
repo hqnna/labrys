@@ -8,7 +8,7 @@ use std::path::PathBuf;
 use gpui::{
     AnyElement, App, AppContext as _, ClipboardItem, Context, Entity, FontWeight, Hsla,
     InteractiveElement, IntoElement, ParentElement, PathPromptOptions, Render, SharedString,
-    Focusable as _, StatefulInteractiveElement, Styled, Subscription, Window, div, img, prelude::FluentBuilder as _, px,
+    Focusable as _, StatefulInteractiveElement, Styled, StyledImage as _, Subscription, Window, div, img, prelude::FluentBuilder as _, px,
 };
 use theseus::instance::GlobalSyncedOptions;
 use theseus::prelude::{JavaVersion, SandboxMode, Settings, Theme as ThemeSetting};
@@ -35,7 +35,7 @@ pub fn open(_window: &mut Window, cx: &mut App) {
 pub fn open_profile(_window: &mut Window, cx: &mut App) {
     let modal = cx.new(|cx| {
         let mut modal = SettingsModal::new(cx);
-        modal.tab = TABS.iter().position(|(tab, ..)| *tab == Tab::Profile).unwrap_or(0);
+        modal.tab = tabs().iter().position(|(tab, ..)| *tab == Tab::Profile).unwrap_or(0);
         modal
     });
     open_modal(modal, cx);
@@ -74,22 +74,24 @@ enum Tab {
     Troubleshooting,
 }
 
-const TABS: [(Tab, &str, &str, &str); 14] = [
-    (Tab::Appearance, "Appearance", "paintbrush", "Display"),
-    (Tab::Features, "Features", "light-bulb", "Display"),
-    (Tab::Behavior, "Behavior", "settings-2", "Display"),
-    (Tab::Language, "Language", "languages", "Display"),
-    (Tab::Profile, "Profile", "user", "Account"),
-    (Tab::Social, "Social", "heart-handshake", "Account"),
-    (Tab::Privacy, "Privacy", "eye-off", "Account"),
-    (Tab::Sandboxing, "Sandboxing", "shield", "Instance defaults"),
-    (Tab::JavaMemory, "Java and memory", "coffee", "Instance defaults"),
-    (Tab::Window, "Window", "window", "Instance defaults"),
-    (Tab::LaunchHooks, "Launch hooks", "code", "Instance defaults"),
-    (Tab::Syncing, "Syncing", "refresh-cw", "Instance defaults"),
-    (Tab::Resources, "Resources", "gauge", "System"),
-    (Tab::Troubleshooting, "Troubleshooting", "wrench", "System"),
-];
+fn tabs() -> [(Tab, String, &'static str, String); 14] {
+    [
+        (Tab::Appearance, fl!("app-settings-tabs-appearance"), "paintbrush", fl!("settings-sidebar-label-display")),
+        (Tab::Features, fl!("app-settings-tabs-features"), "light-bulb", fl!("settings-sidebar-label-display")),
+        (Tab::Behavior, fl!("app-settings-tabs-behavior"), "settings-2", fl!("settings-sidebar-label-display")),
+        (Tab::Language, fl!("app-settings-tabs-language"), "languages", fl!("settings-sidebar-label-display")),
+        (Tab::Profile, fl!("settings-profile-navigation-title"), "user", fl!("settings-sidebar-label-account")),
+        (Tab::Social, fl!("settings-social-title"), "heart-handshake", fl!("settings-sidebar-label-account")),
+        (Tab::Privacy, fl!("app-settings-tabs-privacy"), "eye-off", fl!("settings-sidebar-label-account")),
+        (Tab::Sandboxing, fl!("app-settings-tabs-sandbox"), "shield", fl!("app-settings-sidebar-label-instance-defaults")),
+        (Tab::JavaMemory, fl!("app-settings-tabs-java-and-memory"), "coffee", fl!("app-settings-sidebar-label-instance-defaults")),
+        (Tab::Window, fl!("app-settings-tabs-window"), "window", fl!("app-settings-sidebar-label-instance-defaults")),
+        (Tab::LaunchHooks, fl!("app-settings-tabs-launch-hooks"), "code", fl!("app-settings-sidebar-label-instance-defaults")),
+        (Tab::Syncing, fl!("app-settings-tabs-syncing"), "refresh-cw", fl!("app-settings-sidebar-label-instance-defaults")),
+        (Tab::Resources, fl!("app-settings-tabs-resources"), "gauge", fl!("app-settings-sidebar-label-system")),
+        (Tab::Troubleshooting, fl!("app-settings-tabs-troubleshooting"), "wrench", fl!("app-settings-sidebar-label-system")),
+    ]
+}
 
 /// Text fields bound to a settings value.
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
@@ -145,14 +147,14 @@ impl SettingsModal {
         let mut fields = HashMap::new();
         let mut subscriptions = Vec::new();
         for (field, placeholder, digits) in [
-            (Field::Width, "Enter width...", true),
-            (Field::Height, "Enter height...", true),
-            (Field::JavaArgs, "Enter Java arguments...", false),
-            (Field::EnvVars, "Enter environment variables...", false),
-            (Field::PreLaunch, "Enter pre-launch command...", false),
-            (Field::Wrapper, "Enter wrapper command...", false),
-            (Field::PostExit, "Enter post-exit command...", false),
-            (Field::CacheLimit, "", true),
+            (Field::Width, fl!("app-settings-default-instance-options-width-placeholder"), true),
+            (Field::Height, fl!("app-settings-default-instance-options-height-placeholder"), true),
+            (Field::JavaArgs, fl!("app-settings-default-instance-options-java-arguments-placeholder"), false),
+            (Field::EnvVars, fl!("app-settings-default-instance-options-environment-variables-placeholder"), false),
+            (Field::PreLaunch, fl!("app-settings-default-instance-options-pre-launch-hook-placeholder"), false),
+            (Field::Wrapper, fl!("app-settings-default-instance-options-wrapper-hook-placeholder"), false),
+            (Field::PostExit, fl!("app-settings-default-instance-options-post-exit-hook-placeholder"), false),
+            (Field::CacheLimit, String::new(), true),
         ] {
             let input = cx.new(|cx| {
                 let input = TextInput::new(placeholder, cx);
@@ -186,7 +188,7 @@ impl SettingsModal {
             this.update(|s| s.max_concurrent_writes = v, cx);
         }));
 
-        let folder_path = cx.new(|cx| TextInput::new("Path to folder...", cx));
+        let folder_path = cx.new(|cx| TextInput::new(fl!("app-settings-sandbox-folders-placeholder"), cx));
         subscriptions.push(cx.subscribe(&folder_path, |_, _, _: &InputEvent, cx| cx.notify()));
         let java_path_input = cx.new(|cx| TextInput::new("/path/to/java", cx));
         subscriptions.push(cx.subscribe(&java_path_input, |this, input, event: &InputEvent, cx| {
@@ -482,8 +484,8 @@ impl SettingsModal {
             let _ = this.update(cx, |this, cx| {
                 this.clearing = false;
                 this.notice = Some(match result {
-                    Ok(0) => "No unused content to clear.".into(),
-                    Ok(freed) => format!("Freed {} of disk space.", format_bytes(freed)).into(),
+                    Ok(0) => fl!("app-settings-resource-management-store-nothing-to-clear").into(),
+                    Ok(freed) => fl!("app-settings-resource-management-store-cleared", size = format_bytes(freed)).into(),
                     Err(error) => format!("{error:#}").into(),
                 });
                 this.load_usage(cx);
@@ -521,17 +523,7 @@ impl SettingsModal {
 const GIB: f64 = 1024. * 1024. * 1024.;
 
 fn format_bytes(bytes: u64) -> String {
-    const UNITS: [&str; 5] = ["bytes", "KiB", "MiB", "GiB", "TiB"];
-    if bytes < 1024 {
-        return format!("{bytes} bytes");
-    }
-    let mut value = bytes as f64;
-    let mut unit = 0;
-    while value >= 1024. && unit < UNITS.len() - 1 {
-        value /= 1024.;
-        unit += 1;
-    }
-    format!("{value:.1} {}", UNITS[unit])
+    crate::i18n::format_bytes(bytes, 1)
 }
 
 trait DetachLogged {
@@ -677,7 +669,7 @@ impl SettingsModal {
         let toggle = div()
             .id(id)
             .child(self.toggle(id, on, !signed_in, set, cx))
-            .when(!signed_in, |el| el.tooltip_text("Sign into a Modrinth account to sync settings."));
+            .when(!signed_in, |el| el.tooltip_text(fl!("app-behavior-settings-sync-across-devices-signed-out-tooltip")));
         setting_row(title, Some(desc), toggle, &t)
     }
 
@@ -688,11 +680,11 @@ impl SettingsModal {
         let current = self.settings.as_ref().map(|s| s.theme);
         // The moon marks the preferred dark theme: OLED once chosen, otherwise Dark.
         let oled_preferred = matches!(current, Some(ThemeSetting::Oled));
-        let options: [(ThemeSetting, &str, Theme, Option<&str>); 4] = [
-            (ThemeSetting::Dark, "Dark", Theme::dark(), (!oled_preferred).then_some("moon")),
-            (ThemeSetting::Light, "Light", Theme::light(), Some("sun")),
-            (ThemeSetting::Oled, "OLED", Theme::oled(), oled_preferred.then_some("moon")),
-            (ThemeSetting::System, "Sync with system", Theme::dark(), None),
+        let options: [(ThemeSetting, String, Theme, Option<&str>); 4] = [
+            (ThemeSetting::Dark, fl!("settings-display-theme-dark"), Theme::dark(), (!oled_preferred).then_some("moon")),
+            (ThemeSetting::Light, fl!("settings-display-theme-light"), Theme::light(), Some("sun")),
+            (ThemeSetting::Oled, "OLED".to_string(), Theme::oled(), oled_preferred.then_some("moon")),
+            (ThemeSetting::System, fl!("settings-display-theme-system"), Theme::dark(), None),
         ];
         let cards = options.into_iter().enumerate().map(|(i, (setting, label, preview, badge))| {
             let selected = current.is_some_and(|c| std::mem::discriminant(&c) == std::mem::discriminant(&setting));
@@ -737,6 +729,7 @@ impl SettingsModal {
                 .child(
                     div()
                         .flex()
+                        .flex_1()
                         .items_center()
                         .px(px(16.))
                         .py(px(11.))
@@ -748,9 +741,10 @@ impl SettingsModal {
                                 px(16.),
                                 if selected { t.brand } else { t.base },
                             )
+                            .flex_none()
                             .mr(px(8.)),
                         )
-                        .child(label)
+                        .child(div().min_w_0().child(label))
                         .when_some(badge, |el, icon| {
                             el.child(icon_sized(icon, px(16.), if selected { t.base } else { t.secondary }).ml(px(4.)))
                         }),
@@ -764,14 +758,14 @@ impl SettingsModal {
                     .flex()
                     .flex_col()
                     .gap(px(4.))
-                    .child(h2("Color theme", &t))
-                    .child(description("Select your preferred color theme across Monolith.", &t)),
+                    .child(h2(fl!("settings-display-theme-title"), &t))
+                    .child(description(fl!("settings-display-theme-description"), &t)),
             )
             .child(div().mt(px(16.)).flex().gap(px(16.)).children(cards))
             .child(div().mt(px(24.)).child(self.sync_row(
                 "sync-theme",
-                "Sync theme across devices",
-                "Use this theme everywhere you're signed in. Turn this off to keep a separate theme on this device.",
+                &fl!("settings-display-theme-sync-across-devices"),
+                &fl!("settings-display-theme-sync-across-devices-description"),
                 |s| s.sync_theme_across_devices,
                 |s, v| s.sync_theme_across_devices = v,
                 cx,
@@ -783,16 +777,16 @@ impl SettingsModal {
                     .gap(px(24.))
                     .child(self.toggle_row(
                         "advanced-rendering",
-                        "Advanced rendering",
-                        Some("Enables advanced rendering such as blur effects that may cause performance issues without hardware-accelerated rendering."),
+                        &fl!("settings-display-sidebar-advanced-rendering-title"),
+                        Some(&fl!("settings-display-sidebar-advanced-rendering-description")),
                         |s| s.advanced_rendering,
                         |s, v| s.advanced_rendering = v,
                         cx,
                     ))
                     .child(self.toggle_row(
                         "native-decorations",
-                        "System window frame",
-                        Some("Use your operating system's title bar and window controls. Requires an app restart."),
+                        &fl!("app-appearance-settings-native-decorations-title"),
+                        Some(&fl!("app-appearance-settings-native-decorations-description")),
                         |s| s.native_decorations,
                         |s, v| s.native_decorations = v,
                         cx,
@@ -814,8 +808,8 @@ impl SettingsModal {
             .flex_col()
             .child(self.sync_row(
                 "sync-features",
-                "Sync features across devices",
-                "Use these feature settings everywhere you're signed in. Turn this off to keep separate settings on this device.",
+                &fl!("app-features-settings-sync-across-devices-title"),
+                &fl!("app-features-settings-sync-across-devices-description"),
                 |s| s.sync_features_across_devices,
                 |s, v| s.sync_features_across_devices = v,
                 cx,
@@ -825,15 +819,15 @@ impl SettingsModal {
                     .flex()
                     .flex_col()
                     .gap(px(16.))
-                    .child(h2("Instances", &t))
+                    .child(h2(fl!("app-features-settings-instance-pages-title"), &t))
                     .child(
                         div()
                             .flex()
                             .flex_col()
                             .gap(px(24.))
-                            .child(self.toggle_row("show-worlds-tab", "Show Quickplay tab in instances", None, |s| s.show_worlds_tab_in_instances, |s, v| s.show_worlds_tab_in_instances = v, cx))
-                            .child(self.toggle_row("show-files-tab", "Show Files tab in instances", None, |s| s.show_files_tab_in_instances, |s, v| s.show_files_tab_in_instances = v, cx))
-                            .child(self.toggle_row("show-screenshots-tab", "Show Screenshots tab in instances", None, |s| s.show_screenshots_tab_in_instances, |s, v| s.show_screenshots_tab_in_instances = v, cx)),
+                            .child(self.toggle_row("show-worlds-tab", &fl!("app-features-settings-show-quickplay-tab-title"), None, |s| s.show_worlds_tab_in_instances, |s, v| s.show_worlds_tab_in_instances = v, cx))
+                            .child(self.toggle_row("show-files-tab", &fl!("app-features-settings-show-files-tab-title"), None, |s| s.show_files_tab_in_instances, |s, v| s.show_files_tab_in_instances = v, cx))
+                            .child(self.toggle_row("show-screenshots-tab", &fl!("app-features-settings-show-screenshots-tab-title"), None, |s| s.show_screenshots_tab_in_instances, |s, v| s.show_screenshots_tab_in_instances = v, cx)),
                     ),
             )
             .child(
@@ -841,22 +835,22 @@ impl SettingsModal {
                     .flex()
                     .flex_col()
                     .gap(px(16.))
-                    .child(h2("Sidebar", &t))
+                    .child(h2(fl!("app-features-settings-sidebar-title"), &t))
                     .child(
                         div()
                             .flex()
                             .flex_col()
                             .gap(px(24.))
                             .child(setting_row(
-                                "Show all screenshots in sidebar",
-                                Some("Show a button in the left sidebar to view screenshots from all your instances."),
+                                &fl!("app-features-settings-show-all-screenshots-title"),
+                                Some(&fl!("app-features-settings-show-all-screenshots-description")),
                                 screenshots_toggle,
                                 &t,
                             ))
                             .child(self.toggle_row(
                                 "show-skin-selector",
-                                "Show skin selector in sidebar",
-                                Some("Show a button in the left sidebar to open the skin selector."),
+                                &fl!("app-features-settings-show-skin-selector-title"),
+                                Some(&fl!("app-features-settings-show-skin-selector-description")),
                                 |s| s.show_skin_selector_in_sidebar,
                                 |s, v| s.show_skin_selector_in_sidebar = v,
                                 cx,
@@ -868,11 +862,11 @@ impl SettingsModal {
                     .flex()
                     .flex_col()
                     .gap(px(16.))
-                    .child(h2("Play page", &t))
+                    .child(h2(fl!("app-features-settings-play-page-title"), &t))
                     .child(self.toggle_row(
                         "show-jump-in",
-                        "Show Jump in section",
-                        Some("Show recently played worlds and instances at the top of the Play page."),
+                        &fl!("app-features-settings-show-jump-in-title"),
+                        Some(&fl!("app-features-settings-show-jump-in-description")),
                         |s| s.show_jump_in,
                         |s, v| s.show_jump_in = v,
                         cx,
@@ -892,70 +886,209 @@ impl SettingsModal {
                 .child(div().flex().flex_col().gap(px(24.)).children(rows))
         };
         let startup = vec![
-            self.toggle_row("minimize", "Minimize app", Some("Minimize Monolith when Minecraft starts."), |s| s.hide_on_process_start, |s, v| s.hide_on_process_start = v, cx),
-            self.toggle_row("refocus", "Refocus app when Minecraft closes", Some("Bring Monolith to the foreground when Minecraft exits."), |s| s.refocus_on_game_close, |s, v| s.refocus_on_game_close = v, cx),
-            self.toggle_row("toggle-sidebar", "Hide right sidebar", Some("Hide the right sidebar by default and add a button to show or hide it."), |s| s.toggle_sidebar, |s, v| s.toggle_sidebar = v, cx),
+            self.toggle_row("minimize", &fl!("app-appearance-settings-minimize-launcher-title"), Some(&fl!("app-appearance-settings-minimize-launcher-description")), |s| s.hide_on_process_start, |s, v| s.hide_on_process_start = v, cx),
+            self.toggle_row("refocus", &fl!("app-behavior-settings-refocus-on-game-close-title"), Some(&fl!("app-behavior-settings-refocus-on-game-close-description")), |s| s.refocus_on_game_close, |s, v| s.refocus_on_game_close = v, cx),
+            self.toggle_row("toggle-sidebar", &fl!("app-appearance-settings-toggle-sidebar-title"), Some(&fl!("app-appearance-settings-toggle-sidebar-description")), |s| s.toggle_sidebar, |s, v| s.toggle_sidebar = v, cx),
         ];
         let content = vec![
-            self.toggle_row("compact", "Compact mode", Some("Display library instances in a compact row layout."), |s| s.compact_instance_cards, |s, v| s.compact_instance_cards = v, cx),
-            self.toggle_row("play-time", "Show play time", Some("Show how long you've played each instance."), |s| s.show_play_time, |s, v| s.show_play_time = v, cx),
-            self.toggle_row("hide-nametag", "Hide nametag", Some("Hide your username above the player preview on the Skin selector page."), |s| s.hide_nametag_skins_page, |s, v| s.hide_nametag_skins_page = v, cx),
+            self.toggle_row("compact", &fl!("app-appearance-settings-compact-mode-title"), Some(&fl!("app-appearance-settings-compact-mode-description")), |s| s.compact_instance_cards, |s, v| s.compact_instance_cards = v, cx),
+            self.toggle_row("play-time", &fl!("app-appearance-settings-show-play-time-title"), Some(&fl!("app-appearance-settings-show-play-time-description")), |s| s.show_play_time, |s, v| s.show_play_time = v, cx),
+            self.toggle_row("hide-nametag", &fl!("app-appearance-settings-hide-nametag-title"), Some(&fl!("app-appearance-settings-hide-nametag-description")), |s| s.hide_nametag_skins_page, |s, v| s.hide_nametag_skins_page = v, cx),
         ];
         let confirmations = vec![
-            self.toggle_row("unknown-packs", "Warn me before installing unknown modpacks", Some("Show a safety warning before installing a Modrinth Pack (.mrpack) that isn't hosted on Modrinth."), |s| s.warn_on_unknown_modpacks, |s, v| s.warn_on_unknown_modpacks = v, cx),
-            self.toggle_row("skip-warnings", "Skip non-essential warnings", Some("Skip confirmations for low-risk actions such as duplicate installs, normal content deletion, bulk updates, unlinking, and repairs. Warnings for dangerous actions are always shown."), |s| s.skip_non_essential_warnings, |s, v| s.skip_non_essential_warnings = v, cx),
+            self.toggle_row("unknown-packs", &fl!("app-appearance-settings-unknown-pack-warning-title"), Some(&fl!("app-appearance-settings-unknown-pack-warning-description")), |s| s.warn_on_unknown_modpacks, |s, v| s.warn_on_unknown_modpacks = v, cx),
+            self.toggle_row("skip-warnings", &fl!("app-appearance-settings-skip-non-essential-warnings-title"), Some(&fl!("app-appearance-settings-skip-non-essential-warnings-description")), |s| s.skip_non_essential_warnings, |s, v| s.skip_non_essential_warnings = v, cx),
         ];
         div()
             .flex()
             .flex_col()
             .child(self.sync_row(
                 "sync-behavior",
-                "Sync behavior across devices",
-                "Use these behavior settings everywhere you're signed in. Turn this off to keep separate settings on this device.",
+                &fl!("app-behavior-settings-sync-across-devices-title"),
+                &fl!("app-behavior-settings-sync-across-devices-description"),
                 |s| s.sync_behavior_across_devices,
                 |s, v| s.sync_behavior_across_devices = v,
                 cx,
             ))
-            .child(group("Startup and navigation", startup))
-            .child(group("Home and content", content))
-            .child(group("Confirmations", confirmations))
+            .child(group(&fl!("app-behavior-settings-startup-and-navigation-title"), startup))
+            .child(group(&fl!("app-behavior-settings-content-title"), content))
+            .child(group(&fl!("app-behavior-settings-confirmations-title"), confirmations))
             .into_any_element()
     }
 
-    fn language(&mut self, cx: &mut Context<Self>) -> AnyElement {
+    /// `LanguageSettings` (`packages/ui/src/layouts/wrapped/settings/language-settings`).
+    fn language(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let t = cx.theme().clone();
-        div()
+        let search = window.use_keyed_state("language-search", cx, |_, cx| {
+            TextInput::new(fl!("settings-language-languages-search-field-placeholder"), cx)
+        });
+        let placeholder = fl!("settings-language-languages-search-field-placeholder");
+        search.update(cx, |input, _| input.set_placeholder(placeholder));
+        let query = search.read(cx).text().trim().to_string();
+        let active = self.settings.as_ref().map(|s| s.locale.clone()).unwrap_or_else(|| crate::i18n::current_code().to_string());
+        let platform = fl!("settings-language-platform-app");
+
+        struct Entry {
+            code: &'static str,
+            display_name: String,
+            translated_name: String,
+            coverage: u8,
+        }
+        let mut locales: Vec<Entry> = crate::i18n::available()
+            .iter()
+            .map(|code| {
+                let display_name = crate::i18n::native_name(code);
+                Entry {
+                    code: code.as_str(),
+                    translated_name: crate::i18n::translated_name(code).unwrap_or_else(|| display_name.clone()),
+                    display_name,
+                    coverage: crate::i18n::coverage(code),
+                }
+            })
+            .collect();
+        locales.sort_by_key(|l| std::cmp::Reverse(l.coverage));
+        let (category, shown): (String, Vec<&Entry>) = if query.is_empty() {
+            (fl!("settings-language-categories-default"), locales.iter().collect())
+        } else {
+            let mut scored: Vec<(f64, &Entry)> = locales
+                .iter()
+                .filter_map(|l| {
+                    std::iter::once(l.code)
+                        .chain([l.display_name.as_str(), l.translated_name.as_str()])
+                        .filter_map(|key| crate::i18n::fuzzy_score(&query, key))
+                        .min_by(|a, b| a.total_cmp(b))
+                        .map(|score| (score, l))
+                })
+                .collect();
+            scored.sort_by(|a, b| a.0.total_cmp(&b.0));
+            (fl!("settings-language-categories-search-result"), scored.into_iter().map(|(_, l)| l).collect())
+        };
+
+        let link = t.link;
+        let description = crate::i18n::rich_text(
+            "language-description",
+            crate::i18n::rich(&fl!("settings-language-description", platform = platform.clone())),
+            move |_| gpui::HighlightStyle { color: Some(link), ..Default::default() },
+            |_, _, cx| cx.open_url("https://translate.modrinth.com"),
+        );
+
+        let mut list = div()
             .flex()
             .flex_col()
-            .gap(px(16.))
-            .child(h2("Language", &t))
-            .child(description("Choose your preferred language for the app.", &t))
-            .child(div().font_weight(FontWeight::SEMIBOLD).text_color(t.contrast).child("Standard languages"))
-            .child(
+            .gap(px(4.))
+            .child(div().pt(px(12.)).pb(px(4.)).line_height(px(20.)).font_weight(FontWeight::SEMIBOLD).text_color(t.contrast).child(category));
+        if !query.is_empty() && shown.is_empty() {
+            list = list.child(
+                div().p(px(16.)).text_color(t.secondary).child(fl!("settings-language-languages-search-no-results")),
+            );
+        }
+        for entry in shown {
+            let checked = entry.code == active;
+            let code = entry.code;
+            let show_translated = entry.translated_name.to_lowercase() != entry.display_name.to_lowercase();
+            let region = match code {
+                "es-419" => Some("mx".to_string()),
+                "sr-CS" => Some("rs".to_string()),
+                _ => code.rsplit('-').next().filter(|r| r.len() == 2 && r.chars().all(|c| c.is_ascii_alphabetic())).map(str::to_lowercase),
+            };
+            list = list.child(
                 div()
+                    .id(SharedString::from(format!("language-{code}")))
                     .flex()
                     .items_center()
-                    .gap(px(8.))
-                    .h(px(38.))
+                    .justify_between()
+                    .gap(px(16.))
+                    .h(px(40.))
                     .px(px(8.))
-                    .rounded(px(12.))
+                    .rounded(px(14.))
                     .border_1()
-                    .border_color(t.brand)
-                    .bg(t.brand_highlight)
-                    .child(div().flex_1().font_weight(FontWeight::SEMIBOLD).text_color(t.contrast).child("English (United States)"))
-                    .child(div().text_size(px(14.)).text_color(t.secondary).child("100%"))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(t.contrast)
+                    .map(|el| {
+                        if checked {
+                            el.border_color(t.brand).bg(t.brand_highlight)
+                        } else {
+                            el.border_color(gpui::transparent_black()).cursor_pointer().hover(|s| s.bg(t.surface_3))
+                        }
+                    })
+                    .on_click(cx.listener(move |this, _, _, cx| this.set_locale(code, cx)))
                     .child(
+                        div()
+                            .flex()
+                            .flex_1()
+                            .min_w_0()
+                            .items_center()
+                            .gap(px(8.))
+                            .when_some(region, |el, region| {
+                                el.child(img(format!("https://flagcdn.com/{region}.svg")).w(px(24.)).h(px(16.)).flex_shrink_0().rounded(px(2.)).object_fit(gpui::ObjectFit::Cover))
+                            })
+                            .child(
+                                div()
+                                    .flex()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .items_baseline()
+                                    .gap(px(8.))
+                                    .overflow_hidden()
+                                    .child(div().truncate().text_size(px(16.)).child(entry.display_name.clone()))
+                                    .when(show_translated, |el| {
+                                        el.child(
+                                            div()
+                                                .truncate()
+                                                .text_size(px(14.))
+                                                .font_weight(FontWeight::NORMAL)
+                                                .text_color(t.secondary)
+                                                .child(entry.translated_name.clone()),
+                                        )
+                                    }),
+                            )
+                            .when_some(Some(entry.coverage), |el, percentage| {
+                                el.child(
+                                    div()
+                                        .id(SharedString::from(format!("language-coverage-{code}")))
+                                        .ml_auto()
+                                        .flex_shrink_0()
+                                        .text_size(px(14.))
+                                        .font_weight(FontWeight::NORMAL)
+                                        .text_color(t.secondary)
+                                        .tooltip_text(fl!("settings-language-coverage-app-tooltip", percentage = percentage))
+                                        .child(format!("{percentage}%")),
+                                )
+                            }),
+                    )
+                    .child(if checked {
                         div()
                             .flex()
                             .items_center()
                             .justify_center()
                             .size(px(24.))
+                            .flex_shrink_0()
                             .rounded_full()
                             .bg(t.brand)
-                            .child(icon_sized("check", px(16.), t.accent_contrast)),
-                    ),
+                            .child(icon_sized("check", px(16.), t.accent_contrast))
+                    } else {
+                        div().size(px(24.)).flex_shrink_0().rounded_full().border_1().border_color(t.surface_5)
+                    }),
+            );
+        }
+
+        div()
+            .flex()
+            .flex_col()
+            .child(h2(fl!("settings-language-title"), &t))
+            .child(
+                div().mt(px(8.)).mb(px(16.)).child(Admonition::new(AdmonitionKind::Warning).child(fl!("settings-language-warning", platform = platform))),
             )
+            .child(div().mb(px(16.)).text_size(px(16.)).line_height(px(20.)).text_color(t.secondary).child(description))
+            .child(div().flex().flex_col().gap(px(16.)).child(div().mb(px(-16.)).child(InputFrame::new(&search).icon("search"))).child(list))
             .into_any_element()
+    }
+
+    fn set_locale(&mut self, code: &'static str, cx: &mut Context<Self>) {
+        crate::i18n::set_locale(code, cx);
+        if self.settings.as_ref().is_some_and(|s| s.locale != code) {
+            self.update(|s| s.locale = code.to_string(), cx);
+        }
     }
 }
 
@@ -978,8 +1111,8 @@ impl SettingsModal {
     fn privacy(&mut self, cx: &mut Context<Self>) -> AnyElement {
         self.toggle_row(
             "discord-rpc",
-            "Discord Rich Presence",
-            Some("Show Monolith as your current activity on Discord. This does not affect Rich Presence added to instances by mods. Requires an app restart."),
+            &fl!("app-settings-privacy-discord-rich-presence-title"),
+            Some(&fl!("app-settings-privacy-discord-rich-presence-description")),
             |s| s.discord_rpc,
             |s, v| s.discord_rpc = v,
             cx,
@@ -1020,7 +1153,7 @@ impl SettingsModal {
                 .gap(px(8.))
                 .child(div().flex_1().min_w_0().child(copy_field("sandbox-folder", Some(folder.clone()), "", &t)))
                 .child(
-                    Button::icon_button(("remove-folder", i), "trash", "Remove")
+                    Button::icon_button(("remove-folder", i), "trash", fl!("app-synced-content-desync-remove"))
                         .kind(ButtonKind::QuietFilled(ButtonColor::Red))
                         .on_click(cx.listener(move |this, _, _, cx| {
                             let folder = folder.clone();
@@ -1040,7 +1173,7 @@ impl SettingsModal {
                         .items_center()
                         .line_height(px(24.))
                         .child(
-                            "The sandbox isolates Minecraft, limiting mods to your system files, .minecraft, and anything we allow or you allow below. Some mods may not work if the sandbox blocks access they need.\u{a0}",
+                            fl!("monolith-settings-the-sandbox-isolates-minecraft-limiting-mods"),
                         )
                         .child(
                             div()
@@ -1055,19 +1188,17 @@ impl SettingsModal {
                                 .on_click(|_, _, cx| {
                                     cx.open_url("https://support.modrinth.com/en/articles/18689688-understanding-sandboxing")
                                 })
-                                .child("Learn more")
+                                .child(fl!("servers-list-empty-learn-more-link"))
                                 .child(icon_sized("external", px(16.), t.blue)),
                         ),
                 ),
             )
             .when_some(unavailable, |el, reason| {
-                el.child(Admonition::new(AdmonitionKind::Warning).child(format!(
-                    "Sandboxing is unavailable on this system, so instances that need the sandbox will not launch: {reason}"
-                )))
+                el.child(Admonition::new(AdmonitionKind::Warning).child(fl!("app-settings-sandbox-unavailable", reason = reason)))
             })
             .child(setting_row(
-                "Sandbox instances",
-                Some("Launch instances in a sandbox to restrict what mods can access."),
+                &fl!("app-settings-sandbox-title"),
+                Some(&fl!("app-settings-sandbox-description")),
                 mode_toggle,
                 &t,
             ))
@@ -1078,7 +1209,7 @@ impl SettingsModal {
                     .flex_col()
                     .gap(px(16.))
                     .when(!sandboxed, |el| el.opacity(0.6))
-                    .child(h2("Sandbox settings", &t))
+                    .child(h2(fl!("app-settings-sandbox-settings-title"), &t))
                     .child(
                         div()
                             .relative()
@@ -1086,18 +1217,18 @@ impl SettingsModal {
                             .flex_col()
                             .gap(px(24.))
                             .child(permission(
-                                "Access network",
-                                "Allows connections to the internet, multiplayer servers, and online services.",
+                                &fl!("app-settings-sandbox-network"),
+                                &fl!("app-settings-sandbox-network-description"),
                                 network,
                             ))
                             .child(permission(
-                                "Read-only access to downloads folder",
-                                "Allows mods to read files in your Downloads folder.",
+                                &fl!("app-settings-sandbox-downloads"),
+                                &fl!("app-settings-sandbox-downloads-description"),
                                 downloads,
                             ))
                             .child(permission(
-                                "Read-only access to documents folder",
-                                "Allows mods to read files in your Documents folder.",
+                                &fl!("app-settings-sandbox-documents"),
+                                &fl!("app-settings-sandbox-documents-description"),
                                 documents,
                             ))
                             .child(
@@ -1110,8 +1241,8 @@ impl SettingsModal {
                                             .flex()
                                             .flex_col()
                                             .gap(px(4.))
-                                            .child(h3("Access other folders", &t))
-                                            .child(description("Allows mods to read or modify files you choose. Only add folders you\u{2019}re comfortable giving them access to.", &t)),
+                                            .child(h3(fl!("app-settings-sandbox-folders"), &t))
+                                            .child(description(fl!("app-settings-sandbox-folders-description"), &t)),
                                     )
                                     .child(
                                         div()
@@ -1119,7 +1250,7 @@ impl SettingsModal {
                                             .gap(px(8.))
                                             .child(div().flex_1().child(InputFrame::new(&self.folder_path).medium()))
                                             .child(
-                                                Button::icon_button("browse-folder", "folder-search", "Browse for a folder")
+                                                Button::icon_button("browse-folder", "folder-search", fl!("app-settings-sandbox-folders-browse"))
                                                     .size(ButtonSize::Lg)
                                                     .on_click(cx.listener(|_, _, window, cx| {
                                                         let paths = cx.prompt_for_paths(PathPromptOptions {
@@ -1142,7 +1273,7 @@ impl SettingsModal {
                                             )
                                             .child(
                                                 Button::new("add-folder")
-                                                    .label("Add")
+                                                    .label(fl!("app-settings-sandbox-folders-add"))
                                                     .icon("plus")
                                                     .kind(ButtonKind::Colored(ButtonColor::Brand))
                                                     .size(ButtonSize::Lg)
@@ -1172,8 +1303,8 @@ impl SettingsModal {
         let editing = self.java_editing == Some(major);
         let show_install = path.is_none() || matches!(status, Some(JavaStatus::Invalid));
         let status_label = match (path.is_some(), status) {
-            (true, Some(JavaStatus::Valid)) => Some(("check-circle", "Valid", t.green)),
-            (true, Some(JavaStatus::Invalid)) => Some(("x-circle", "Invalid", t.red)),
+            (true, Some(JavaStatus::Valid)) => Some(("check-circle", fl!("app-java-selector-valid"), t.green)),
+            (true, Some(JavaStatus::Invalid)) => Some(("x-circle", fl!("app-java-selector-invalid"), t.red)),
             _ => None,
         };
         let id = ("java-selector", major as usize);
@@ -1187,7 +1318,7 @@ impl SettingsModal {
                 21 => "java-path-21",
                 17 => "java-path-17",
                 _ => "java-path-8",
-            }, path.clone(), "No Java selected", &t)
+            }, path.clone(), &fl!("app-java-selector-not-set"), &t)
         };
         div()
             .id(id)
@@ -1227,7 +1358,7 @@ impl SettingsModal {
                             .when(show_install, |el| {
                                 el.child(
                                     Button::new(("install-java", major as usize))
-                                        .label(if installing { "Installing...".to_string() } else { format!("Install Java {major}") })
+                                        .label(if installing { fl!("app-java-selector-installing") } else { fl!("app-java-selector-install-java", version = major) })
                                         .icon(if installing { "spinner" } else { "download" })
                                         .kind(ButtonKind::Colored(ButtonColor::Brand))
                                         .disabled(installing)
@@ -1242,7 +1373,7 @@ impl SettingsModal {
                                     .bg(t.surface_4)
                                     .child(
                                         Button::new(("detect-java", major as usize))
-                                            .label("Detect")
+                                            .label(fl!("app-java-selector-detect"))
                                             .icon("search")
                                             .on_click(cx.listener(move |this, _, _, cx| this.detect_java(major, cx))),
                                     )
@@ -1250,7 +1381,7 @@ impl SettingsModal {
                                     .child(
                                         Button::new(("java-more", major as usize))
                                             .icon("chevron-down")
-                                            .tooltip("More Java options")
+                                            .tooltip(fl!("app-java-selector-more-options"))
                                             .on_click(cx.listener(move |this, event: &gpui::ClickEvent, _, cx| {
                                                 let weak = cx.entity().downgrade();
                                                 let weak2 = weak.clone();
@@ -1259,11 +1390,11 @@ impl SettingsModal {
                                                     event.position(),
                                                     gpui::Anchor::TopRight,
                                                     vec![
-                                                        MenuItem::new("Browse", move |window, cx| {
+                                                        MenuItem::new(fl!("app-java-selector-browse"), move |window, cx| {
                                                             let _ = weak.update(cx, |this, cx| this.browse_java(major, window, cx));
                                                         })
                                                         .icon("folder-search"),
-                                                        MenuItem::new("Edit path", move |_, cx| {
+                                                        MenuItem::new(fl!("app-java-selector-edit-path"), move |_, cx| {
                                                             let current = current.clone();
                                                             let _ = weak2.update(cx, |this, cx| {
                                                                 this.java_editing = Some(major);
@@ -1292,7 +1423,7 @@ impl SettingsModal {
                     .flex()
                     .flex_col()
                     .gap(px(10.))
-                    .child(h3(format!("Java {major} location"), &t))
+                    .child(h3(fl!("app-settings-java-installations-location-title", version = u64::from(*major)), &t))
                     .child(self.java_selector(*major, window, cx))
                     .into_any_element()
             })
@@ -1310,7 +1441,7 @@ impl SettingsModal {
             .flex()
             .flex_col()
             .gap(px(24.))
-            .child(div().flex().flex_col().gap(px(16.)).child(h2("Java installations", &t)).child(div().flex().flex_col().gap(px(16.)).children(selectors)))
+            .child(div().flex().flex_col().gap(px(16.)).child(h2(fl!("app-settings-tabs-java-installations"), &t)).child(div().flex().flex_col().gap(px(16.)).children(selectors)))
             .child(
                 div()
                     .pt(px(24.))
@@ -1320,19 +1451,19 @@ impl SettingsModal {
                     .flex_col()
                     .gap(px(24.))
                     .child(labelled(
-                        "Memory allocation",
+                        &fl!("app-settings-default-instance-options-memory-allocation-title"),
                         self.memory.clone().into_any_element(),
-                        "Maximum memory available to each instance.",
+                        &fl!("app-settings-default-instance-options-memory-allocation-description"),
                     ))
                     .child(labelled(
-                        "Java arguments",
+                        &fl!("app-settings-default-instance-options-java-arguments-title"),
                         InputFrame::new(&self.fields[&Field::JavaArgs]).into_any_element(),
-                        "Arguments passed to Java when launching an instance.",
+                        &fl!("app-settings-default-instance-options-java-arguments-description"),
                     ))
                     .child(labelled(
-                        "Environment variables",
+                        &fl!("app-settings-default-instance-options-environment-variables-title"),
                         InputFrame::new(&self.fields[&Field::EnvVars]).into_any_element(),
-                        "Environment variables set when launching an instance.",
+                        &fl!("app-settings-default-instance-options-environment-variables-description"),
                     )),
             )
             .into_any_element()
@@ -1346,21 +1477,21 @@ impl SettingsModal {
             .gap(px(24.))
             .child(self.toggle_row(
                 "fullscreen",
-                "Fullscreen",
-                Some("Start instances in fullscreen by updating their options.txt file."),
+                &fl!("app-settings-game-options-setting-fullscreen-label"),
+                Some(&fl!("app-settings-default-instance-options-fullscreen-description")),
                 |s| s.force_fullscreen,
                 |s, v| s.force_fullscreen = v,
                 cx,
             ))
             .child(setting_row(
-                "Width",
-                Some("The width of the game window when launched."),
+                &fl!("app-settings-default-instance-options-width-title"),
+                Some(&fl!("app-settings-default-instance-options-width-description")),
                 InputFrame::new(&self.fields[&Field::Width]).clearable(false).width(px(233.)),
                 &t,
             ))
             .child(setting_row(
-                "Height",
-                Some("The height of the game window when launched."),
+                &fl!("app-settings-default-instance-options-height-title"),
+                Some(&fl!("app-settings-default-instance-options-height-description")),
                 InputFrame::new(&self.fields[&Field::Height]).clearable(false).width(px(233.)),
                 &t,
             ))
@@ -1379,27 +1510,27 @@ impl SettingsModal {
                 .child(div().line_height(px(20.)).text_color(t.base).child(desc.to_string()))
         };
         let variables = [
-            "$INST_NAME: The name of the instance",
-            "$INST_ID: The name of the instance's folder",
-            "$INST_DIR: The absolute path to the instance's folder",
-            "$INST_MC_DIR: An alias for $INST_DIR",
-            "$INST_JAVA: The absolute path to the java binary",
-            "$INST_JAVA_ARGS: The JVM Arguments provided to the game",
+            fl!("instance-settings-tabs-hooks-variables-inst-name-description"),
+            fl!("instance-settings-tabs-hooks-variables-inst-id-description"),
+            fl!("instance-settings-tabs-hooks-variables-inst-dir-description"),
+            fl!("instance-settings-tabs-hooks-variables-inst-mc-dir-description"),
+            fl!("instance-settings-tabs-hooks-variables-inst-java-description"),
+            fl!("instance-settings-tabs-hooks-variables-inst-java-args-description"),
         ];
         div()
             .flex()
             .flex_col()
             .gap(px(24.))
-            .child(hook("Pre-launch hook", Field::PreLaunch, "Runs before the instance starts."))
-            .child(hook("Wrapper hook", Field::Wrapper, "Command used to wrap the Minecraft launch process."))
-            .child(hook("Post-exit hook", Field::PostExit, "Runs after the game closes."))
+            .child(hook(&fl!("app-settings-default-instance-options-pre-launch-hook-title"), Field::PreLaunch, &fl!("app-settings-default-instance-options-pre-launch-hook-description")))
+            .child(hook(&fl!("app-settings-default-instance-options-wrapper-hook-title"), Field::Wrapper, &fl!("app-settings-default-instance-options-wrapper-hook-description")))
+            .child(hook(&fl!("app-settings-default-instance-options-post-exit-hook-title"), Field::PostExit, &fl!("app-settings-default-instance-options-post-exit-hook-description")))
             .child(
                 div()
                     .flex()
                     .flex_col()
                     .gap(px(16.))
                     .text_color(t.base)
-                    .child("Hooks run in the working directory of the instance, with the following variables:")
+                    .child(fl!("instance-settings-tabs-hooks-variables-description"))
                     .child(div().flex().flex_col().pl(px(24.)).children(variables.map(|v| {
                         div().flex().gap(px(10.)).line_height(px(20.)).child("\u{2022}").child(v)
                     }))),
@@ -1417,8 +1548,8 @@ impl SettingsModal {
         let t = cx.theme().clone();
         let usage = self.usage.as_ref();
         let stored = usage
-            .map(|u| format!("{} stored", format_bytes(u.unique_bytes + u.shared_bytes + u.unused_cache_bytes)))
-            .unwrap_or_else(|| "Calculating".to_string());
+            .map(|u| fl!("app-settings-resource-management-store-total", size = format_bytes(u.unique_bytes + u.shared_bytes + u.unused_cache_bytes)))
+            .unwrap_or_else(|| fl!("app-settings-resource-management-store-calculating"));
         let (unique, shared, unused) =
             usage.map(|u| (u.unique_bytes, u.shared_bytes, u.unused_cache_bytes)).unwrap_or_default();
         let total = (unique + shared + unused).max(1) as f32;
@@ -1467,18 +1598,18 @@ impl SettingsModal {
                     .child(
                         div()
                             .flex()
-                            .justify_between()
-                            .items_start()
-                            .gap(px(16.))
+                            .flex_col()
+                            .gap(px(4.))
                             .child(
                                 div()
                                     .flex()
-                                    .flex_col()
-                                    .gap(px(4.))
-                                    .child(h3("Content storage", &t))
-                                    .child(description("Save space by reusing game installs, mods and packs across your instances.", &t)),
+                                    .justify_between()
+                                    .items_start()
+                                    .gap(px(16.))
+                                    .child(h3(fl!("app-settings-resource-management-store-title"), &t))
+                                    .child(div().flex_none().font_weight(FontWeight::SEMIBOLD).text_color(t.contrast).child(stored)),
                             )
-                            .child(div().flex_none().font_weight(FontWeight::SEMIBOLD).text_color(t.contrast).child(stored)),
+                            .child(description(fl!("app-settings-resource-management-store-description"), &t)),
                     )
                     .child(
                         div()
@@ -1495,17 +1626,17 @@ impl SettingsModal {
                     .child(
                         div()
                             .flex()
-                            .child(legend("Unique", unique, t.blue))
-                            .child(legend("Shared", shared, t.purple))
-                            .child(legend("Orphaned", unused, t.gray)),
+                            .child(legend(&fl!("app-settings-resource-management-store-unique-label"), unique, t.blue))
+                            .child(legend(&fl!("app-settings-resource-management-store-shared-label"), shared, t.purple))
+                            .child(legend(&fl!("app-settings-resource-management-store-unused-label"), unused, t.gray)),
                     )
                     .child(
                         div().flex().items_center().gap(px(12.)).child(
                             Button::new("clear-unused")
-                                .label(if clearing { "Clearing\u{2026}" } else { "Clear unused" })
+                                .label(if clearing { fl!("app-settings-resource-management-store-clearing") } else { fl!("app-settings-resource-management-store-clear") })
                                 .icon("trash")
                                 .kind(ButtonKind::Colored(ButtonColor::Red))
-                                .tooltip("Delete unused downloaded content")
+                                .tooltip(fl!("app-settings-resource-management-store-clear-description"))
                                 .disabled(clearing || unused == 0)
                                 .on_click(cx.listener(|this, _, _, cx| this.clear_unused(cx))),
                         )
@@ -1514,9 +1645,9 @@ impl SettingsModal {
                         }),
                     )
                     .child(setting_row(
-                        "Keep unused downloads",
-                        Some("Keep up to this much unused content for future installs. Keeping more can save download time."),
-                        InputFrame::new(&self.fields[&Field::CacheLimit]).clearable(false).trailing("GiB").width(px(371.)),
+                        &fl!("app-settings-resource-management-store-cache-limit-label"),
+                        Some(&fl!("app-settings-resource-management-store-cache-limit-description")),
+                        InputFrame::new(&self.fields[&Field::CacheLimit]).clearable(false).trailing(fl!("app-settings-resource-management-store-cache-limit-unit")).width(px(371.)),
                         &t,
                     )),
             )
@@ -1531,8 +1662,8 @@ impl SettingsModal {
                             .flex()
                             .flex_col()
                             .gap(px(4.))
-                            .child(h3("App directory", &t))
-                            .child(description("Where Monolith stores instances and other files.", &t)),
+                            .child(h3(fl!("app-settings-resource-management-app-directory-title"), &t))
+                            .child(description(fl!("app-settings-resource-management-app-directory-description"), &t)),
                     )
                     .child(app_directory),
             )
@@ -1547,18 +1678,18 @@ impl SettingsModal {
                             .flex()
                             .flex_col()
                             .gap(px(10.))
-                            .child(h3("Maximum concurrent downloads", &t))
+                            .child(h3(fl!("app-settings-resource-management-maximum-concurrent-downloads-title"), &t))
                             .child(self.downloads.clone())
-                            .child(description("Number of files the app can download at once. Lower this if downloads are unreliable on your connection. Requires an app restart.", &t)),
+                            .child(description(fl!("app-settings-resource-management-maximum-concurrent-downloads-description"), &t)),
                     )
                     .child(
                         div()
                             .flex()
                             .flex_col()
                             .gap(px(10.))
-                            .child(h3("Maximum concurrent writes", &t))
+                            .child(h3(fl!("app-settings-resource-management-maximum-concurrent-writes-title"), &t))
                             .child(self.writes.clone())
-                            .child(description("Number of files the app can write to disk at once. Lower this if you frequently encounter I/O errors. Requires an app restart.", &t)),
+                            .child(description(fl!("app-settings-resource-management-maximum-concurrent-writes-description"), &t)),
                     ),
             )
             .into_any_element()
@@ -1581,40 +1712,40 @@ impl SettingsModal {
             .flex_col()
             .gap(px(24.))
             .child(block(
-                "App cache",
-                Button::new("clear-cache").label("Clear cache").icon("trash").on_click(|_, _, cx| {
+                &fl!("app-settings-resource-management-app-cache-title"),
+                Button::new("clear-cache").label(fl!("app-settings-troubleshooting-clear-cache")).icon("trash").on_click(|_, _, cx| {
                     open_modal(cx.new(|_| ClearCacheModal), cx);
                 }),
-                "Clear cached data and download it again from Modrinth. The app may load more slowly until the cache is rebuilt.",
+                &fl!("app-settings-resource-management-app-cache-description"),
             ))
             .child(block(
-                "App database backups",
-                Button::new("open-backups").label("Open backups folder").icon("folder-open").on_click(|_, _, cx| {
+                &fl!("app-settings-resource-management-app-database-backups-title"),
+                Button::new("open-backups").label(fl!("app-settings-resource-management-app-database-backups-open-folder")).icon("folder-open").on_click(|_, _, cx| {
                     if let Ok(dir) = theseus::prelude::app_db_backup_dir() {
                         let _ = std::fs::create_dir_all(&dir);
                         cx.open_with_system(&dir);
                     }
                 }),
-                "Backups of important app data are stored here in case you need to recover them later.",
+                &fl!("app-settings-resource-management-app-database-backups-description"),
             ))
             .child(block(
-                "Debug info",
+                &fl!("app-settings-resource-management-debug-info-title"),
                 Button::new("export-debug")
-                    .label("Export debug info")
+                    .label(fl!("app-settings-resource-management-debug-info-export"))
                     .icon(if exporting { "spinner" } else { "download" })
                     .disabled(exporting)
                     .on_click(cx.listener(|this, _, window, cx| this.export_debug_info(window, cx))),
-                "Export app logs and diagnostic data to a ZIP file to share with Modrinth support.",
+                &fl!("app-settings-resource-management-debug-info-description"),
             ))
             .child(self.toggle_row(
                 "always-show-copy-details",
-                "Always show inspect details",
-                Some("Show the Inspect details action while an install is queued or running. It is always available for failed or interrupted installs."),
+                &fl!("app-settings-resource-management-always-show-copy-details-title"),
+                Some(&fl!("app-settings-resource-management-always-show-copy-details-description")),
                 |s| s.always_show_copy_details,
                 |s, v| s.always_show_copy_details = v,
                 cx,
             ))
-            .when_some(self.notice.clone().filter(|_| TABS[self.tab].0 == Tab::Troubleshooting), |el, notice| {
+            .when_some(self.notice.clone().filter(|_| tabs()[self.tab].0 == Tab::Troubleshooting), |el, notice| {
                 el.child(div().text_color(t.red).child(notice))
             })
             .into_any_element()
@@ -1624,11 +1755,11 @@ impl SettingsModal {
 impl Render for SettingsModal {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = cx.theme().clone();
-        let content = match TABS[self.tab].0 {
+        let content = match tabs()[self.tab].0 {
             Tab::Appearance => self.appearance(cx),
             Tab::Features => self.features(cx),
             Tab::Behavior => self.behavior(cx),
-            Tab::Language => self.language(cx),
+            Tab::Language => self.language(window, cx),
             Tab::Profile => self.account_page(false, cx),
             Tab::Social => self.account_page(true, cx),
             Tab::Privacy => self.privacy(cx),
@@ -1640,11 +1771,35 @@ impl Render for SettingsModal {
             Tab::Resources => self.resources(cx),
             Tab::Troubleshooting => self.troubleshooting(cx),
         };
-        let tabs = TABS
+        let tabs = tabs()
             .iter()
-            .map(|(tab, name, icon, category)| {
-                let tab_entry = ModalTab::new(*name, icon, *category);
-                if *tab == Tab::Sandboxing { tab_entry.badge("Beta") } else { tab_entry }
+            .map(|(tab, _, icon, _)| {
+                let name = match tab {
+                    Tab::Appearance => fl!("app-settings-tabs-appearance"),
+                    Tab::Features => fl!("app-settings-tabs-features"),
+                    Tab::Behavior => fl!("app-settings-tabs-behavior"),
+                    Tab::Language => fl!("app-settings-tabs-language"),
+                    Tab::Profile => fl!("settings-profile-navigation-title"),
+                    Tab::Social => fl!("settings-social-title"),
+                    Tab::Privacy => fl!("app-settings-tabs-privacy"),
+                    Tab::Sandboxing => fl!("app-settings-tabs-sandbox"),
+                    Tab::JavaMemory => fl!("app-settings-tabs-java-and-memory"),
+                    Tab::Window => fl!("app-settings-tabs-window"),
+                    Tab::LaunchHooks => fl!("app-settings-tabs-launch-hooks"),
+                    Tab::Syncing => fl!("app-settings-tabs-syncing"),
+                    Tab::Resources => fl!("app-settings-tabs-resources"),
+                    Tab::Troubleshooting => fl!("app-settings-tabs-troubleshooting"),
+                };
+                let category = match tab {
+                    Tab::Appearance | Tab::Features | Tab::Behavior | Tab::Language => fl!("settings-sidebar-label-display"),
+                    Tab::Profile | Tab::Social | Tab::Privacy => fl!("settings-sidebar-label-account"),
+                    Tab::Sandboxing | Tab::JavaMemory | Tab::Window | Tab::LaunchHooks | Tab::Syncing => {
+                        fl!("app-settings-sidebar-label-instance-defaults")
+                    }
+                    Tab::Resources | Tab::Troubleshooting => fl!("app-settings-sidebar-label-system"),
+                };
+                let tab_entry = ModalTab::new(name, icon, category);
+                if *tab == Tab::Sandboxing { tab_entry.badge(fl!("badge-beta")) } else { tab_entry }
             })
             .collect();
         let weak = cx.entity().downgrade();
@@ -1663,7 +1818,7 @@ impl Render for SettingsModal {
                     .child(format!("Monolith {}", env!("CARGO_PKG_VERSION")))
                     .child(std::env::consts::OS.chars().next().map(|c| c.to_uppercase().collect::<String>() + &std::env::consts::OS[1..]).unwrap_or_default()),
             );
-        TabbedModal::new("Settings", tabs, self.tab)
+        TabbedModal::new(fl!("label-settings"), tabs, self.tab)
             .on_select(move |index, _, cx| {
                 let _ = weak.update(cx, |this, cx| {
                     this.tab = index;
@@ -1716,13 +1871,13 @@ impl Render for JavaDetectionModal {
             .bg(t.surface_4)
             .font_weight(FontWeight::SEMIBOLD)
             .text_color(t.contrast)
-            .child(div().w(px(120.)).child("Version"))
-            .child(div().flex_1().child("Path"))
-            .child(div().w(px(100.)).child("Actions"));
+            .child(div().w(px(120.)).child(fl!("app-java-detection-columns-version")))
+            .child(div().flex_1().child(fl!("app-java-detection-columns-path")))
+            .child(div().w(px(100.)).child(fl!("app-java-detection-columns-actions")));
         let rows: Vec<AnyElement> = match &self.found {
-            None => vec![div().p(px(16.)).text_color(t.secondary).child("Loading...").into_any_element()],
+            None => vec![div().p(px(16.)).text_color(t.secondary).child(fl!("label-loading")).into_any_element()],
             Some(found) if found.is_empty() => {
-                vec![div().p(px(16.)).text_color(t.secondary).child("No Java installations found.").into_any_element()]
+                vec![div().p(px(16.)).text_color(t.secondary).child(fl!("app-java-detection-no-installations-found")).into_any_element()]
             }
             Some(found) => found
                 .iter()
@@ -1744,7 +1899,7 @@ impl Render for JavaDetectionModal {
                         .child(
                             div().w(px(100.)).child(
                                 Button::new(("select-jre", i))
-                                    .label(if selected { "Selected" } else { "Select" })
+                                    .label(if selected { fl!("app-java-detection-selected") } else { fl!("app-java-detection-select") })
                                     .icon(if selected { "check" } else { "plus" })
                                     .disabled(selected)
                                     .on_click(move |_, _, cx| {
@@ -1758,7 +1913,7 @@ impl Render for JavaDetectionModal {
                 })
                 .collect(),
         };
-        ModalFrame::new("Select Java installation").width(px(720.)).child(
+        ModalFrame::new(fl!("app-java-detection-title")).width(px(720.)).child(
             div()
                 .flex()
                 .flex_col()
@@ -1779,7 +1934,7 @@ impl Render for JavaDetectionModal {
                     div()
                         .flex()
                         .justify_end()
-                        .child(Button::new("cancel-detect").label("Cancel").icon("x").on_click(|_, _, cx| close_modal(cx))),
+                        .child(Button::new("cancel-detect").label(fl!("app-java-detection-cancel")).icon("x").on_click(|_, _, cx| close_modal(cx))),
                 ),
         )
     }
@@ -1802,27 +1957,27 @@ impl Render for DisableSandboxModal {
                 .child(div().text_color(t.secondary).child(desc.to_string()))
         };
         let settings = self.settings.clone();
-        ModalFrame::new("Disable the sandbox?").width(px(544.)).child(
+        ModalFrame::new(fl!("app-settings-sandbox-disable-header")).width(px(544.)).child(
             div()
                 .flex()
                 .flex_col()
                 .gap(px(16.))
                 .child(div().line_height(px(24.)).text_color(t.base).child(
-                    "If someone online or a mod asks you to disable the sandbox, they may be trying to gain access to your personal data. Before disabling it, confirm that you understand the risks below.",
+                    fl!("app-settings-sandbox-disable-description"),
                 ))
-                .child(div().font_weight(FontWeight::SEMIBOLD).text_color(t.contrast).child("A malicious mod could:"))
-                .child(risk("Read, change, or delete your files", "Your documents, photos, and other files could be stolen or erased."))
-                .child(risk("Steal your passwords and logins", "Your Discord, browser passwords, and banking credentials could be stolen."))
-                .child(risk("Take over your Minecraft account", "Someone could gain access to your account, impersonate you, or lock you out."))
+                .child(div().font_weight(FontWeight::SEMIBOLD).text_color(t.contrast).child(fl!("app-settings-sandbox-disable-risks-title")))
+                .child(risk(&fl!("app-settings-sandbox-disable-risk-files-title"), &fl!("app-settings-sandbox-disable-risk-files-description")))
+                .child(risk(&fl!("app-settings-sandbox-disable-risk-passwords-title"), &fl!("app-settings-sandbox-disable-risk-passwords-description")))
+                .child(risk(&fl!("app-settings-sandbox-disable-risk-account-title"), &fl!("app-settings-sandbox-disable-risk-account-description")))
                 .child(
                     div()
                         .flex()
                         .justify_end()
                         .gap(px(8.))
-                        .child(Button::new("keep-sandbox").label("Cancel").icon("x").on_click(|_, _, cx| close_modal(cx)))
+                        .child(Button::new("keep-sandbox").label(fl!("app-java-detection-cancel")).icon("x").on_click(|_, _, cx| close_modal(cx)))
                         .child(
                             Button::new("disable-sandbox")
-                                .label("Disable sandbox")
+                                .label(fl!("app-settings-sandbox-disable-confirm"))
                                 .icon("shield")
                                 .kind(ButtonKind::Colored(ButtonColor::Red))
                                 .on_click(move |_, _, cx| {
@@ -1843,21 +1998,21 @@ struct ClearCacheModal;
 impl Render for ClearCacheModal {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = cx.theme().clone();
-        ModalFrame::new("Clear the app cache?").width(px(544.)).child(
+        ModalFrame::new(fl!("app-settings-troubleshooting-clear-cache-confirm-title")).width(px(544.)).child(
             div()
                 .flex()
                 .flex_col()
                 .gap(px(24.))
-                .child(div().text_color(t.base).child("The app may load more slowly until the cache is rebuilt."))
+                .child(div().text_color(t.base).child(fl!("app-settings-resource-management-app-cache-confirm-description")))
                 .child(
                     div()
                         .flex()
                         .justify_end()
                         .gap(px(8.))
-                        .child(Button::new("cancel-clear").label("Cancel").icon("x").on_click(|_, _, cx| close_modal(cx)))
+                        .child(Button::new("cancel-clear").label(fl!("app-java-detection-cancel")).icon("x").on_click(|_, _, cx| close_modal(cx)))
                         .child(
                             Button::new("confirm-clear")
-                                .label("Clear cache")
+                                .label(fl!("app-settings-troubleshooting-clear-cache"))
                                 .icon("trash")
                                 .kind(ButtonKind::Colored(ButtonColor::Red))
                                 .on_click(|_, _, cx| {
