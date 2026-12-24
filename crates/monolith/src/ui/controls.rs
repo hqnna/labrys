@@ -1,7 +1,7 @@
-//! Toggle, Checkbox, ProgressBar, and Chip from `@modrinth/ui`.
+//! Toggle, Checkbox, and ProgressBar from `@modrinth/ui`.
 
 use gpui::{
-    App, ClickEvent, ElementId, FontWeight, InteractiveElement, IntoElement, ParentElement,
+    App, ClickEvent, ElementId, InteractiveElement, IntoElement, ParentElement,
     RenderOnce, SharedString, StatefulInteractiveElement, Styled, Window, div, px, relative,
 };
 
@@ -161,44 +161,6 @@ impl RenderOnce for ProgressBar {
             .bg(t.brand_highlight)
             .overflow_hidden()
             .child(div().h_full().w(relative(self.fraction)).rounded_full().bg(t.brand))
-    }
-}
-
-/// A 28px bordered chip (`Chip.vue`), used for tags and filters.
-#[derive(IntoElement)]
-pub struct Chip {
-    label: SharedString,
-    icon: Option<SharedString>,
-}
-
-impl Chip {
-    pub fn new(label: impl Into<SharedString>) -> Self {
-        Self { label: label.into(), icon: None }
-    }
-
-    pub fn icon(mut self, icon: &str) -> Self {
-        self.icon = Some(icon.to_string().into());
-        self
-    }
-}
-
-impl RenderOnce for Chip {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let t = cx.theme();
-        div()
-            .flex()
-            .items_center()
-            .gap(px(6.))
-            .h(px(28.))
-            .px(px(8.))
-            .rounded(px(8.))
-            .border_1()
-            .border_color(t.surface_5)
-            .text_size(px(14.))
-            .font_weight(FontWeight::SEMIBOLD)
-            .text_color(t.base)
-            .when_some(self.icon, |el, icon| el.child(icon_sized(&icon, px(16.), t.secondary)))
-            .child(self.label)
     }
 }
 

@@ -32,3 +32,6 @@ features = ["io-util", "macros", "net", "rt-multi-thread"]
 [features]
 default = []
 srv = ["hickory-resolver"]
+
+[lints]
+workspace = true

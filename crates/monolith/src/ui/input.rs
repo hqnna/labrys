@@ -345,17 +345,6 @@ impl TextInput {
             .unwrap_or(self.content.len())
     }
 
-    fn reset(&mut self, window: &Window, cx: &mut Context<Self>) {
-        self.content = "".into();
-        self.selected_range = 0..0;
-        self.selection_reversed = false;
-        self.marked_range = None;
-        self.last_layout = None;
-        self.last_bounds = None;
-        self.is_selecting = false;
-        window.notify_text_input_changed(&self.focus_handle);
-        cx.notify();
-    }
 }
 
 impl EntityInputHandler for TextInput {
@@ -759,8 +748,6 @@ impl Focusable for TextInput {
 pub enum InputAppearance {
     #[default]
     Surface,
-    /// `button` appearance: no border, `button-bg` fill.
-    Button,
     /// `!bg-transparent`: the bordered frame without a fill.
     Transparent,
 }
@@ -867,7 +854,6 @@ impl RenderOnce for InputFrame {
             });
         frame = match self.appearance {
             InputAppearance::Surface => frame.border_color(t.surface_5).bg(t.surface_4),
-            InputAppearance::Button => frame.border_color(gpui::transparent_black()).bg(t.surface_4),
             InputAppearance::Transparent => frame.border_color(t.surface_5),
         };
         frame = match self.width {

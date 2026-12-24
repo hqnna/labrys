@@ -20,7 +20,6 @@ pub struct Dropdown {
     selected: Option<usize>,
     placeholder: SharedString,
     width: Option<Pixels>,
-    icon: Option<SharedString>,
     on_select: Option<Rc<dyn Fn(usize, &mut Window, &mut App)>>,
 }
 
@@ -32,7 +31,6 @@ impl Dropdown {
             selected,
             placeholder: "Select an option".into(),
             width: None,
-            icon: None,
             on_select: None,
         }
     }
@@ -44,11 +42,6 @@ impl Dropdown {
 
     pub fn width(mut self, width: Pixels) -> Self {
         self.width = Some(width);
-        self
-    }
-
-    pub fn icon(mut self, icon: &str) -> Self {
-        self.icon = Some(icon.to_string().into());
         self
     }
 
@@ -100,7 +93,6 @@ impl RenderOnce for Dropdown {
                     .items_center()
                     .gap(px(6.))
                     .min_w_0()
-                    .when_some(self.icon.clone(), |el, icon| el.child(icon_sized(&icon, px(20.), t.base)))
                     .child(label),
             )
             .child(icon_sized("chevron-left", px(20.), t.base).with_transformation(Transformation::rotate(

@@ -13,7 +13,6 @@ pub enum AdmonitionKind {
     Info,
     Warning,
     Critical,
-    Success,
 }
 
 #[derive(IntoElement)]
@@ -47,7 +46,6 @@ impl RenderOnce for Admonition {
             AdmonitionKind::Info => (t.blue, t.blue_bg, "info"),
             AdmonitionKind::Warning => (t.orange, t.orange_bg, "triangle-alert"),
             AdmonitionKind::Critical => (t.red, t.red_bg, "circle-alert"),
-            AdmonitionKind::Success => (t.green, t.green_bg, "check-circle"),
         };
         let has_body = !self.body.is_empty();
         div()

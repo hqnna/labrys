@@ -1,7 +1,7 @@
 //! Modals (`NewModal.vue`) and the overlay layer that also hosts popover menus.
 
 use gpui::{
-    AnyElement, AnyView, App, AppContext as _, ClickEvent, Context, Entity, EntityId, FontWeight, Global,
+    AnyElement, AnyView, App, AppContext as _, Context, Entity, EntityId, FontWeight, Global,
     InteractiveElement, IntoElement, KeyBinding, ParentElement, Pixels, Render, RenderOnce,
     SharedString, StatefulInteractiveElement, Styled, Window, actions, div, linear_color_stop,
     linear_gradient, prelude::FluentBuilder as _, px,
@@ -159,7 +159,6 @@ pub struct ModalFrame {
     flush_scroll: bool,
     closable: bool,
     title_element: Option<AnyElement>,
-    on_close: Option<Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>>,
 }
 
 impl ModalFrame {
@@ -176,7 +175,6 @@ impl ModalFrame {
             content: Vec::new(),
             actions: None,
             title_element: None,
-            on_close: None,
         }
     }
 
@@ -231,10 +229,6 @@ impl ModalFrame {
         self
     }
 
-    pub fn on_close(mut self, f: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self {
-        self.on_close = Some(Box::new(f));
-        self
-    }
 }
 
 impl ParentElement for ModalFrame {
@@ -247,7 +241,6 @@ impl RenderOnce for ModalFrame {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let t = cx.theme();
         let max_h = window.viewport_size().height - px(96.);
-        let on_close = self.on_close;
         let stage = self.stage;
         let has_actions = self.actions.is_some();
         let has_title_element = self.title_element.is_some();
@@ -292,12 +285,7 @@ impl RenderOnce for ModalFrame {
                             .child(self.title),
                     ))
                     .when(self.closable, |el| {
-                        el.child(Button::icon_button("modal-close", "x", "Close").on_click(
-                            move |event, window, cx| match &on_close {
-                                Some(f) => f(event, window, cx),
-                                None => close_modal(cx),
-                            },
-                        ))
+                        el.child(Button::icon_button("modal-close", "x", "Close").on_click(|_, _, cx| close_modal(cx)))
                     }),
             )
             .map(|el| {

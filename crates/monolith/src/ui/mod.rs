@@ -174,14 +174,6 @@ pub fn spinner(id: impl Into<gpui::ElementId>, size: Pixels, color: Hsla) -> imp
     )
 }
 
-pub fn h_flex() -> Div {
-    div().flex().flex_row().items_center()
-}
-
-pub fn v_flex() -> Div {
-    div().flex().flex_col()
-}
-
 /// `text-2xl font-semibold text-contrast`, the section heading used across pages.
 pub fn heading(text: impl Into<gpui::SharedString>, cx: &App) -> Div {
     div()
@@ -190,11 +182,6 @@ pub fn heading(text: impl Into<gpui::SharedString>, cx: &App) -> Div {
         .font_weight(FontWeight::SEMIBOLD)
         .text_color(cx.theme().contrast)
         .child(text.into())
-}
-
-/// A 1px horizontal rule in `surface-5`.
-pub fn divider(cx: &App) -> Div {
-    div().h(px(1.)).w_full().bg(cx.theme().surface_5)
 }
 
 /// The Tailwind `text-*` sizes with their default line heights.
@@ -220,19 +207,6 @@ pub trait TextSize: Styled + Sized {
 }
 
 impl<T: Styled> TextSize for T {}
-
-/// Formats seconds as the app's playtime strings ("3 hours", "12 minutes").
-pub fn format_playtime(seconds: u64) -> String {
-    let hours = seconds / 3600;
-    let minutes = (seconds % 3600) / 60;
-    if hours > 0 {
-        format!("{hours} hour{}", if hours == 1 { "" } else { "s" })
-    } else if minutes > 0 {
-        format!("{minutes} minute{}", if minutes == 1 { "" } else { "s" })
-    } else {
-        "Less than a minute".into()
-    }
-}
 
 /// Formats a past time relative to now ("2 hours ago", "yesterday").
 pub fn time_ago(time: chrono::DateTime<chrono::Utc>) -> String {

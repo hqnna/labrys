@@ -123,10 +123,6 @@ impl Combobox {
         cx.notify();
     }
 
-    pub fn selected(&self) -> Option<&SharedString> {
-        self.selected.as_ref()
-    }
-
     pub fn set_no_options(&mut self, text: impl Into<SharedString>, cx: &mut Context<Self>) {
         self.no_options = text.into();
         cx.notify();
@@ -136,9 +132,6 @@ impl Combobox {
         self.footer = Some(Rc::new(footer));
     }
 
-    pub fn is_open(&self) -> bool {
-        self.open
-    }
 
     pub fn focus_search(&self, window: &mut Window, cx: &mut App) {
         let handle = self.search.read(cx).focus_handle(cx);

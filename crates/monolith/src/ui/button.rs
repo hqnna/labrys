@@ -2,7 +2,7 @@
 
 use gpui::{
     AnyElement, App, BoxShadow, ClickEvent, ElementId, FontWeight, Hsla, InteractiveElement,
-    IntoElement, ParentElement, Pixels, RenderOnce, SharedString, StatefulInteractiveElement,
+    IntoElement, ParentElement, RenderOnce, SharedString, StatefulInteractiveElement,
     Styled, Window, div, prelude::FluentBuilder as _, px,
 };
 
@@ -17,7 +17,6 @@ pub enum ButtonColor {
     Orange,
     Green,
     Blue,
-    Purple,
 }
 
 impl ButtonColor {
@@ -28,7 +27,6 @@ impl ButtonColor {
             Self::Orange => t.orange,
             Self::Green => t.green,
             Self::Blue => t.blue,
-            Self::Purple => t.purple,
         }
     }
 
@@ -45,7 +43,6 @@ pub enum ButtonKind {
     #[default]
     Base,
     Colored(ButtonColor),
-    ColoredText(ButtonColor),
     Outlined(Option<ButtonColor>),
     Quiet(Option<ButtonColor>),
     /// Quiet at rest; fills with the color on hover (`interaction="filled"`).
@@ -91,7 +88,6 @@ pub struct Button {
     disabled: bool,
     full_width: bool,
     tooltip: Option<SharedString>,
-    icon_size: Option<Pixels>,
     on_click: Option<ClickHandler>,
     custom: Option<AnyElement>,
 }
@@ -111,7 +107,6 @@ impl Button {
             disabled: false,
             full_width: false,
             tooltip: None,
-            icon_size: None,
             on_click: None,
             custom: None,
         }
@@ -134,11 +129,6 @@ impl Button {
 
     pub fn trailing_icon(mut self, icon: &str) -> Self {
         self.trailing_icon = Some(icon.to_string().into());
-        self
-    }
-
-    pub fn icon_size(mut self, size: Pixels) -> Self {
-        self.icon_size = Some(size);
         self
     }
 
@@ -200,14 +190,13 @@ impl RenderOnce for Button {
     fn render(self, _window: &mut Window, cx: &mut App) -> impl IntoElement {
         let t = cx.theme().clone();
         let (height, pad_x, gap, radius, text_size, icon_px) = self.size.metrics();
-        let icon_px = self.icon_size.unwrap_or(px(icon_px));
+        let icon_px = px(icon_px);
         let icon_only = self.label.is_none();
 
         // Background, text, icon colors and whether hover fills with a color.
         let (bg, fg, icon_fg) = match self.kind {
             ButtonKind::Base => (Some(t.surface_4), t.contrast, t.base),
             ButtonKind::Colored(c) => (Some(c.fill(&t)), t.accent_contrast, t.accent_contrast),
-            ButtonKind::ColoredText(c) => (Some(t.surface_4), c.fill(&t), c.fill(&t)),
             ButtonKind::Outlined(c) => (
                 None,
                 c.map_or(t.contrast, |c| c.fill(&t)),
@@ -233,7 +222,7 @@ impl RenderOnce for Button {
             _ => t.hover(icon_fg),
         };
         let shadows = match self.kind {
-            ButtonKind::Base | ButtonKind::ColoredText(_) => vec![
+            ButtonKind::Base => vec![
                 ring(t.surface_5, true),
                 BoxShadow::new(px(0.), px(1.), gpui::hsla(0., 0., 0., 0.12)).blur_radius(px(1.)),
             ],

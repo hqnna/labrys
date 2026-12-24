@@ -94,10 +94,6 @@ impl Slider {
         self
     }
 
-    pub fn value(&self) -> i64 {
-        self.value
-    }
-
     /// Updates the value from outside without emitting `Changed`.
     pub fn set_value(&mut self, value: i64, cx: &mut Context<Self>) {
         self.value = self.normalize(value);

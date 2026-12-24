@@ -158,10 +158,6 @@ impl TextArea {
         cx.notify();
     }
 
-    pub fn focus(&self, window: &mut Window, cx: &mut App) {
-        window.focus(&self.focus_handle, cx);
-    }
-
     fn reindex(&mut self) {
         self.line_starts = std::iter::once(0)
             .chain(self.content.match_indices('\n').map(|(i, _)| i + 1))
