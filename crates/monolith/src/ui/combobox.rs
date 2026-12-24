@@ -58,6 +58,7 @@ pub struct Combobox {
     focus: FocusHandle,
     bounds: Option<Bounds<Pixels>>,
     footer: Option<Footer>,
+    scroll: gpui::ScrollHandle,
     _subscription: Subscription,
 }
 
@@ -100,6 +101,7 @@ impl Combobox {
             focus: cx.focus_handle(),
             bounds: None,
             footer: None,
+            scroll: gpui::ScrollHandle::new(),
             _subscription: subscription,
         }
     }
@@ -288,9 +290,10 @@ impl Combobox {
         let options = self.visible_options(cx);
         let selected = self.selected.clone();
         let footer = self.footer.as_ref().map(|f| f(window, cx));
-        // GPUI clips to a rectangle, so the edge options round their own corners to the list's
-        // inner radius (14 - 1px border).
-        let last = if footer.is_some() { usize::MAX } else { options.len().saturating_sub(1) };
+        // Rows take the list's inner radius (14 - 1px border); a footer squares the bottom.
+        let count = options.len();
+        let bottom_radius = if footer.is_some() { px(0.) } else { px(13.) };
+        let scroll = self.scroll.clone();
         let rows: Vec<AnyElement> = options
             .into_iter()
             .enumerate()
@@ -301,6 +304,8 @@ impl Combobox {
                 div()
                     .id(("combo-option", i))
                     .group(group.clone())
+                    .relative()
+                    .overflow_hidden()
                     .flex()
                     .items_center()
                     .gap(px(10.))
@@ -310,10 +315,15 @@ impl Combobox {
                     .line_height(px(20.))
                     .font_weight(FontWeight::SEMIBOLD)
                     .cursor_pointer()
-                    .when(i == 0, |el| el.rounded_t(px(13.)))
-                    .when(i == last, |el| el.rounded_b(px(13.)))
-                    .when(chosen, |el| el.bg(t.green_highlight).text_color(t.green))
-                    .when(!chosen, |el| el.text_color(t.base).hover(|s| s.bg(brightness(t.surface_4, 1.15))))
+                    .text_color(if chosen { t.green } else { t.base })
+                    .child({
+                        let row_bg = super::list_row_bg(&scroll, i, count, px(13.), bottom_radius);
+                        if chosen {
+                            row_bg.bg(t.green_highlight)
+                        } else {
+                            row_bg.group_hover(group.clone(), |s| s.bg(brightness(t.surface_4, 1.15)))
+                        }
+                    })
                     .on_click(cx.listener(move |this, _, _, cx| this.choose(value.clone(), cx)))
                     .when_some(option.image.clone(), |el, src| {
                         el.child(img(src).size(px(20.)).rounded(px(4.)).flex_none())
@@ -376,6 +386,7 @@ impl Combobox {
                                     .id("combobox-options")
                                     .max_h(px(300.))
                                     .overflow_y_scroll()
+                                    .track_scroll(&self.scroll)
                                     .when(empty, |el| {
                                         el.child(
                                             div()

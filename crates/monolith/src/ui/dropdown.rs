@@ -110,7 +110,11 @@ impl RenderOnce for Dropdown {
         let selected = self.selected;
         let on_select = self.on_select.clone();
         let close = open.clone();
-        let last = self.options.len().saturating_sub(1);
+        let count = self.options.len();
+        let scroll = window
+            .use_keyed_state(ElementId::from((self.id.clone(), "scroll")), cx, |_, _| gpui::ScrollHandle::new())
+            .read(cx)
+            .clone();
         div().relative().flex_none().child(trigger).when(is_open, |el| {
             el.child(
                 div().absolute().top(px(44.)).left_0().child(deferred(
@@ -127,6 +131,7 @@ impl RenderOnce for Dropdown {
                             .w(width)
                             .max_h(px(300.))
                             .overflow_y_scroll()
+                            .track_scroll(&scroll)
                             .rounded(px(14.))
                             .border_1()
                             .border_color(t.surface_5)
@@ -140,8 +145,13 @@ impl RenderOnce for Dropdown {
                                 let chosen = selected == Some(i);
                                 let on_select = on_select.clone();
                                 let open = open.clone();
+                                let group: SharedString = format!("dropdown-option-{i}").into();
+                                let row_bg = super::list_row_bg(&scroll, i, count, px(13.), px(13.));
                                 div()
                                     .id(("option", i))
+                                    .group(group.clone())
+                                    .relative()
+                                    .overflow_hidden()
                                     .flex()
                                     .items_center()
                                     .gap(px(10.))
@@ -149,11 +159,11 @@ impl RenderOnce for Dropdown {
                                     .py(px(12.))
                                     .font_weight(FontWeight::SEMIBOLD)
                                     .cursor_pointer()
-                                    .when(i == 0, |el| el.rounded_t(px(13.)))
-                                    .when(i == last, |el| el.rounded_b(px(13.)))
-                                    .when(chosen, |el| el.bg(t.green_highlight).text_color(t.green))
-                                    .when(!chosen, |el| {
-                                        el.text_color(t.contrast).hover(|s| s.bg(crate::theme::brightness(t.surface_4, 1.15)))
+                                    .text_color(if chosen { t.green } else { t.contrast })
+                                    .child(if chosen {
+                                        row_bg.bg(t.green_highlight)
+                                    } else {
+                                        row_bg.group_hover(group, |s| s.bg(crate::theme::brightness(t.surface_4, 1.15)))
                                     })
                                     .on_click(move |_, window, cx| {
                                         open.update(cx, |open, cx| {

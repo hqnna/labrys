@@ -87,6 +87,30 @@ pub fn init(cx: &mut App) {
     combobox::init(cx);
 }
 
+/// The hover or selected background of row `index` in a rounded list that scrolls (dropdowns,
+/// comboboxes). GPUI clips to rectangles only, so the row (which must be `relative` and
+/// `overflow_hidden`) clips a rounded rectangle the size of the visible list instead: wherever the
+/// row passes under a corner, its background takes that corner's curve, like the browser's rounded
+/// clip. Before the list's first layout it falls back to rounding the first and last rows.
+pub fn list_row_bg(scroll: &gpui::ScrollHandle, index: usize, count: usize, top: Pixels, bottom: Pixels) -> Div {
+    let viewport = scroll.bounds();
+    match scroll.bounds_for_item(index) {
+        Some(item) if viewport.size.height > px(0.) => div()
+            .absolute()
+            .left_0()
+            .right_0()
+            .top(viewport.top() - (item.top() + scroll.offset().y))
+            .h(viewport.size.height)
+            .rounded_t(top)
+            .rounded_b(bottom),
+        _ => div()
+            .absolute()
+            .inset_0()
+            .when(index == 0, |el| el.rounded_t(top))
+            .when(index + 1 == count, |el| el.rounded_b(bottom)),
+    }
+}
+
 /// GPUI clips `overflow_hidden` children to a rectangle, never to rounded corners. Add this as the
 /// last child of a rounded `overflow_hidden` container whose content scrolls under its corners: it
 /// repaints what lies outside the curve (the solid `backdrop` behind the container, then the
