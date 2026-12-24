@@ -15,7 +15,7 @@ use crate::theme::{ActiveTheme as _, Theme};
 use crate::ui::{
     Button, ButtonColor, ButtonKind, ButtonSize, InputFrame, MenuItem, Pagination, TagItem, TooltipExt as _,
     compact_number, format_loader, format_versions_for_display, icon_sized, loader_icon, open_menu,
-    platform_color, relative_time, thousands,
+    platform_color, relative_time,
 };
 
 const PAGE_SIZE: usize = 20;

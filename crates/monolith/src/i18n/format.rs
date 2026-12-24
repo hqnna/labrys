@@ -94,11 +94,11 @@ impl Formatters {
         }
     }
 
-    fn format_compact(&self, n: f64) -> String {
-        if n.abs() < 10_000. {
+    fn format_compact(&self, n: f64, short: bool) -> String {
+        if n.abs() < if short { 1_000. } else { 10_000. } {
             return self.format_decimal(n, 0, 3);
         }
-        let digits = if n.abs() < 1_000_000. { 1 } else { 2 };
+        let digits = if short || n.abs() < 1_000_000. { 1 } else { 2 };
         let formatter = self
             .compact
             .get_or_init(|| CompactDecimalFormatter::try_new_short((&self.icu).into(), Default::default()).ok());
@@ -197,7 +197,12 @@ pub fn format_number(n: impl Into<f64>) -> String {
 
 /// `useCompactNumber().formatCompactNumber`: plain below 10,000, then "12.3K" / "1.23M".
 pub fn format_compact(n: impl Into<f64>) -> String {
-    current().format_compact(n.into())
+    current().format_compact(n.into(), false)
+}
+
+/// `Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 })`: "268.8M", "44K".
+pub fn format_compact_short(n: impl Into<f64>) -> String {
+    current().format_compact(n.into(), true)
 }
 
 /// `useFormatDateTime(options)(date)`.

@@ -219,21 +219,6 @@ pub fn time_ago(time: chrono::DateTime<chrono::Utc>) -> String {
     crate::i18n::relative_time(time.min(chrono::Utc::now()), false)
 }
 
-/// Formats a count like Modrinth's compact numbers ("1.2M", "34.5k").
-pub fn format_number(n: u64) -> String {
-    match n {
-        0..1_000 => n.to_string(),
-        1_000..1_000_000 => trim_decimal(n as f64 / 1_000., "k"),
-        1_000_000..1_000_000_000 => trim_decimal(n as f64 / 1_000_000., "M"),
-        _ => trim_decimal(n as f64 / 1_000_000_000., "B"),
-    }
-}
-
-fn trim_decimal(value: f64, suffix: &str) -> String {
-    let s = format!("{value:.1}");
-    format!("{}{suffix}", s.trim_end_matches(".0"))
-}
-
 /// Capitalizes loader names the way the app shows them ("NeoForge", "Fabric").
 pub fn loader_label(loader: &str) -> String {
     match loader.to_ascii_lowercase().as_str() {

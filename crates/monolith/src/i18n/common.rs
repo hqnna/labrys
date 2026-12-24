@@ -14,20 +14,6 @@ fn key(project_type: &str) -> &'static str {
     }
 }
 
-/// `getProjectTypeCategoryMessage`: "Resource Packs".
-pub fn project_type_category(project_type: &str) -> String {
-    match key(project_type) {
-        "datapack" => fl!("project-type-datapack-category"),
-        "mod" => fl!("project-type-mod-category"),
-        "modpack" => fl!("project-type-modpack-category"),
-        "plugin" => fl!("project-type-plugin-category"),
-        "resourcepack" => fl!("project-type-resourcepack-category"),
-        "shader" => fl!("project-type-shader-category"),
-        "server" => fl!("project-type-server-category"),
-        _ => fl!("project-type-project-category"),
-    }
-}
-
 /// `getProjectTypeTitleMessage`: "Resource Pack" / "Resource Packs".
 pub fn project_type_title(project_type: &str, count: impl Into<f64>) -> String {
     let count = count.into();

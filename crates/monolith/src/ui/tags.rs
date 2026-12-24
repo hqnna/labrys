@@ -455,46 +455,18 @@ pub fn format_versions_for_display(game_versions: &[String], all: &[GameVersionT
     output
 }
 
-fn group_thousands(n: u64) -> String {
-    let s = n.to_string();
-    let mut out = String::new();
-    for (i, c) in s.chars().enumerate() {
-        if i > 0 && (s.len() - i) % 3 == 0 {
-            out.push(',');
-        }
-        out.push(c);
-    }
-    out
-}
-
-fn compact(n: u64, digits: usize) -> String {
-    let (value, suffix) = match n {
-        0..1_000 => return n.to_string(),
-        1_000..1_000_000 => (n as f64 / 1e3, "K"),
-        1_000_000..1_000_000_000 => (n as f64 / 1e6, "M"),
-        _ => (n as f64 / 1e9, "B"),
-    };
-    let s = format!("{value:.digits$}");
-    let s = if s.contains('.') { s.trim_end_matches('0').trim_end_matches('.').to_string() } else { s };
-    format!("{s}{suffix}")
-}
-
 /// `useCompactNumber`: full numbers under 10,000, then "38.9K" and "306.38M".
 pub fn compact_number(n: u64) -> String {
-    match n {
-        0..10_000 => group_thousands(n),
-        10_000..1_000_000 => compact(n, 1),
-        _ => compact(n, 2),
-    }
+    crate::i18n::format_compact(n as f64)
 }
 
 /// `Intl.NumberFormat` compact notation (one fraction digit): "268.8M", "44K".
 pub fn compact_number_short(n: u64) -> String {
-    compact(n, 1)
+    crate::i18n::format_compact_short(n as f64)
 }
 
 pub fn thousands(n: u64) -> String {
-    group_thousands(n)
+    crate::i18n::format_number(n as f64)
 }
 
 /// `formatRelativeTime` with `numeric: 'auto'`; `short` gives the narrow style ("15d ago").

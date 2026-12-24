@@ -12,7 +12,7 @@ use theseus::worlds::{ProtocolVersion, ServerPackStatus, ServerStatus, Singlepla
 use crate::theme::ActiveTheme as _;
 use crate::ui::{
     Avatar, AvatarSource, Button, ButtonColor, ButtonKind, ButtonSize, Checkbox, Dropdown, InputEvent,
-    InputFrame, MenuItem, ModalFrame, TabsStyle, TextInput, TextSize as _, TooltipExt as _, close_modal, format_number,
+    InputFrame, MenuItem, ModalFrame, TabsStyle, TextInput, TextSize as _, TooltipExt as _, close_modal,
     icon_sized, open_menu, open_modal, spinner, time_ago,
 };
 
