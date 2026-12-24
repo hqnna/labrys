@@ -182,7 +182,8 @@ impl Presence {
 /// An element-local [`Presence`] that follows `shown`, for components whose open state
 /// lives elsewhere: render the panel while `shown || !presence.settled(..)`.
 pub fn track(id: impl Into<ElementId>, shown: bool, duration: Duration, window: &mut Window, cx: &mut App) -> Presence {
-    let state = window.use_keyed_state(id.into(), cx, |_, _| Presence::hidden());
+    // Mounting doesn't animate: the transition starts from the first value seen.
+    let state = window.use_keyed_state(id.into(), cx, move |_, _| if shown { Presence::shown() } else { Presence::hidden() });
     state.update(cx, |presence, _| presence.set(shown, duration, Duration::ZERO));
     *state.read(cx)
 }
@@ -256,6 +257,12 @@ pub fn reduce_motion() -> bool {
 
 pub fn sync(cx: &App) {
     REDUCE_MOTION.set(cx.reduce_motion());
+}
+
+/// Mixes two colors in sRGB, the way CSS transitions colors.
+pub fn mix(from: gpui::Hsla, to: gpui::Hsla, t: f32) -> gpui::Hsla {
+    let (a, b) = (gpui::Rgba::from(from), gpui::Rgba::from(to));
+    gpui::Rgba { r: lerp(a.r, b.r, t), g: lerp(a.g, b.g, t), b: lerp(a.b, b.b, t), a: lerp(a.a, b.a, t) }.into()
 }
 
 /// Linear interpolation.

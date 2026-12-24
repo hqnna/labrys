@@ -36,10 +36,18 @@ impl Toggle {
 }
 
 impl RenderOnce for Toggle {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        // The track's colors and the knob's slide and color: `duration-200`, Tailwind's default easing.
+        let duration = std::time::Duration::from_millis(200);
+        let presence = super::anim::track((self.id.clone(), "slide"), self.on, duration, window, cx);
+        presence.tick(duration, std::time::Duration::ZERO, window);
+        let v = presence.eased(duration, std::time::Duration::ZERO, super::anim::tw_ease);
         let t = cx.theme();
+        let group: SharedString = format!("toggle-{:?}", self.id).into();
+        let disabled = self.disabled;
         let mut el = div()
             .id(self.id)
+            .group(group.clone())
             .flex_none()
             .flex()
             .items_center()
@@ -49,9 +57,20 @@ impl RenderOnce for Toggle {
             .rounded_full()
             .border_1()
             .border_color(t.surface_5)
-            .bg(if self.on { t.brand } else { t.surface_4 })
-            .when(self.on, |el| el.justify_end())
-            .child(div().size(px(16.)).rounded_full().bg(if self.on { t.accent_contrast } else { t.gray }));
+            .bg(super::anim::mix(t.surface_4, t.brand, v))
+            .child(
+                div()
+                    .id("knob")
+                    .relative()
+                    .left(px(24. * v))
+                    .size(px(16.))
+                    .rounded_full()
+                    .bg(super::anim::mix(t.gray, t.accent_contrast, v))
+                    .when(!disabled, |el| {
+                        el.group_hover(group.clone(), |s| s.size(px(18.)).m(px(-1.)))
+                            .group_active(group, |s| s.size(px(14.)).m(px(1.)))
+                    }),
+            );
         if self.disabled {
             el = el.opacity(0.5).cursor_not_allowed();
         } else {
