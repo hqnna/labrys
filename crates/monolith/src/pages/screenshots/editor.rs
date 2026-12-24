@@ -26,7 +26,7 @@ use theseus::instance::{InstanceScreenshot, ScreenshotEditSaveMode};
 use crate::theme::ActiveTheme as _;
 use crate::ui::{
     Button, ButtonColor, ButtonKind, InputEvent, MenuItem, Placement, SegmentedControl, TextInput, TextSize as _,
-    Tooltip, open_menu_at,
+    TooltipExt as _, open_menu_at,
 };
 
 const MIN_ZOOM: f32 = 0.25;
@@ -2394,7 +2394,7 @@ impl ImageEditor {
                     .size(px(36.))
                     .rounded(px(12.))
                     .cursor_pointer()
-                    .tooltip(Tooltip::text("Colour"))
+                    .tooltip_text("Colour")
                     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                     .on_click(cx.listener(|this, _, _, cx| this.toggle_picker(cx)))
                     .child(div().size_full().rounded(px(12.)).border_1().border_color(t.surface_5).bg(hsla_of(self.color, 1.)))

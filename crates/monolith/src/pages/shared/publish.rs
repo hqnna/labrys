@@ -40,6 +40,7 @@ fn kind(diff: &SharedInstanceUpdateDiff) -> Kind {
 }
 
 use crate::theme::ActiveTheme as _;
+use crate::ui::TooltipExt as _;
 use crate::ui::{Button, ButtonColor, ButtonKind, Checkbox, ModalFrame, Tabs, close_modal, icon_sized, open_modal};
 
 /// `STORAGE_LIMIT_BYTES`.
@@ -307,7 +308,7 @@ impl PublishModal {
                 .border_b_1()
                 .border_color(t.surface_4)
                 .when(blocked, |el| el.opacity(0.5))
-                .when(blocked && !is_dir, |el| el.tooltip(crate::ui::Tooltip::text("You're not allowed to push this file type.")))
+                .when(blocked && !is_dir, |el| el.tooltip_text("You're not allowed to push this file type."))
                 .when(!blocked || is_dir, |el| el.cursor_pointer().hover(|s| s.bg(t.surface_2_5)))
                 .on_click(cx.listener(move |this, _, _, cx| {
                     if is_dir {

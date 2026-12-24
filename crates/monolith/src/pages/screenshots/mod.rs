@@ -28,7 +28,7 @@ use crate::store::Store;
 use crate::theme::ActiveTheme as _;
 use crate::ui::{
     AvatarSource, Button, ButtonColor, ButtonKind, ButtonSize, InputEvent, InputFrame, MenuItem, TextInput,
-    TextSize as _, Tooltip, icon_sized, open_menu, open_modal,
+    TextSize as _, TooltipExt as _, icon_sized, open_menu, open_modal,
 };
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -1288,7 +1288,7 @@ impl ScreenshotsPage {
                     .pt(px(16.))
                     .flex()
                     .justify_center()
-                    .tooltip(Tooltip::text(format!("{} {}", if selected { "Deselect" } else { "Select" }, shot.file_name)))
+                    .tooltip_text(format!("{} {}", if selected { "Deselect" } else { "Select" }, shot.file_name))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         cx.stop_propagation();
                         this.toggle_selected(&s5, cx);

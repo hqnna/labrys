@@ -4,7 +4,7 @@ use std::collections::HashMap;
 
 use gpui::{
     AnyElement, Anchor, App, AppContext as _, ClipboardItem, Context, Entity, FontWeight, InteractiveElement,
-    IntoElement, MouseButton, ParentElement, Render, SharedString, StatefulInteractiveElement, Styled, Window,
+    IntoElement, MouseButton, ParentElement, Render, SharedString, Styled, Window,
     div, prelude::FluentBuilder as _, px,
 };
 use theseus::worlds::{ProtocolVersion, ServerPackStatus, ServerStatus, SingleplayerGameMode, World, WorldDetails};
@@ -12,7 +12,7 @@ use theseus::worlds::{ProtocolVersion, ServerPackStatus, ServerStatus, Singlepla
 use crate::theme::ActiveTheme as _;
 use crate::ui::{
     Avatar, AvatarSource, Button, ButtonColor, ButtonKind, ButtonSize, Checkbox, Dropdown, InputEvent,
-    InputFrame, MenuItem, ModalFrame, TabsStyle, TextInput, TextSize as _, Tooltip, close_modal, format_number,
+    InputFrame, MenuItem, ModalFrame, TabsStyle, TextInput, TextSize as _, TooltipExt as _, close_modal, format_number,
     icon_sized, open_menu, open_modal, spinner, time_ago,
 };
 
@@ -375,7 +375,7 @@ impl WorldsTab {
                 .child(
                     div()
                         .id(SharedString::from(format!("signal-{key}")))
-                        .tooltip(Tooltip::text(format!("{}ms", s.ping.unwrap_or(0))))
+                        .tooltip_text(format!("{}ms", s.ping.unwrap_or(0)))
                         .child(icon_sized("signal", px(20.), t.green)),
                 )
                 .child(format!(

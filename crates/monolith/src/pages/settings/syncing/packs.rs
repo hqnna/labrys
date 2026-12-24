@@ -17,7 +17,7 @@ use super::SyncingSettings;
 use crate::theme::ActiveTheme as _;
 use crate::ui::{
     Admonition, AdmonitionKind, Avatar, AvatarSource, Button, ButtonColor, ButtonKind, ButtonSize, Checkbox,
-    InputEvent, InputFrame, MenuItem, ModalFrame, TabsStyle, TextInput, Toggle, Tooltip, close_modal, icon_sized,
+    InputEvent, InputFrame, MenuItem, ModalFrame, TabsStyle, TextInput, Toggle, TooltipExt as _, close_modal, icon_sized,
     open_menu, open_modal, spinner,
 };
 
@@ -679,7 +679,7 @@ impl SyncedPacksModal {
                 .border_1()
                 .border_color(t.blue)
                 .bg(t.blue_highlight)
-                .tooltip(Tooltip::text(label))
+                .tooltip_text(label)
                 .child(icon_sized("link-2", px(20.), t.blue))
         });
         let bounds: Rc<Cell<Bounds<Pixels>>> = Default::default();
@@ -742,7 +742,7 @@ impl SyncedPacksModal {
                     .child(
                         div()
                             .id(SharedString::from(format!("synced-pack-toggle-wrap-{id}")))
-                            .tooltip(Tooltip::text(if enabled { "Disable" } else { "Enable" }))
+                            .tooltip_text(if enabled { "Disable" } else { "Enable" })
                             .child(
                                 Toggle::new(SharedString::from(format!("synced-pack-toggle-{id}")), enabled)
                                     .disabled(busy)

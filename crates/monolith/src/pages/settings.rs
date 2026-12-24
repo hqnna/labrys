@@ -15,6 +15,7 @@ use theseus::prelude::{JavaVersion, SandboxMode, Settings, Theme as ThemeSetting
 use theseus::settings::StoreUsage;
 
 use crate::theme::{ActiveTheme as _, Theme};
+use crate::ui::TooltipExt as _;
 use crate::ui::{
     Admonition, AdmonitionKind, Button, ButtonColor, ButtonKind, ButtonSize, InputFrame, MenuItem,
     ModalFrame, ModalTab, Slider, SliderEvent, TabbedModal, TextInput, InputEvent, Toggle, close_modal,
@@ -676,7 +677,7 @@ impl SettingsModal {
         let toggle = div()
             .id(id)
             .child(self.toggle(id, on, !signed_in, set, cx))
-            .when(!signed_in, |el| el.tooltip(crate::ui::Tooltip::text("Sign into a Modrinth account to sync settings.")));
+            .when(!signed_in, |el| el.tooltip_text("Sign into a Modrinth account to sync settings."));
         setting_row(title, Some(desc), toggle, &t)
     }
 

@@ -13,7 +13,7 @@ use theseus::prelude::Version;
 use crate::theme::{ActiveTheme as _, Theme};
 use crate::ui::{
     Avatar, AvatarSource, Button, ButtonColor, ButtonKind, InputEvent, InputFrame, MarkdownDoc, MarkdownView,
-    ModalFrame, TextInput, Tooltip, capitalize, close_modal, icon_sized, open_modal, spinner,
+    ModalFrame, TextInput, TooltipExt as _, capitalize, close_modal, icon_sized, open_modal, spinner,
 };
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -244,7 +244,7 @@ impl ContentUpdaterModal {
                         .border_1()
                         .border_color(t.orange)
                         .bg(t.orange_bg)
-                        .tooltip(Tooltip::text("Incompatible"))
+                        .tooltip_text("Incompatible")
                         .child(icon_sized("circle-alert", px(16.), t.orange))
                         .into_any_element()
                 })

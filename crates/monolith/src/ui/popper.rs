@@ -1,15 +1,15 @@
 //! The app's floating tooltip panel (`floating/Tooltip.vue`): opens 300ms after hovering its
 //! trigger, centered above it with an 8px gap, shifted to stay 8px inside the window, with the
 //! rotated-square arrow pointing at the trigger. Use it for rich `#popper` content; plain text
-//! tooltips stay on `Tooltip::text`.
+//! tooltips use `TooltipExt::tooltip_text`.
 
 use std::rc::Rc;
 use std::time::Duration;
 
 use gpui::{
-    AnyElement, Anchor, App, Bounds, ElementId, FontWeight, InteractiveElement, IntoElement, ParentElement,
+    AnimationExt as _, AnyElement, Anchor, App, Bounds, ElementId, FontWeight, InteractiveElement, IntoElement, ParentElement,
     PathBuilder, Pixels, RenderOnce, StatefulInteractiveElement, Styled, Window, anchored, canvas, deferred, div,
-    point, prelude::FluentBuilder as _, px,
+    point, px,
 };
 
 use crate::theme::{ActiveTheme as _, Theme};
@@ -63,9 +63,8 @@ impl RenderOnce for Popper {
             let width_state = state.clone();
             deferred(
                 anchored().position(point(left, trigger.top() - OFFSET)).anchor(Anchor::BottomLeft).child(
-                    div()
+                    fade_in(panel_width.is_some(), div()
                         .relative()
-                        .when(panel_width.is_none(), |el| el.opacity(0.))
                         .rounded(px(8.))
                         .border_1()
                         .border_color(t.surface_5)
@@ -96,7 +95,7 @@ impl RenderOnce for Popper {
                             )
                             .absolute()
                             .inset_0(),
-                        ),
+                        )),
                 ),
             )
             .with_priority(2)
@@ -141,6 +140,21 @@ impl RenderOnce for Popper {
                 .inset_0(),
             )
             .children(panel)
+    }
+}
+
+/// `.tooltip-enter-active`: opacity 0.1s ease-out, once the panel has been measured and placed.
+fn fade_in(ready: bool, panel: gpui::Div) -> gpui::AnyElement {
+    if ready {
+        panel
+            .with_animation(
+                "popper-enter",
+                gpui::Animation::new(Duration::from_millis(100)).with_easing(super::anim::ease_out),
+                |el, d| el.opacity(d),
+            )
+            .into_any_element()
+    } else {
+        panel.opacity(0.).into_any_element()
     }
 }
 

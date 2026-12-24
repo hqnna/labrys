@@ -12,14 +12,14 @@ use std::collections::HashSet;
 
 use gpui::{
     AnyElement, AppContext as _, Context, Entity, FontWeight, InteractiveElement, IntoElement, ParentElement,
-    Render, SharedString, StatefulInteractiveElement, Styled, Subscription, WeakEntity, Window, div, px,
+    Render, SharedString, Styled, Subscription, WeakEntity, Window, div, px,
 };
 use theseus::instance::{GameOptionsSourceCandidate, GlobalSyncedOptions, SyncedServer};
 use theseus::prelude::{ContentItem, InstanceLink, InstanceSyncedOption as Opt, ProjectType};
 
 use crate::store::Store;
 use crate::theme::ActiveTheme as _;
-use crate::ui::{Button, ButtonKind, Toggle, Tooltip, open_modal};
+use crate::ui::{Button, ButtonKind, Toggle, TooltipExt as _, open_modal};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Editable {
@@ -560,7 +560,7 @@ impl Render for SyncingSettings {
                     div()
                         .id(("sync-edit-wrap", i))
                         .flex()
-                        .tooltip(Tooltip::text(tooltip))
+                        .tooltip_text(tooltip)
                         .child(
                             Button::new(("sync-edit", i))
                                 .icon("edit")

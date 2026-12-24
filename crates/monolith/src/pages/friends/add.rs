@@ -14,6 +14,7 @@ use gpui::{
 
 use super::{FoundUser, friends_list, sidebar_tokens};
 use crate::theme::{ActiveTheme as _, Theme};
+use crate::ui::TooltipExt as _;
 use crate::ui::{
     Avatar, AvatarSource, Button, ButtonColor, ButtonKind, ButtonSize, InputEvent, ModalFrame,
     TextInput, TextSize as _, close_modal, icon_sized, open_modal,
@@ -358,7 +359,7 @@ impl AddFriendsRow {
                         .when(!large, |el| el.text_sm_tw())
                         .cursor_pointer()
                         .hover(|s| s.bg(t.surface_5))
-                        .tooltip(crate::ui::Tooltip::text(format!("Remove {}", user.username)))
+                        .tooltip_text(format!("Remove {}", user.username))
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.selected.retain(|u| u.id != id);
                             cx.notify();

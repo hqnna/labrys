@@ -16,7 +16,7 @@ use gpui::{
 use crate::theme::ActiveTheme as _;
 use crate::ui::{
     Admonition, AdmonitionKind, Button, ButtonColor, ButtonKind, ButtonSize, Checkbox, InputEvent, InputFrame,
-    MenuItem, ModalFrame, TextArea, TextAreaEvent, TextInput, Tooltip, close_modal, icon_sized, open_menu,
+    MenuItem, ModalFrame, TextArea, TextAreaEvent, TextInput, TooltipExt as _, close_modal, icon_sized, open_menu,
     open_modal, spinner,
 };
 
@@ -814,7 +814,7 @@ impl FilesTab {
                                     .bg(t.surface_4)
                                     .cursor_pointer()
                                     .hover(|s| s.bg(t.hover(t.surface_4)))
-                                    .tooltip(Tooltip::text("Back to home"))
+                                    .tooltip_text("Back to home")
                                     .on_click(cx.listener(|this, _, window, cx| this.navigate(String::new(), window, cx)))
                                     .child(icon_sized("home", px(20.), t.contrast)),
                             )

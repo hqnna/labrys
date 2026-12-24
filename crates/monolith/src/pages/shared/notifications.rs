@@ -17,7 +17,7 @@ use super::install::{Creator, InstallFn, show_install_or_already_installed};
 use crate::theme::{ActiveTheme as _, with_alpha};
 use crate::ui::{
     Admonition, AdmonitionKind, Avatar, AvatarSource, Button, ButtonColor, ButtonKind, MarkdownDoc, MarkdownView,
-    MenuItem, ModalFrame, Placement, Tooltip, add_popup, close_modal, icon_sized, open_menu_at, open_modal, remove_popup,
+    MenuItem, ModalFrame, Placement, TooltipExt as _, add_popup, close_modal, icon_sized, open_menu_at, open_modal, remove_popup,
     spinner,
 };
 
@@ -332,7 +332,7 @@ fn dismiss_button(id: impl Into<gpui::ElementId>, on_click: impl Fn(&mut App) + 
         .flex_none()
         .mt(px(2.))
         .cursor_pointer()
-        .tooltip(Tooltip::text("Dismiss notification"))
+        .tooltip_text("Dismiss notification")
         .on_click(move |_, _, cx| on_click(cx))
         .child(icon_sized("x", px(20.), t.base).group_hover("toast-dismiss", move |s| s.text_color(contrast)))
 }

@@ -8,7 +8,7 @@ use gpui::{
 use super::SyncingSettings;
 use crate::theme::ActiveTheme as _;
 use crate::ui::{
-    Avatar, AvatarSource, Button, ButtonColor, ButtonKind, InputEvent, InputFrame, ModalFrame, TextInput, Tooltip,
+    Avatar, AvatarSource, Button, ButtonColor, ButtonKind, InputEvent, InputFrame, ModalFrame, TextInput, TooltipExt as _,
     close_modal, icon_sized, spinner,
 };
 
@@ -141,7 +141,7 @@ impl Render for SyncSourceModal {
                     if source.eligible {
                         row.into_any_element()
                     } else {
-                        row.tooltip(Tooltip::text("You cannot choose this instance as a sync source")).into_any_element()
+                        row.tooltip_text("You cannot choose this instance as a sync source").into_any_element()
                     }
                 }))
                 .into_any_element()

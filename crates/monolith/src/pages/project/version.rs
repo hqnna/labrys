@@ -14,7 +14,7 @@ use crate::router::{ProjectTab, Route};
 use crate::theme::{ActiveTheme as _, Theme};
 use crate::ui::{
     Avatar, AvatarSource, Button, ButtonColor, ButtonKind, InputEvent, InputFrame, MarkdownDoc, MarkdownView,
-    MenuItem, TagItem, TextInput, Tooltip, compact_number, format_versions_for_display, icon_sized, open_menu,
+    MenuItem, TagItem, TextInput, TooltipExt as _, compact_number, format_versions_for_display, icon_sized, open_menu,
     thousands, time_ago,
 };
 
@@ -168,7 +168,7 @@ fn dependency_item(
             .flex()
             .items_center()
             .gap(px(4.))
-            .tooltip(Tooltip::text(tip))
+            .tooltip_text(tip)
             .child("Unavailable version")
             .child(icon_sized("info", px(16.), t.secondary))
             .into_any_element()
@@ -430,13 +430,13 @@ pub fn render(page: &mut ProjectPage, data: &Rc<Data>, id: &str, window: &mut Wi
                         .child(
                             div()
                                 .id("version-date")
-                                .tooltip(Tooltip::text(
+                                .tooltip_text(
                                     version
                                         .date_published
                                         .with_timezone(&chrono::Local)
                                         .format("%B %-d, %Y at %-I:%M %p")
                                         .to_string(),
-                                ))
+                                )
                                 .child(time_ago(version.date_published)),
                         )
                         .child(dot())
@@ -446,7 +446,7 @@ pub fn render(page: &mut ProjectPage, data: &Rc<Data>, id: &str, window: &mut Wi
                                 .flex()
                                 .items_center()
                                 .gap(px(4.))
-                                .when(compact != full_count, |el| el.tooltip(Tooltip::text(format!("{full_count} downloads"))))
+                                .when(compact != full_count, |el| el.tooltip_text(format!("{full_count} downloads")))
                                 .child(icon_sized("download", px(20.), t.base))
                                 .child(compact),
                         ),

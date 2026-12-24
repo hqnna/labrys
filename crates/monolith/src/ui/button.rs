@@ -6,7 +6,7 @@ use gpui::{
     Styled, Window, div, prelude::FluentBuilder as _, px,
 };
 
-use super::{Tooltip, icon_sized};
+use super::{TooltipExt as _, icon_sized};
 use crate::theme::{ActiveTheme as _, Theme};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
@@ -301,7 +301,7 @@ impl RenderOnce for Button {
             }
         }
         if let Some(tooltip) = self.tooltip {
-            el = el.tooltip(Tooltip::text(tooltip));
+            el = el.tooltip_text(tooltip);
         }
 
         let icon_el = |name: SharedString| {

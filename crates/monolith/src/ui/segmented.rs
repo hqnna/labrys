@@ -7,7 +7,7 @@ use gpui::{
     SharedString, StatefulInteractiveElement, Styled, Window, div, prelude::FluentBuilder as _, px,
 };
 
-use super::Tooltip;
+use super::TooltipExt as _;
 use crate::theme::{ActiveTheme as _, ThemeKind, with_alpha};
 
 type Handler = Rc<dyn Fn(usize, &mut Window, &mut App)>;
@@ -112,7 +112,7 @@ impl RenderOnce for SegmentedControl {
                 if disabled {
                     tab = tab.when(!all_disabled, |el| el.opacity(0.5)).cursor_not_allowed();
                     if let Some(tooltip) = self.disabled_tooltip.clone().filter(|_| !all_disabled) {
-                        tab = tab.tooltip(Tooltip::text(tooltip));
+                        tab = tab.tooltip_text(tooltip);
                     }
                 } else {
                     tab = tab

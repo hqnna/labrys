@@ -1,6 +1,7 @@
 //! Components mirroring `@modrinth/ui`.
 
 mod admonition;
+pub mod anim;
 mod avatar;
 mod big_option;
 mod button;
@@ -85,6 +86,7 @@ pub fn hide_cursor() {
 pub fn init(cx: &mut App) {
     input::init(cx);
     text_area::init(cx);
+    tooltip::init(cx);
     modal::init(cx);
     toast::init(cx);
     loading_bar::init(cx);

@@ -154,6 +154,7 @@ impl Shell {
 
 impl Render for Shell {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        ui::anim::sync(cx);
         let t = cx.theme().clone();
         let store = self.store.read(cx);
         let ready = store.ready;
@@ -244,10 +245,10 @@ impl Render for Shell {
             .when(ready, |el| {
                 let sidebar = sidebar_visible.then_some(SIDEBAR_WIDTH);
                 let items = title_bar::download_items(self.store.read(cx));
-                el.child(ui::popup_layer(items, sidebar, cx))
+                el.child(ui::popup_layer(items, sidebar, window, cx))
             })
             .child(ui::overlay(cx))
-            .child(ui::toast_layer(sidebar_visible.then_some(SIDEBAR_WIDTH), cx))
+            .child(ui::toast_layer(sidebar_visible.then_some(SIDEBAR_WIDTH), window, cx))
             .when(matches!(decorations, Decorations::Client { .. }), |el| {
                 el.child(resize_handles(window))
             })

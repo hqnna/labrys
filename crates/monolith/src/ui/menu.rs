@@ -11,7 +11,7 @@ use gpui::{
     Styled, Window, anchored, canvas, deferred, div, point, prelude::FluentBuilder as _, px,
 };
 
-use super::{Avatar, AvatarSource, Tooltip, close_menu, icon_sized, overlay};
+use super::{Avatar, AvatarSource, TooltipExt as _, close_menu, icon_sized, overlay};
 use crate::theme::{ActiveTheme as _, Theme};
 
 type Action = Rc<dyn Fn(&mut Window, &mut App)>;
@@ -163,6 +163,8 @@ pub struct Menu {
     submenu_panel_hovered: bool,
     row_bounds: Rc<Vec<Cell<Bounds<Pixels>>>>,
     submenu_bounds: Rc<Cell<Option<Bounds<Pixels>>>>,
+    /// The open submenu's horizontal `floating-expand`.
+    submenu_presence: super::anim::Presence,
 }
 
 /// Opens a context menu with its `anchor` corner at `position` (window coordinates).
@@ -186,11 +188,9 @@ fn show(items: Vec<MenuItem>, position: Position, cx: &mut App) {
         submenu_panel_hovered: false,
         row_bounds,
         submenu_bounds: Rc::new(Cell::new(None)),
+        submenu_presence: super::anim::Presence::shown(),
     });
-    overlay(cx).update(cx, |layer, cx| {
-        layer.menu = Some(menu);
-        cx.notify();
-    });
+    overlay(cx).update(cx, |layer, cx| layer.show_menu(menu, cx));
 }
 
 impl Menu {
@@ -220,6 +220,7 @@ impl Menu {
     fn open_submenu(&mut self, index: usize, cx: &mut Context<Self>) {
         if self.submenu.map(|(i, _)| i) != Some(index) {
             self.submenu = Some((index, self.row_bounds[index].get()));
+            self.submenu_presence = super::anim::Presence::enter();
             self.submenu_panel_hovered = false;
             cx.notify();
         }
@@ -293,8 +294,10 @@ fn arrow(side: ArrowSide, t: &Theme) -> impl IntoElement {
 }
 
 impl Render for Menu {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = cx.theme().clone();
+        // While collapsing after being closed, the menu ignores the pointer.
+        let (progress, live) = super::floating_state(cx.entity_id(), window, cx);
         let row_bounds = self.row_bounds.clone();
         let open_submenu = self.submenu.map(|(i, _)| i);
 
@@ -347,15 +350,26 @@ impl Render for Menu {
         let base = div()
             .id("menu")
             .relative()
-            .occlude()
-            .on_mouse_down_out(move |event, _, cx| {
-                if !submenu_bounds.get().is_some_and(|b| b.contains(&event.position)) {
-                    close_menu(cx);
-                }
+            .when(live, |el| {
+                el.occlude()
+                    .on_mouse_down_out(move |event, _, cx| {
+                        if !submenu_bounds.get().is_some_and(|b| b.contains(&event.position)) {
+                            close_menu(cx);
+                        }
+                    })
+                    .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             })
-            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .child(panel(&t).children(rows));
 
+        // `floating-expand` grows from the trigger's center, or from the pointer for context
+        // menus; side placements expand horizontally.
+        let (origin, horizontal) = match &self.position {
+            Position::Point { position, .. } => (*position, false),
+            Position::Anchored { trigger, placement: Placement::RightEnd { .. } } => {
+                (point(trigger.right(), trigger.center().y), true)
+            }
+            Position::Anchored { trigger, .. } => (trigger.center(), false),
+        };
         let (position, anchor, body) = match &self.position {
             Position::Point { position, anchor, min_width } => (*position, *anchor, base.min_w(*min_width)),
             Position::Anchored { trigger, placement } => match *placement {
@@ -390,6 +404,8 @@ impl Render for Menu {
             let MenuItem::Submenu { items, .. } = &self.items[index] else { return None };
             let slot = self.submenu_bounds.clone();
             let rows = items.iter().enumerate().map(|(i, item)| render_row(item, ("submenu-item", i), &t));
+            let progress = super::anim::floating_expand_progress(&self.submenu_presence, window);
+            let origin = point(trigger.right(), trigger.center().y);
             Some(
                 deferred(
                     anchored()
@@ -412,7 +428,7 @@ impl Render for Menu {
                                         .left_0()
                                         .size_full(),
                                 )
-                                .child(panel(&t).children(rows)),
+                                .child(super::anim::expand(panel(&t).children(rows), progress, origin, true)),
                         ),
                 )
                 .with_priority(2),
@@ -421,10 +437,16 @@ impl Render for Menu {
 
         div()
             .child(
-                deferred(anchored().position(position).anchor(anchor).snap_to_window_with_margin(px(8.)).child(body))
-                    .with_priority(1),
+                deferred(
+                    anchored()
+                        .position(position)
+                        .anchor(anchor)
+                        .snap_to_window_with_margin(px(8.))
+                        .child(super::anim::expand(body, progress, origin, horizontal)),
+                )
+                .with_priority(1),
             )
-            .children(submenu)
+            .when(live, |el| el.children(submenu))
     }
 }
 
@@ -488,7 +510,7 @@ fn render_row(item: &MenuItem, id: (&'static str, usize), t: &Theme) -> gpui::An
                     el.child(
                         div()
                             .id((id.0, id.1 + 10_000))
-                            .tooltip(Tooltip::text(tooltip))
+                            .tooltip_text(tooltip)
                             .child(icon_sized(&icon, px(16.), color(t))),
                     )
                 })
@@ -529,7 +551,7 @@ fn render_row(item: &MenuItem, id: (&'static str, usize), t: &Theme) -> gpui::An
                         .opacity(0.)
                         .group_hover(group.clone(), |s| s.opacity(1.))
                         .cursor_pointer()
-                        .tooltip(Tooltip::text(trailing.label.clone()))
+                        .tooltip_text(trailing.label.clone())
                         .on_click(move |_, window, cx| {
                             cx.stop_propagation();
                             close_menu(cx);

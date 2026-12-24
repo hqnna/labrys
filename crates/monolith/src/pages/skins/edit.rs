@@ -16,7 +16,7 @@ use url::Url;
 use super::preview::{Framing, SkinPreview, fetch_texture};
 use super::SkinsPage;
 use crate::theme::ActiveTheme as _;
-use crate::ui::{Button, ButtonColor, ButtonKind, ModalFrame, TextSize as _, Tooltip, close_modal, icon_sized};
+use crate::ui::{Button, ButtonColor, ButtonKind, ModalFrame, TextSize as _, TooltipExt as _, close_modal, icon_sized};
 
 fn data_url(bytes: &[u8]) -> Url {
     Url::parse(&format!("data:image/png;base64,{}", base64::engine::general_purpose::STANDARD.encode(bytes)))
@@ -267,7 +267,7 @@ impl Render for SkinEditModal {
                 .hover(|s| s.opacity(0.9))
         };
         let mut capes: Vec<gpui::AnyElement> = vec![cape_frame("cape-none".into(), self.cape.is_none())
-            .tooltip(Tooltip::text("No cape"))
+            .tooltip_text("No cape")
             .on_click(cx.listener(|this, _, _, cx| this.select_cape(None, cx)))
             .child(
                 div()
@@ -292,7 +292,7 @@ impl Render for SkinEditModal {
             let image = self.cape_images.iter().find(|(c, _)| *c == id).map(|(_, i)| i.clone());
             capes.push(
                 cape_frame(SharedString::from(format!("cape-{id}")), self.cape == Some(id))
-                    .tooltip(Tooltip::text(if cape.name.is_empty() { "Cape".to_string() } else { cape.name.to_string() }))
+                    .tooltip_text(if cape.name.is_empty() { "Cape".to_string() } else { cape.name.to_string() })
                     .on_click(cx.listener(move |this, _, _, cx| this.select_cape(Some(id), cx)))
                     .child(
                         div().w(px(60.)).h(px(96.)).rounded(px(5.)).overflow_hidden().bg(t.surface_4).when_some(image, |el, image| {

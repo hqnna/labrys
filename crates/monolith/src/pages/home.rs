@@ -13,7 +13,7 @@ use crate::store::Store;
 use crate::theme::ActiveTheme as _;
 use crate::ui::{
     Avatar, AvatarSource, Button, ButtonColor, ButtonKind, ButtonSize, InputAppearance, InputEvent,
-    InputFrame, MenuItem, TextInput, TextSize as _, Tooltip, heading, icon_sized, loader_label,
+    InputFrame, MenuItem, TextInput, TextSize as _, heading, icon_sized, loader_label,
     open_menu, time_ago,
 };
 
@@ -661,9 +661,4 @@ pub(crate) fn dot_pattern(top: gpui::Pixels) -> impl IntoElement {
             )
             .size_full(),
         )
-}
-
-#[allow(dead_code)]
-fn tooltip_text(text: &'static str) -> impl Fn(&mut Window, &mut App) -> gpui::AnyView {
-    Tooltip::text(text)
 }

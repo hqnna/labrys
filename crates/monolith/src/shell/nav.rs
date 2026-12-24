@@ -9,7 +9,7 @@ use gpui::{
 use super::{NAV_WIDTH, Shell, TITLE_BAR_HEIGHT, navigate};
 use crate::router::{InstanceTab, Route};
 use crate::theme::ActiveTheme as _;
-use crate::ui::{Avatar, AvatarSource, Tooltip, icon_sized};
+use crate::ui::{Avatar, AvatarSource, Side, TooltipExt as _, icon_sized};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Active {
@@ -20,7 +20,7 @@ enum Active {
 }
 
 fn nav_button(
-    id: impl Into<ElementId>,
+    id: impl Into<SharedString>,
     tooltip: impl Into<SharedString>,
     active: Active,
     content: AnyElement,
@@ -28,8 +28,12 @@ fn nav_button(
 ) -> gpui::Stateful<gpui::Div> {
     let t = cx.theme();
     let tooltip: SharedString = tooltip.into();
+    let id: SharedString = id.into();
     div()
-        .id(id)
+        .id(ElementId::Name(id.clone()))
+        // Callers that style icons on hover set the same group name again.
+        .group(id.clone())
+        .relative()
         .flex_none()
         .flex()
         .items_center()
@@ -37,15 +41,47 @@ fn nav_button(
         .size(px(48.))
         .rounded_full()
         .cursor_pointer()
-        .map(|el| match active {
-            Active::Yes => el.bg(t.button_bg_selected),
-            Active::Subpage => el.bg(t.surface_4),
-            Active::No => el,
-        })
+        .when(active == Active::Subpage, |el| el.bg(t.surface_4))
         .hover(|s| s.bg(t.surface_4))
+        .child(ActiveFill { id: id.clone(), active: active == Active::Yes })
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-        .when(!tooltip.is_empty(), |el| el.tooltip(Tooltip::text(tooltip)))
+        .when(!tooltip.is_empty(), |el| el.tooltip_on(Side::Right, tooltip))
         .child(content)
+}
+
+/// `.router-link-active::before`: the selected fill grows from `scale(.4)` and fades in over
+/// 0.25s `--ease-out-expo`, and shrinks back out when the route changes. The hover fill paints
+/// over it.
+#[derive(IntoElement)]
+struct ActiveFill {
+    id: SharedString,
+    active: bool,
+}
+
+impl gpui::RenderOnce for ActiveFill {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let duration = std::time::Duration::from_millis(250);
+        let presence = crate::ui::anim::track((ElementId::Name(self.id.clone()), "active"), self.active, duration, window, cx);
+        presence.tick(duration, std::time::Duration::ZERO, window);
+        let v = presence.eased(duration, std::time::Duration::ZERO, crate::ui::anim::ease_out_expo);
+        let size = px(48. * crate::ui::anim::lerp(0.4, 1., v));
+        div()
+            .absolute()
+            .size(px(48.))
+            .flex()
+            .items_center()
+            .justify_center()
+            .when(v > 0., |el| {
+                el.child(
+                    div()
+                        .size(size)
+                        .rounded_full()
+                        .bg(cx.theme().button_bg_selected)
+                        .opacity(v)
+                        .group_hover(self.id, |s| s.opacity(0.)),
+                )
+            })
+    }
 }
 
 fn nav_icon(name: &str, active: Active, group: &str, cx: &App) -> AnyElement {

@@ -27,7 +27,7 @@ use crate::theme::ActiveTheme as _;
 use crate::ui::{
     Avatar, AvatarSource, Button, ButtonColor, ButtonKind, ButtonSize, ComboOption, Combobox, ComboboxEvent,
     Dropdown, InputEvent, InputFrame, ModalTab, SegmentedControl, Slider, SliderEvent, TabbedModal, TextInput,
-    Toast, ToastKind, Tooltip, icon_sized, open_modal,
+    Toast, ToastKind, TooltipExt as _, icon_sized, open_modal,
 };
 
 pub type OnSaved = Box<dyn Fn(&mut App)>;
@@ -855,7 +855,7 @@ impl GameSettingsModal {
                     let _ = weak.update(cx, |this, cx| this.set_value(&option_id, Some(Value::Bool(i == 0)), cx));
                 });
             match placeholder.filter(|_| selected.is_none()) {
-                Some(tip) => div().id(("game-setting-bool-tip", index)).tooltip(Tooltip::text(tip)).child(control).into_any_element(),
+                Some(tip) => div().id(("game-setting-bool-tip", index)).tooltip_text(tip).child(control).into_any_element(),
                 None => control.into_any_element(),
             }
         } else if setting.option_id == "language" {
@@ -908,7 +908,7 @@ impl GameSettingsModal {
             }
             let wrap = div().id(("game-setting-key-wrap", index)).flex().w_full().min_w_0().child(button);
             match conflict.filter(|_| !recording) {
-                Some(tip) => wrap.tooltip(Tooltip::text(tip)).into_any_element(),
+                Some(tip) => wrap.tooltip_text(tip).into_any_element(),
                 None => wrap.into_any_element(),
             }
         } else {
@@ -933,7 +933,7 @@ impl GameSettingsModal {
                             .line_height(px(28.))
                             .font_weight(FontWeight::SEMIBOLD)
                             .text_color(t.contrast)
-                            .tooltip(Tooltip::text(label.clone()))
+                            .tooltip_text(label.clone())
                             .child(label.clone()),
                     )
                     .when_some(validation, |el, message| {
@@ -942,7 +942,7 @@ impl GameSettingsModal {
                                 .id(("game-setting-invalid", index))
                                 .flex()
                                 .flex_none()
-                                .tooltip(Tooltip::text(message))
+                                .tooltip_text(message)
                                 .child(icon_sized("unknown", px(16.), t.orange)),
                         )
                     }),
@@ -989,7 +989,7 @@ impl GameSettingsModal {
                 .flex_none()
                 .w(px(36.))
                 .justify_center()
-                .tooltip(Tooltip::text(tooltip))
+                .tooltip_text(tooltip)
                 .child(
                     div().rounded_full().when(synced, |el| el.bg(t.blue_highlight)).child(
                         Button::new(("game-setting-sync", index))

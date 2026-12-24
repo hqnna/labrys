@@ -9,7 +9,7 @@ use super::{Data, ProjectPage};
 use crate::pages::browse::data;
 use crate::theme::{ActiveTheme as _, Theme};
 use crate::ui::{
-    Avatar, AvatarSource, TagItem, Tooltip, capitalize, format_category, format_loader,
+    Avatar, AvatarSource, TagItem, TooltipExt as _, capitalize, format_category, format_loader,
     format_versions_for_display, icon_sized, loader_icon, platform_color, relative_time,
 };
 
@@ -289,7 +289,7 @@ fn creators(d: &Data, t: &Theme) -> AnyElement {
                                     el.child(
                                         div()
                                             .id(SharedString::from(format!("owner-{i}")))
-                                            .tooltip(Tooltip::text("Project owner"))
+                                            .tooltip_text("Project owner")
                                             .child(icon_sized("crown", px(16.), t.orange)),
                                     )
                                 }),
@@ -330,7 +330,7 @@ fn details(d: &Data, t: &Theme) -> AnyElement {
             .items_start()
             .gap(px(8.))
             .line_height(px(18.))
-            .when_some(tooltip, |el, tip| el.tooltip(Tooltip::text(tip)))
+            .when_some(tooltip, |el, tip| el.tooltip_text(tip))
             .child(div().mt(px(1.)).child(icon_sized(icon, px(16.), t.base)))
             .child(content)
     };
