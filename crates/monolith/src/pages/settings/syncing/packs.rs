@@ -1167,7 +1167,7 @@ impl Render for ConfirmModal {
                 .child(fl!("app-synced-content-delete-description"))
                 .into_any_element(),
             Mode::Change(enable) => Admonition::new(AdmonitionKind::Warning)
-                .header("This content is synced")
+                .header(fl!("app-synced-content-warning-title"))
                 .child(if enable {
                     fl!("app-synced-content-change-enable-everywhere-description")
                 } else {

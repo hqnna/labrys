@@ -832,7 +832,7 @@ impl ShareTab {
         });
 
         let (sort_column, ascending) = self.sort;
-        let header = |label: &'static str, column: Option<SortColumn>, cx: &mut Context<Self>| -> AnyElement {
+        let header = |label: String, column: Option<SortColumn>, cx: &mut Context<Self>| -> AnyElement {
             let active = column.is_some_and(|c| c == sort_column);
             let mut cell = div()
                 .id(SharedString::from(format!("share-header-{label}")))
@@ -869,9 +869,9 @@ impl ShareTab {
                     .h(px(48.))
                     .rounded_t(px(15.))
                     .bg(t.surface_3)
-                    .child(col(header("Username", Some(SortColumn::Username), cx)))
-                    .child(col(header("Joined", Some(SortColumn::Joined), cx)))
-                    .child(col(header("Last played", Some(SortColumn::LastPlayed), cx)))
+                    .child(col(header(fl!("label-username"), Some(SortColumn::Username), cx)))
+                    .child(col(header(fl!("profile-label-joined"), Some(SortColumn::Joined), cx)))
+                    .child(col(header(fl!("instance-last-played"), Some(SortColumn::LastPlayed), cx)))
                     .when(can_manage, |el| {
                         el.child(
                             div()

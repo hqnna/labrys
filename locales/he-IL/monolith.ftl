@@ -147,8 +147,10 @@ app-install-phase-running_loader_processors = מריץ מעבדי טעינה
 app-instance-action-edit = לערוך
 app-instance-add-server-cancel = ביטול
 app-instance-admonitions-shared-instance-changes-body = ההעתק המקומי שלך עוקף בגרסה את המשתמשים שאיתם שיתפת אותו.
+app-instance-admonitions-shared-instance-changes-header = השינויים שלך עדיין לא נשמרו
 app-instance-admonitions-shared-instance-owner-update-body = פרסמת עדכון להתקן משותף זה מהורדה נוספת של Modrinth. הורד את השינויים האחרונים כדי להמשיך לנהל התקן זה מכאן.
 app-instance-admonitions-shared-instance-owner-update-button = הורד עדכון
+app-instance-admonitions-shared-instance-owner-update-header = עדכון זמין
 app-instance-admonitions-shared-instance-publish-button = קדם עדכון
 app-instance-admonitions-shared-instance-publishing-button = מקדם...
 app-instance-admonitions-shared-instance-restored-body = מופע זה שוחזר מהגרסה האחרונה שדחפת. כל דבר שעדיין לא דחפת, כמו שינויי תצורה או תוכן בהתקנה האחרת שלך, אינו כלול.
@@ -263,13 +265,17 @@ app-modal-install-to-play-mod-count =
          [one] מוד אחד
         *[other] { $count } מודים
     }
+app-modal-install-to-play-report-description = השתמש בפורום זה כדי לדווח על התקנים העלולים להפר את <rules-link>החוקים</rules-link> או <terms-link>תנאי השימוש</terms-link> שלנו.
+app-modal-install-to-play-report-legal-claims = עבור הודעות DMCA או תביעות משפטיות אחרות, עיינו ב<copyright-link>מדיניות זכויות היוצרים</copyright-link> שלנו.
 app-modal-install-to-play-report-reason = איזה חוק ההתקן הזה הפר?
 app-modal-install-to-play-report-shared-instance-header = דווח התקן משותף
 app-modal-install-to-play-report-submitted = דיווח נשלח
+app-modal-install-to-play-report-support-and-bugs = לפניות בנושא תמיכה, צרו קשר עם <support-link>צוות התמיכה</support-link> שלנו. לדיווח על באגים, פתחו <github-link>בעיית Github</github-link>.
 app-modal-install-to-play-reviewed-files = קבצים שלא עלו בModrinth לא מקבלים בדיקה.
 app-modal-install-to-play-shared-instance = התקנה משותפת
 app-modal-install-to-play-shared-instance-content = שתף תוכן ההתקן
 app-modal-install-to-play-shared-instance-unknown-files-description = התקן משותף זה מכיל קבצים שאינם מפורסמים ב-Modrinth. אנו ממליצים בחום להתקין קבצים אך ורק ממקורות שאתם סומכים עליהם.
+app-modal-install-to-play-unknown-files-warning = הזהרת קבצים לא ידועים
 app-modal-install-to-play-unrecognized-files = קבצים לא מוכרים
 app-modal-install-to-play-user-blocked = משתמש נחסם
 app-modal-install-to-play-view-contents = הצג תוכן
@@ -928,6 +934,8 @@ project-type-shader-lowercase =
     }
 project-versions-filter-channel = ערוץ
 project-versions-platform-modloader-short = טוען מוד
+report-type-malicious = זדוני
+report-type-spam = ספאם
 search-filter-locked-instance = מסופק על ידי ההתקנה
 search-filter-locked-instance-game-version-title = גרסאת המשחק מסופקת על ידי ההתקנה
 search-filter-locked-instance-loader-title = מטען מודים מסופק ע"י ההתקן

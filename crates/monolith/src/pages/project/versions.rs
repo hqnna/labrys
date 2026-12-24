@@ -21,7 +21,13 @@ use crate::ui::{
 const PAGE_SIZE: usize = 20;
 
 /// (label, kind) — kind picks the direction labels and icons, like `SortMenu.vue`.
-const SORT_FIELDS: [(&str, &str); 3] = [("Date published", "date"), ("Downloads", "numeric"), ("Version number", "alphabetical")];
+fn sort_fields() -> [(String, &'static str); 3] {
+    [
+        (fl!("project-versions-sort-published"), "date"),
+        (fl!("project-versions-sort-downloads"), "numeric"),
+        (fl!("label-version-number"), "alphabetical"),
+    ]
+}
 
 fn direction_label(kind: &str, desc: bool) -> String {
     match (kind, desc) {
@@ -396,23 +402,23 @@ pub fn render(page: &mut ProjectPage, data: &Rc<Data>, _window: &mut Window, cx:
     let weak = cx.weak_entity();
     let sort = page.version_sort;
     let desc = page.version_sort_desc;
-    let (sort_label, kind) = SORT_FIELDS[sort];
+    let (sort_label, kind) = sort_fields()[sort].clone();
     let sort_button = Button::new("version-sort")
-        .label(sort_label)
+        .label(sort_label.clone())
         .icon(direction_icon(kind, desc))
         .trailing_icon("chevrons-up-down")
         .size(ButtonSize::Lg)
-        .tooltip(fl!("sort-menu-current-mode", field = sort_label.to_string(), direction = direction_label(kind, desc).to_string()))
+        .tooltip(fl!("sort-menu-current-mode", field = sort_label, direction = direction_label(kind, desc).to_string()))
         .on_click({
             let weak = weak.clone();
             move |event, _, cx| {
-                let mut items: Vec<MenuItem> = SORT_FIELDS
-                    .iter()
+                let mut items: Vec<MenuItem> = sort_fields()
+                    .into_iter()
                     .enumerate()
                     .map(|(i, (label, kind))| {
                         let weak = weak.clone();
-                        let default_desc = *kind != "alphabetical";
-                        MenuItem::new(*label, move |_, cx| {
+                        let default_desc = kind != "alphabetical";
+                        MenuItem::new(label, move |_, cx| {
                             let _ = weak.update(cx, |this, cx| {
                                 if this.version_sort != i {
                                     this.version_sort = i;

@@ -145,11 +145,14 @@ app-install-phase-running_loader_processors = Executar processadores de carregam
 app-instance-action-edit = Editar
 app-instance-add-server-cancel = Cancelar
 app-instance-admonitions-shared-instance-changes-body = A tua instância local está mais atualizada do que a dos utilizadores com quem tu a partilhaste.
+app-instance-admonitions-shared-instance-changes-header = As tuas alterações ainda não foram partilhadas
 app-instance-admonitions-shared-instance-owner-update-body = Enviaste uma atualização para esta instância partilhada a partir de outra instalação da Monolith. Transfere as últimas alterações para continuar a geri-la a partir daqui.
 app-instance-admonitions-shared-instance-owner-update-button = Transferir atualização
+app-instance-admonitions-shared-instance-owner-update-header = Atualização disponível
 app-instance-admonitions-shared-instance-publish-button = Enviar atualização
 app-instance-admonitions-shared-instance-publishing-button = Enviando...
 app-instance-admonitions-shared-instance-restored-body = Esta instância foi restaurada a partir da última versão que enviaste. O que ainda não tinhas enviado, como alterações de configuração ou conteúdo na tua outra instalação, não está incluído.
+app-instance-admonitions-shared-instance-restored-header = Só foi transferido o conteúdo enviado
 app-instance-admonitions-shared-instance-reviewing-button = A rever...
 app-instance-card-installing = A instalar...
 app-instance-confirm-delete-header = Apagar instância
@@ -263,6 +266,7 @@ app-modal-install-to-play-mod-count =
         *[other] mods
     }
 app-modal-install-to-play-shared-instance = Instância partilhada
+app-modal-install-to-play-unknown-files-warning = Aviso de ficheiros desconhecidos
 app-modal-install-to-play-unrecognized-files = Arquivos não reconhecidos
 app-modal-install-to-play-view-contents = Ver conteúdo
 app-modal-update-to-play-header = Atualiza para jogar

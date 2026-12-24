@@ -167,6 +167,7 @@ app-skins-modal-upload-skin-first-tooltip = Upload et skin først!
 app-skins-previewing-badge = Forhåndsvisning
 app-skins-rate-limit-text = Du skifter dit skin for ofte. Mojang's servere har midlertidigt blokeret fremtidige anmodninger. Vent venligst et øjeblik for du prøver igen.
 app-skins-rate-limit-title = Ro på!
+app-skins-section-default-skins = Standard skins
 app-skins-section-saved-skins = Gemte skins
 app-skins-title = Skin vælger
 app-update-popup-changelog = Ændringslog

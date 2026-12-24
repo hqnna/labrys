@@ -152,6 +152,7 @@ app-skins-previewing-badge = Mempratinjau
 app-skins-rate-limit-text = Anda terlalu sering mengganti rupa Anda. Server Mojang telah memblokir permintaan lebih lanjut untuk sementara. Mohon tunggu sebentar sebelum mencoba lagi.
 app-skins-rate-limit-title = Pelan-pelan!
 app-skins-reorder-error-title = Gagal mengurut ulang rupa
+app-skins-section-default-skins = Rupa bawaan
 app-skins-section-saved-skins = Rupa tersimpan
 app-skins-title = Pemilih rupa
 app-update-popup-changelog = Catatan perubahan

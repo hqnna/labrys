@@ -27,7 +27,6 @@ const CODE_EXTENSIONS: &[&str] = &[
 const TEXT_EXTENSIONS: &[&str] = &["txt", "md", "log", "cfg", "conf", "properties", "ini", "sk"];
 const IMAGE_EXTENSIONS: &[&str] = &["png", "jpg", "jpeg", "gif", "svg", "webp"];
 const ARCHIVE_EXTENSIONS: &[&str] = &["zip", "jar", "tar", "gz", "rar", "7z"];
-const READ_ONLY_REASON: &str = "Manage your installed content via the Content tab";
 
 fn extension(name: &str) -> String {
     name.rsplit('.').next().unwrap_or("").to_lowercase()
@@ -1295,7 +1294,7 @@ impl FilesTab {
                         .icon("trash")
                         .kind(ButtonKind::Quiet(Some(ButtonColor::Red)))
                         .disabled(read_only)
-                        .when(read_only, |b| b.tooltip(READ_ONLY_REASON))
+                        .when(read_only, |b| b.tooltip(fl!("instance-files-managed-content-read-only")))
                         .on_click(move |_, _, cx| DeleteModal::open(selection.clone(), weak.clone(), cx)),
                 )
                 .into_any_element(),

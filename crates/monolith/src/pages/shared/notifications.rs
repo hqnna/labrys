@@ -673,7 +673,7 @@ impl Render for LockModal {
                     .gap(px(16.))
                     .child(
                         Admonition::new(AdmonitionKind::Warning)
-                            .header("Instance no longer sharable")
+                            .header(fl!("instance-shared-instance-unavailable-locked-owner-title"))
                             .child(fl!("instance-shared-instance-unavailable-locked-owner-text")),
                     )
                     .when_some(reason, |el, doc| {

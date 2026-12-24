@@ -146,6 +146,7 @@ app-install-phase-running_loader_processors = Executarea procesoarelor de încă
 app-instance-action-edit = Editează
 app-instance-add-server-cancel = Anulează
 app-instance-admonitions-shared-instance-changes-body = Instanța ta locală este mai avansată decât cea a utilizatorilor cu care ai partajat-o.
+app-instance-admonitions-shared-instance-changes-header = Modificările dvs. nu au fost încă partajate
 app-instance-admonitions-shared-instance-owner-update-body = Ați împins o actualizare la această instanță partajată din altă instalare a aplicației Modrinth. Descărcați cele mai recente modificări pentru a o gestiona în continuare.
 app-instance-admonitions-shared-instance-publish-button = Actualizare push
 app-instance-admonitions-shared-instance-publishing-button = Se încarcă...

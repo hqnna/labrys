@@ -124,7 +124,7 @@ impl Render for UpdateModal {
         let mut header = div().flex().flex_col().gap(px(16.));
         header = if has_external {
             header.px(px(24.)).py(px(16.)).child(div().text_color(t.base).child(description)).child(
-                Admonition::new(AdmonitionKind::Warning).header("Unknown files warning").child(
+                Admonition::new(AdmonitionKind::Warning).header(fl!("app-modal-install-to-play-unknown-files-warning")).child(
                     fl!("app-modal-update-to-play-shared-instance-unknown-files-description"),
                 ),
             )

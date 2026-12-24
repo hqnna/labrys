@@ -578,7 +578,7 @@ impl InstanceAdmonitions {
 
     fn owner_update_card(&self, cx: &mut Context<Self>) -> Admonition {
         Admonition::new(AdmonitionKind::Info)
-            .header("Update available")
+            .header(fl!("app-instance-admonitions-shared-instance-owner-update-header"))
             .child(
                 fl!("app-instance-admonitions-shared-instance-owner-update-body"),
             )
@@ -607,7 +607,7 @@ impl InstanceAdmonitions {
             fl!("app-instance-admonitions-shared-instance-publish-button")
         };
         Admonition::new(AdmonitionKind::Info)
-            .header("Your changes haven't been shared yet")
+            .header(fl!("app-instance-admonitions-shared-instance-changes-header"))
             .child(fl!("app-instance-admonitions-shared-instance-changes-body"))
             .inline_actions()
             .progress(publishing.then(|| progress.unwrap_or(0.)))
@@ -626,7 +626,7 @@ impl InstanceAdmonitions {
 
     fn restored_card(&self, cx: &mut Context<Self>) -> Admonition {
         Admonition::new(AdmonitionKind::Info)
-            .header("Only pushed content was downloaded")
+            .header(fl!("app-instance-admonitions-shared-instance-restored-header"))
             .child(
                 fl!("app-instance-admonitions-shared-instance-restored-body"),
             )

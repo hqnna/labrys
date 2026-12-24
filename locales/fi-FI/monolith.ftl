@@ -148,6 +148,7 @@ app-install-phase-running_loader_processors = Suoritetaan lataajan käsittelijö
 app-instance-action-edit = Muokkaa
 app-instance-add-server-cancel = Peru
 app-instance-admonitions-shared-instance-changes-body = Paikallinen instanssi on muille jaettuja versioita edellä.
+app-instance-admonitions-shared-instance-changes-header = Muutoksia ei ole jaettu vielä
 app-instance-admonitions-shared-instance-publish-button = Jaa päivitys eteenpäin
 app-instance-admonitions-shared-instance-publishing-button = Jaetaan...
 app-instance-admonitions-shared-instance-reviewing-button = Arvioidaan...
@@ -211,6 +212,7 @@ app-modal-install-to-play-mod-count =
         *[other] { $count } modia
     }
 app-modal-install-to-play-shared-instance = Jaettu instanssi
+app-modal-install-to-play-unknown-files-warning = Tuntematon tiedoston varoitus
 app-modal-install-to-play-view-contents = Tarkastele sisältöä
 app-modal-update-to-play-header = Päivitä pelataksesi
 app-project-install-button-already-installed = Tämä projekti on jo asenntettu
@@ -248,6 +250,7 @@ app-skins-previewing-badge = Esikatsellaan
 app-skins-rate-limit-text = Vaihdat ulkoasua liian usein. Mojangin palvelimet ovat estäneet uudet pyynnöt väliaikaisesti. Yritä hetken kuluttua uudelleen.
 app-skins-rate-limit-title = Hidasta vähän!
 app-skins-reorder-error-title = Ulkoasujen järjestyksen muuttaminen epäonnistui
+app-skins-section-default-skins = Oletus ulkoasut
 app-skins-section-saved-skins = Tallennetut ulkoasut
 app-skins-title = Skinivalinta
 app-update-popup-changelog = Muutosloki

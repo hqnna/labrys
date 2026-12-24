@@ -144,6 +144,7 @@ app-install-phase-running_loader_processors = กำลังรันตัว�
 app-instance-action-edit = แก้ไข
 app-instance-add-server-cancel = ยกเลิก
 app-instance-admonitions-shared-instance-changes-body = โปรไฟล์เกมบนเครื่องของคุณเป็นเวอร์ชันใหม่กว่าของผู้ใช้ที่คุณแชร์ด้วย
+app-instance-admonitions-shared-instance-changes-header = การเปลี่ยนแปลงของคุณยังไม่ได้ถูกแชร์
 app-instance-admonitions-shared-instance-publish-button = ส่งการอัปเดต
 app-instance-admonitions-shared-instance-publishing-button = กำลังส่งการอัปเดต...
 app-instance-admonitions-shared-instance-reviewing-button = กำลังตรวจสอบ...
@@ -165,6 +166,7 @@ app-modal-install-to-play-mod-count =
     { $count ->
         *[other] { $count } ม็อด
     }
+app-modal-install-to-play-report-description = ใช้แบบฟอร์มนี้เพื่อรายงานชุดเซิร์ฟเวอร์ที่อาจละเมิด <rules-link>กฎ</rules-link> หรือ <terms-link>ข้อกำหนดการใช้งาน</terms-link> ของเรา
 app-modal-install-to-play-shared-instance = โปรไฟล์เกมที่มีร่วมกัน
 app-modal-install-to-play-view-contents = ดูเนื้อหา
 app-modal-update-to-play-header = อัปเดตเพื่อเล่น
@@ -213,6 +215,7 @@ app-skins-previewing-badge = การแสดงตัวอย่าง
 app-skins-rate-limit-text = คุณได้เปลี่ยนสกินบ่อยเกินไป เซิร์ฟเวอร์ของ Mojang ได้บล็อกคำขอเพิ่มเติมชั่วคราว โปรดรอสักครู่ก่อนลองอีกครั้ง
 app-skins-rate-limit-title = ลดความถี่ลง!
 app-skins-reorder-error-title = ไม่สามารถจัดเรียงสกินได้
+app-skins-section-default-skins = สกินเริ่มต้น
 app-skins-section-saved-skins = สกินที่บันทึกไว้
 app-sync-instances-update-choose-source-data-packs = เลือกชุดเซิร์ฟเวอร์ที่จะคัดลอกแพ็กข้อมูลของคุณ แพ็กเหล่านี้ใช้สำหรับการซิงก์ครั้งแรกเท่านั้น และคุณสามารถแก้ไขได้จากชุดเซิร์ฟเวอร์ใดก็ได้หลังจากนั้น
 app-sync-instances-update-choose-source-resource-packs = เลือกชุดเซิร์ฟเวอร์ที่จะคัดลอกแพ็กทรัพยากรของคุณ แพ็กเหล่านี้ใช้สำหรับการซิงก์ครั้งแรกเท่านั้น และคุณสามารถแก้ไขได้จากชุดเซิร์ฟเวอร์ใดก็ได้หลังจากนั้น

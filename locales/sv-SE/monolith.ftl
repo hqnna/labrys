@@ -144,7 +144,9 @@ app-install-phase-running_loader_processors = Kör läsar-processorer
 app-instance-action-edit = Redigera
 app-instance-add-server-cancel = Avbryt
 app-instance-admonitions-shared-instance-changes-body = Din lokala instans ligger före användarna du delar den med.
+app-instance-admonitions-shared-instance-changes-header = Dina ändringar har inte delats än
 app-instance-admonitions-shared-instance-owner-update-button = Ladda ner uppdatering
+app-instance-admonitions-shared-instance-owner-update-header = Uppdatering tillgänglig
 app-instance-admonitions-shared-instance-publish-button = Ge ut en uppdatering
 app-instance-admonitions-shared-instance-publishing-button = Ger ut...
 app-instance-admonitions-shared-instance-reviewing-button = Granskar...
@@ -250,13 +252,17 @@ app-modal-install-to-play-mod-count =
          [one] { $count } mod
         *[other] { $count } moddar
     }
+app-modal-install-to-play-report-description = Använd denna formulär för att anmäla instanser som kan bryta mot våra <rules-link>Regler</rules-link> eller <terms-link>Användarvillkor</terms-link>.
+app-modal-install-to-play-report-legal-claims = För DMCA-meddelanden eller andra juridiska anspråk, se våran <copyright-link>Copyright Policy</copyright-link>.
 app-modal-install-to-play-report-reason = Vilken regel bryter instansen mot?
 app-modal-install-to-play-report-shared-instance-header = Rapportera delad instans
 app-modal-install-to-play-report-submitted = Rapport skickad
+app-modal-install-to-play-report-support-and-bugs = För supportärenden, kontakta vårt <support-link>supportteam</support-link>. För buggrapporter, öppna ett <github-link>GitHub issue</github-link>.
 app-modal-install-to-play-reviewed-files = Filer som inte publiceras på Modrinth granskas inte.
 app-modal-install-to-play-shared-instance = Delad instans
 app-modal-install-to-play-shared-instance-content = Delat instansinnehåll
 app-modal-install-to-play-shared-instance-unknown-files-description = Denna delad instans innehåller filer som inte är publicerade på Modrinth. Vi rekommenderar stark att du endast installerar filer från källor du litar på.
+app-modal-install-to-play-unknown-files-warning = Okända filvarningar
 app-modal-install-to-play-unrecognized-files = Okända filer
 app-modal-install-to-play-user-blocked = Användare blockerad
 app-modal-install-to-play-view-contents = Visa innehåll
@@ -724,6 +730,7 @@ app-skins-previewing-badge = Förhandsvisa
 app-skins-rate-limit-text = Du ändrar ditt utseende för ofta. Mojangs servrar har temporärt blockerat ytterligare förfrågningar. Vänligen vänta en stund innan du försöker igen.
 app-skins-rate-limit-title = Sakta ner!
 app-skins-reorder-error-title = Kunde inte ordna om utseenden
+app-skins-section-default-skins = Standard utseenden
 app-skins-section-saved-skins = Sparade utseenden
 app-skins-sign-in-button = Logga in på Microsoft
 app-skins-title = Byt utseende
@@ -1366,6 +1373,8 @@ project-type-server-lowercase =
     }
 project-versions-filter-channel = Kanal
 project-versions-filter-toggle-tooltip = Växla filter för { $filter }
+report-type-inappropriate = Olämplig
+report-type-malicious = Skadlig
 search-filter-dependent_project-search_placeholder = Sök efter ett projekt...
 search-filter-locked-instance = Tillhandahållet av instansen
 search-filter-locked-instance-game-version-title = Spel version är tillhandahållet av instansen

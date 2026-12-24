@@ -399,7 +399,7 @@ impl Render for ChangeDirectoryModal {
                     .gap(px(24.))
                     .child(
                         Admonition::new(AdmonitionKind::Critical)
-                            .header("All your files will be moved")
+                            .header(fl!("app-settings-resource-management-app-directory-modal-admonition-header"))
                             .child(fl!("app-settings-resource-management-app-directory-modal-admonition-body")),
                     )
                     .child(

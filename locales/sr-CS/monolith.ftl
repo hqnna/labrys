@@ -164,6 +164,7 @@ app-modal-install-to-play-mod-count =
         *[other] { $count } modova
     }
 app-modal-install-to-play-shared-instance = Deljena instanca
+app-modal-install-to-play-unknown-files-warning = Upozorenje nepoznatih datoteka
 app-modal-install-to-play-unrecognized-files = Nepoznate datoteke
 app-modal-install-to-play-view-contents = Pogledaj sadržaj
 app-modal-update-to-play-header = Ažuriraj da bi igrao
@@ -201,6 +202,8 @@ app-skins-previewing-badge = Pregled
 app-skins-rate-limit-text = Prečesto menjaš skin. Mojangovi serveri su privremeno blokirali dalje zahteve. Molimo sačekaj trenutak pre nego što pokušaš ponovo.
 app-skins-rate-limit-title = Uspori!
 app-skins-reorder-error-title = Neuspešno preuređivanje skinova
+app-skins-section-default-skins = Podrazumevani skinovi
+app-skins-section-modrinth-pride = Modrinth Ponos
 app-skins-section-saved-skins = Sačuvani skinovi
 app-skins-title = Selektor skina
 app-update-popup-changelog = Spisak promena
@@ -797,6 +800,9 @@ project-type-shader-lowercase =
     }
 project-versions-filter-channel = Kanal
 project-versions-filter-toggle-tooltip = Uključi/isključi filter za { $filter }
+report-type-inappropriate = Neprikladno
+report-type-malicious = Zlonamerno
+report-type-spam = Neželjena pošta
 search-filter-locked-instance = Obezbeđeno od instance
 search-filter-locked-instance-game-version-title = Verzija igre je obezbeđena od instance
 search-filter-locked-instance-loader-title = Učitavač je obezbeđen od instance

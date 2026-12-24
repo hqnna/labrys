@@ -210,7 +210,15 @@ impl Render for AlreadyInstalledModal {
     }
 }
 
-const REPORT_REASONS: [(&str, &str); 3] = [("malicious", "Malicious"), ("inappropriate", "Inappropriate"), ("spam", "Spam")];
+const REPORT_REASONS: [&str; 3] = ["malicious", "inappropriate", "spam"];
+
+fn report_reason_label(reason: &str) -> String {
+    match reason {
+        "malicious" => fl!("report-type-malicious"),
+        "inappropriate" => fl!("report-type-inappropriate"),
+        _ => fl!("report-type-spam"),
+    }
+}
 
 /// "Install to play" (`SharedInstanceInstallModal`), and "Report shared instance" in report mode.
 pub struct InstallModal {
@@ -312,7 +320,7 @@ impl InstallModal {
         self.submitting = true;
         cx.notify();
         let request = CreateReportRequest {
-            report_type: REPORT_REASONS[self.reason].0.to_string(),
+            report_type: REPORT_REASONS[self.reason].to_string(),
             item_id: format!("{}/{}", self.preview.shared_instance_id, self.preview.version),
             item_type: ReportItemType::SharedInstance,
             body,
@@ -474,7 +482,7 @@ impl InstallModal {
             .gap(px(24.))
             .child(
                 Admonition::new(AdmonitionKind::Warning)
-                    .header("Unknown files warning")
+                    .header(fl!("app-modal-install-to-play-unknown-files-warning"))
                     .child(fl!("app-modal-install-to-play-shared-instance-unknown-files-description")),
             )
             .child(
@@ -520,19 +528,26 @@ impl InstallModal {
 
     fn report_fields(&self, cx: &mut Context<Self>) -> AnyElement {
         let t = cx.theme().clone();
-        let link = |id: &'static str, label: String, url: &'static str| {
-            div()
-                .id(id)
-                .text_color(t.link)
-                .cursor_pointer()
-                .hover(|s| s.underline())
-                .on_click(move |_, _, _| {
+        let link_color = t.link;
+        let link = move |id: &'static str, message: String| {
+            crate::i18n::rich_text(
+                id,
+                crate::i18n::rich(&message),
+                move |_| gpui::HighlightStyle { color: Some(link_color), ..Default::default() },
+                |tag, _, _| {
+                    let url = match tag {
+                        "rules-link" => "https://modrinth.com/legal/rules",
+                        "terms-link" => "https://modrinth.com/legal/terms",
+                        "support-link" => "https://support.modrinth.com",
+                        "github-link" => "https://github.com/modrinth/code/issues",
+                        _ => "https://modrinth.com/legal/copyright",
+                    };
                     let _ = open::that_detached(url);
-                })
-                .child(label)
+                },
+            )
         };
         let weak = cx.weak_entity();
-        let reasons: Vec<SharedString> = REPORT_REASONS.iter().map(|(_, l)| SharedString::from(*l)).collect();
+        let reasons: Vec<SharedString> = REPORT_REASONS.iter().map(|r| SharedString::from(report_reason_label(r))).collect();
         let block_target = self.block_target.clone();
         div()
             .flex()
@@ -544,34 +559,9 @@ impl InstallModal {
                         .flex()
                         .flex_col()
                         .gap(px(8.))
-                        .child(
-                            div()
-                                .flex()
-                                .flex_wrap()
-                                .child(fl!("monolith-shared-install-use-this-form-to-report-instances"))
-                                .child(link("report-rules", fl!("monolith-shared-install-rules"), "https://modrinth.com/legal/rules"))
-                                .child("\u{a0}or\u{a0}")
-                                .child(link("report-terms", fl!("monolith-shared-install-terms-of-use"), "https://modrinth.com/legal/terms"))
-                                .child("."),
-                        )
-                        .child(
-                            div()
-                                .flex()
-                                .flex_wrap()
-                                .child(fl!("monolith-shared-install-for-support-requests-contact-our"))
-                                .child(link("report-support", fl!("monolith-shared-install-support-team"), "https://support.modrinth.com"))
-                                .child(". For bug reports, open a\u{a0}")
-                                .child(link("report-github", fl!("monolith-shared-install-github-issue"), "https://github.com/modrinth/code/issues"))
-                                .child("."),
-                        )
-                        .child(
-                            div()
-                                .flex()
-                                .flex_wrap()
-                                .child(fl!("monolith-shared-install-for-dmca-notices-or-other-legal"))
-                                .child(link("report-copyright", fl!("monolith-shared-install-copyright-policy"), "https://modrinth.com/legal/copyright"))
-                                .child("."),
-                        ),
+                        .child(link("report-rules", fl!("app-modal-install-to-play-report-description")))
+                        .child(link("report-support", fl!("app-modal-install-to-play-report-support-and-bugs")))
+                        .child(link("report-copyright", fl!("app-modal-install-to-play-report-legal-claims"))),
                 ),
             )
             .child(self.summary(fl!("app-modal-install-to-play-content-you-are-reporting"), cx))

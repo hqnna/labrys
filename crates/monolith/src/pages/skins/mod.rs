@@ -440,7 +440,11 @@ impl SkinsPage {
         std::iter::once(Section { key: "saved".into(), title: fl!("app-skins-section-saved-skins").into(), saved: true, skins: saved })
             .chain(packs.into_iter().map(|(title, skins)| Section {
                 key: format!("default:{title}"),
-                title,
+                title: match title.as_str() {
+                    DEFAULT_SECTION => fl!("app-skins-section-default-skins"),
+                    PRIDE_SECTION => fl!("app-skins-section-modrinth-pride"),
+                    _ => title.clone(),
+                },
                 saved: false,
                 skins,
             }))
