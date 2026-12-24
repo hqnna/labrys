@@ -230,152 +230,7 @@ impl PublishModal {
     }
 
     fn diff_list(&self, cx: &mut Context<Self>) -> AnyElement {
-        let t = cx.theme().clone();
-        let mut diffs = self.diffs.clone();
-        diffs.sort_by_key(|d| diff_order(kind(d)));
-        let config_folders = config_folders(&self.diffs);
-        let count = diffs.len();
-        let mut list = div()
-            .id("publish-diffs")
-            .max_h(px(272.))
-            .overflow_y_scroll()
-            .flex()
-            .flex_col()
-            .border_y_1()
-            .border_color(t.surface_5)
-            .bg(t.surface_2)
-            .px(px(12.))
-            .py(px(8.));
-        if diffs.is_empty() {
-            list = list.child(
-                div()
-                    .h(px(40.))
-                    .flex()
-                    .items_center()
-                    .gap(px(8.))
-                    .px(px(8.))
-                    .child(div().w(px(16.)).flex().justify_center().child(icon_sized("minus", px(16.), t.base)))
-                    .child(
-                        div()
-                            .text_size(px(14.))
-                            .font_weight(FontWeight::MEDIUM)
-                            .text_color(t.contrast)
-                            .child("No content changes"),
-                    ),
-            );
-        }
-        for (index, diff) in diffs.iter().enumerate() {
-            let expandable = kind(diff) == Kind::ConfigFilesUpdated && !config_folders.is_empty();
-            let open = expandable && self.config_expanded;
-            let (icon, color) = match kind(diff) {
-                Kind::Added | Kind::ModpackLinked => ("plus", t.base),
-                Kind::Removed | Kind::ModpackUnlinked => ("minus", t.red),
-                Kind::ConfigFilesUpdated => ("file-cog", t.base),
-                _ => ("refresh-cw", t.base),
-            };
-            let name = diff_name(diff);
-            let version = version_label(diff);
-            let line = t.surface_5;
-            let row = div()
-                .id(("publish-diff", index))
-                .h(px(40.))
-                .flex_none()
-                .flex()
-                .items_center()
-                .gap(px(8.))
-                .px(px(8.))
-                .child(
-                    div()
-                        .relative()
-                        .w(px(16.))
-                        .h_full()
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .when(index > 0, |el| {
-                            el.child(div().absolute().top_0().left(px(7.5)).h(px(12.)).w(px(1.)).bg(line))
-                        })
-                        .child(icon_sized(icon, px(16.), color))
-                        .when(index + 1 < count || open, |el| {
-                            el.child(div().absolute().top(px(28.)).bottom_0().left(px(7.5)).w(px(1.)).bg(line))
-                        }),
-                )
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .flex()
-                        .items_center()
-                        .gap(px(4.))
-                        .text_size(px(14.))
-                        .child(div().flex_none().text_color(t.base).child(diff_type_label(diff)))
-                        .when_some(name, |el, name| {
-                            el.child(div().truncate().font_weight(FontWeight::MEDIUM).text_color(t.contrast).child(name))
-                        }),
-                )
-                .when_some(version, |el, version| {
-                    el.child(
-                        div()
-                            .ml(px(8.))
-                            .max_w(relative(0.6))
-                            .min_w_0()
-                            .truncate()
-                            .text_size(px(12.))
-                            .text_color(t.base)
-                            .child(version),
-                    )
-                })
-                .when(expandable, |el| {
-                    el.rounded(px(8.))
-                        .cursor_pointer()
-                        .hover(|s| s.bg(t.surface_3))
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.config_expanded = !this.config_expanded;
-                            cx.notify();
-                        }))
-                        .child(icon_sized(if open { "chevron-up" } else { "chevron-down" }, px(16.), t.secondary))
-                });
-            list = list.child(row);
-            if open {
-                let folders = config_folders.len();
-                for (i, (path, files)) in config_folders.iter().enumerate() {
-                    let last = i + 1 == folders && index + 1 == count;
-                    list = list.child(
-                        div()
-                            .h(px(32.))
-                            .flex_none()
-                            .flex()
-                            .items_center()
-                            .gap(px(8.))
-                            .px(px(8.))
-                            .child(
-                                div().relative().w(px(16.)).h_full().child(
-                                    div()
-                                        .absolute()
-                                        .top_0()
-                                        .left(px(7.5))
-                                        .w(px(1.))
-                                        .when(last, |el| el.h(px(16.)))
-                                        .when(!last, |el| el.bottom_0())
-                                        .bg(line),
-                                ),
-                            )
-                            .child(icon_sized("folder", px(16.), t.secondary))
-                            .child(
-                                div()
-                                    .flex_1()
-                                    .min_w_0()
-                                    .truncate()
-                                    .text_size(px(14.))
-                                    .text_color(t.base)
-                                    .child(if path.is_empty() { "Instance folder".to_string() } else { path.clone() }),
-                            )
-                            .child(div().flex_none().text_size(px(12.)).text_color(t.secondary).child(file_count(*files))),
-                    );
-                }
-            }
-        }
-        list.into_any_element()
+        diff_list(&self.diffs, self.config_expanded, |this: &mut Self| &mut this.config_expanded, cx)
     }
 
     fn file_tree(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -594,6 +449,163 @@ impl Render for PublishModal {
             ),
         )
     }
+}
+
+/// `ContentDiffList`: the changes, one 40px row each, with the config files row expanding into
+/// its folders. `expanded` points at the view's "config folders open" flag.
+pub(super) fn diff_list<V: 'static>(
+    all: &[SharedInstanceUpdateDiff],
+    config_expanded: bool,
+    expanded: fn(&mut V) -> &mut bool,
+    cx: &mut Context<V>,
+) -> AnyElement {
+    let t = cx.theme().clone();
+    let mut diffs = all.to_vec();
+    diffs.sort_by_key(|d| diff_order(kind(d)));
+    let config_folders = config_folders(all);
+    let count = diffs.len();
+    let mut list = div()
+        .id("publish-diffs")
+        .max_h(px(272.))
+        .overflow_y_scroll()
+        .flex()
+        .flex_col()
+        .border_y_1()
+        .border_color(t.surface_5)
+        .bg(t.surface_2)
+        .px(px(12.))
+        .py(px(8.));
+    if diffs.is_empty() {
+        list = list.child(
+            div()
+                .h(px(40.))
+                .flex()
+                .items_center()
+                .gap(px(8.))
+                .px(px(8.))
+                .child(div().w(px(16.)).flex().justify_center().child(icon_sized("minus", px(16.), t.base)))
+                .child(
+                    div()
+                        .text_size(px(14.))
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(t.contrast)
+                        .child("No content changes"),
+                ),
+        );
+    }
+    for (index, diff) in diffs.iter().enumerate() {
+        let expandable = kind(diff) == Kind::ConfigFilesUpdated && !config_folders.is_empty();
+        let open = expandable && config_expanded;
+        let (icon, color) = match kind(diff) {
+            Kind::Added | Kind::ModpackLinked => ("plus", t.base),
+            Kind::Removed | Kind::ModpackUnlinked => ("minus", t.red),
+            Kind::ConfigFilesUpdated => ("file-cog", t.base),
+            _ => ("refresh-cw", t.base),
+        };
+        let name = diff_name(diff);
+        let version = version_label(diff);
+        let line = t.surface_5;
+        let row = div()
+            .id(("publish-diff", index))
+            .h(px(40.))
+            .flex_none()
+            .flex()
+            .items_center()
+            .gap(px(8.))
+            .px(px(8.))
+            .child(
+                div()
+                    .relative()
+                    .w(px(16.))
+                    .h_full()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .when(index > 0, |el| {
+                        el.child(div().absolute().top_0().left(px(7.5)).h(px(12.)).w(px(1.)).bg(line))
+                    })
+                    .child(icon_sized(icon, px(16.), color))
+                    .when(index + 1 < count || open, |el| {
+                        el.child(div().absolute().top(px(28.)).bottom_0().left(px(7.5)).w(px(1.)).bg(line))
+                    }),
+            )
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .flex()
+                    .items_center()
+                    .gap(px(4.))
+                    .text_size(px(14.))
+                    .child(div().flex_none().text_color(t.base).child(diff_type_label(diff)))
+                    .when_some(name, |el, name| {
+                        el.child(div().truncate().font_weight(FontWeight::MEDIUM).text_color(t.contrast).child(name))
+                    }),
+            )
+            .when_some(version, |el, version| {
+                el.child(
+                    div()
+                        .ml(px(8.))
+                        .max_w(relative(0.6))
+                        .min_w_0()
+                        .truncate()
+                        .text_size(px(12.))
+                        .text_color(t.base)
+                        .child(version),
+                )
+            })
+            .when(expandable, |el| {
+                el.rounded(px(8.))
+                    .cursor_pointer()
+                    .hover(|s| s.bg(t.surface_3))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        let open = expanded(this);
+                        *open = !*open;
+                        cx.notify();
+                    }))
+                    .child(icon_sized(if open { "chevron-up" } else { "chevron-down" }, px(16.), t.secondary))
+            });
+        list = list.child(row);
+        if open {
+            let folders = config_folders.len();
+            for (i, (path, files)) in config_folders.iter().enumerate() {
+                let last = i + 1 == folders && index + 1 == count;
+                list = list.child(
+                    div()
+                        .h(px(32.))
+                        .flex_none()
+                        .flex()
+                        .items_center()
+                        .gap(px(8.))
+                        .px(px(8.))
+                        .child(
+                            div().relative().w(px(16.)).h_full().child(
+                                div()
+                                    .absolute()
+                                    .top_0()
+                                    .left(px(7.5))
+                                    .w(px(1.))
+                                    .when(last, |el| el.h(px(16.)))
+                                    .when(!last, |el| el.bottom_0())
+                                    .bg(line),
+                            ),
+                        )
+                        .child(icon_sized("folder", px(16.), t.secondary))
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w_0()
+                                .truncate()
+                                .text_size(px(14.))
+                                .text_color(t.base)
+                                .child(if path.is_empty() { "Instance folder".to_string() } else { path.clone() }),
+                        )
+                        .child(div().flex_none().text_size(px(12.)).text_color(t.secondary).child(file_count(*files))),
+                );
+            }
+        }
+    }
+    list.into_any_element()
 }
 
 fn diff_order(kind: Kind) -> u8 {

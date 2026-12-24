@@ -5,7 +5,7 @@ mod nav;
 mod sidebar;
 mod title_bar;
 
-pub use downloads::track_publish;
+pub use downloads::{running_publish, track_publish, tracker as download_tracker};
 
 use gpui::{
     AnyElement, App, AppContext as _, Context, CursorStyle, Decorations, Entity, Global, InteractiveElement,

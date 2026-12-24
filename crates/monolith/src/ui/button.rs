@@ -33,6 +33,8 @@ impl ButtonColor {
     fn stroke(self, t: &Theme) -> Hsla {
         match self {
             Self::Red => t.red_stroke,
+            Self::Orange => t.orange_stroke,
+            Self::Blue => t.blue_stroke,
             _ => t.brand_stroke,
         }
     }
@@ -88,6 +90,7 @@ pub struct Button {
     disabled: bool,
     full_width: bool,
     tooltip: Option<SharedString>,
+    icon_size: Option<gpui::Pixels>,
     on_click: Option<ClickHandler>,
     custom: Option<AnyElement>,
 }
@@ -107,6 +110,7 @@ impl Button {
             disabled: false,
             full_width: false,
             tooltip: None,
+            icon_size: None,
             on_click: None,
             custom: None,
         }
@@ -129,6 +133,11 @@ impl Button {
 
     pub fn trailing_icon(mut self, icon: &str) -> Self {
         self.trailing_icon = Some(icon.to_string().into());
+        self
+    }
+
+    pub fn icon_size(mut self, size: gpui::Pixels) -> Self {
+        self.icon_size = Some(size);
         self
     }
 
@@ -190,7 +199,7 @@ impl RenderOnce for Button {
     fn render(self, _window: &mut Window, cx: &mut App) -> impl IntoElement {
         let t = cx.theme().clone();
         let (height, pad_x, gap, radius, text_size, icon_px) = self.size.metrics();
-        let icon_px = px(icon_px);
+        let icon_px = self.icon_size.unwrap_or(px(icon_px));
         let icon_only = self.label.is_none();
 
         // Background, text, icon colors and whether hover fills with a color.

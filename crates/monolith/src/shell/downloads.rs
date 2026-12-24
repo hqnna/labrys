@@ -134,6 +134,23 @@ pub fn track_publish(instance_id: &str, cx: &mut App) -> PublishHandle {
     PublishHandle { tracker: tracker.downgrade(), id }
 }
 
+/// The download manager, for observing publish progress.
+pub fn tracker(cx: &App) -> Option<Entity<DownloadTracker>> {
+    cx.try_global::<super::ShellHandle>().and_then(|h| h.0.upgrade()).map(|s| s.read(cx).downloads.clone())
+}
+
+/// `findRunningSharedInstancePublish`: the running "Push update" for `instance_id`, as
+/// (uploaded, total) bytes.
+pub fn running_publish(instance_id: &str, cx: &App) -> Option<(u64, u64)> {
+    let tracker = tracker(cx)?;
+    tracker
+        .read(cx)
+        .publishes
+        .iter()
+        .find(|t| t.instance_id == instance_id && t.status == InstallJobStatus::Running)
+        .map(|t| (t.uploaded, t.total))
+}
+
 impl PublishHandle {
     fn with(&self, cx: &mut App, f: impl FnOnce(&mut PublishTask)) {
         let _ = self.tracker.update(cx, |this, cx| {
