@@ -3,10 +3,10 @@
 use gpui::{
     AnyElement, App, BoxShadow, ClickEvent, ElementId, FontWeight, Hsla, InteractiveElement,
     IntoElement, ParentElement, RenderOnce, SharedString, StatefulInteractiveElement,
-    Styled, Window, div, prelude::FluentBuilder as _, px,
+    Styled, Window, div, prelude::FluentBuilder as _, px, relative,
 };
 
-use super::{TooltipExt as _, icon_sized};
+use super::{TooltipExt as _, anim, icon_sized};
 use crate::theme::{ActiveTheme as _, Theme};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
@@ -73,6 +73,11 @@ impl ButtonSize {
         }
     }
 }
+
+/// `duration-150` of the hover and press transitions.
+const INTERACTION: std::time::Duration = std::time::Duration::from_millis(150);
+/// `active:scale-[0.97]`.
+const PRESSED_SCALE: f32 = 0.97;
 
 type ClickHandler = Box<dyn Fn(&ClickEvent, &mut Window, &mut App) + 'static>;
 
@@ -196,7 +201,7 @@ impl Button {
 }
 
 impl RenderOnce for Button {
-    fn render(self, _window: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let t = cx.theme().clone();
         let (height, pad_x, gap, radius, text_size, icon_px) = self.size.metrics();
         let icon_px = self.icon_size.unwrap_or(px(icon_px));
@@ -247,24 +252,47 @@ impl RenderOnce for Button {
 
         let disabled = self.disabled;
         let group: SharedString = format!("btn-{:?}", self.id).into();
+        // `transition-[background-color,color,box-shadow,filter,opacity,transform] duration-150
+        // ease-out` with `enabled:active:scale-[0.97]`.
+        let ix = (!disabled).then(|| anim::interact((self.id.clone(), "ix"), INTERACTION, anim::tw_ease_out, window, cx));
+        let (hover, press) = ix.as_ref().map_or((0., 0.), |ix| (ix.hover, ix.press));
+        let fg = anim::mix(fg, hover_fg, hover);
+        let icon_fg = anim::mix(icon_fg, hover_icon, hover);
+        let fill = match (bg, hover_bg) {
+            (Some(bg), Some(hover_bg)) => Some(anim::mix(bg, hover_bg, hover)),
+            (None, Some(hover_bg)) if hover > 0. => Some(anim::mix(hover_bg.opacity(0.), hover_bg, hover)),
+            (bg, _) => bg,
+        };
+        let radius = if self.circular { px(9999.) } else { px(radius) };
+        let inset = relative((1. - anim::lerp(1., PRESSED_SCALE, press)) / 2.);
+        let mut chrome = div()
+            .absolute()
+            .top(inset)
+            .bottom(inset)
+            .left(inset)
+            .right(inset)
+            .rounded(radius)
+            .when(self.square_left, |el| el.rounded_l(px(0.)))
+            .when(self.square_right, |el| el.rounded_r(px(0.)))
+            .shadow(shadows);
+        if let Some(fill) = fill {
+            chrome = chrome.bg(fill);
+        }
         let mut el = div()
             .id(self.id)
-            .group(group.clone())
+            .group(group)
+            .relative()
             .flex()
             .flex_none()
             .items_center()
             .justify_center()
             .h(px(height))
             .gap(px(gap))
-            .rounded(if self.circular { px(9999.) } else { px(radius) })
-            .when(self.square_left, |el| el.rounded_l(px(0.)))
-            .when(self.square_right, |el| el.rounded_r(px(0.)))
             .text_size(px(text_size))
             .line_height(px(20.))
             .font_weight(if self.size == ButtonSize::Xl { FontWeight::EXTRA_BOLD } else { FontWeight::SEMIBOLD })
             .text_color(fg)
-            .whitespace_nowrap()
-            .shadow(shadows);
+            .whitespace_nowrap();
         if icon_only {
             el = el.w(px(height));
         } else {
@@ -273,25 +301,24 @@ impl RenderOnce for Button {
         if self.full_width {
             el = el.w_full();
         }
-        if let Some(bg) = bg {
-            el = el.bg(bg);
-        }
+        // Borders live on the chrome so they scale with it; the button keeps a clear one of the
+        // same width so its layout doesn't change.
         if let ButtonKind::Outlined(c) = self.kind {
-            el = el.border_1().border_color(c.map_or(t.surface_5, |c| c.fill(&t)));
+            chrome = chrome.border_1().border_color(c.map_or(t.surface_5, |c| c.fill(&t)));
+            el = el.border_1().border_color(gpui::transparent_black());
         }
         if let ButtonKind::Colored(_) = self.kind {
-            el = el.border_t_1().border_color(gpui::hsla(0., 0., 1., 0.3));
+            chrome = chrome.border_t_1().border_color(gpui::hsla(0., 0., 1., 0.3));
+            el = el.border_t_1().border_color(gpui::transparent_black());
         }
+        el = el.child(chrome);
         if disabled {
             el = el.opacity(0.5).cursor_not_allowed();
         } else {
-            el = el.cursor_pointer().hover(move |s| {
-                let s = s.text_color(hover_fg);
-                match hover_bg {
-                    Some(bg) => s.bg(bg),
-                    None => s,
-                }
-            });
+            el = el.cursor_pointer();
+            if let Some(ix) = &ix {
+                el = ix.listen(el);
+            }
             el = el.on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation());
             if let Some(on_click) = self.on_click {
                 el = el.on_click(move |event, window, cx| {
@@ -304,10 +331,7 @@ impl RenderOnce for Button {
             el = el.tooltip_text(tooltip);
         }
 
-        let icon_el = |name: SharedString| {
-            let svg = icon_sized(&name, icon_px, icon_fg);
-            if disabled { svg } else { svg.group_hover(group.clone(), move |s| s.text_color(hover_icon)) }
-        };
+        let icon_el = |name: SharedString| icon_sized(&name, icon_px, icon_fg);
         if let Some(custom) = self.custom {
             el = el.child(custom);
         } else if let Some(name) = self.icon.clone() {

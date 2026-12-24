@@ -236,6 +236,152 @@ pub fn collapsible(
         .into_any_element()
 }
 
+/// Tailwind's `ease-out` (`cubic-bezier(0, 0, 0.2, 1)`).
+pub fn tw_ease_out(t: f32) -> f32 {
+    cubic_bezier(0., 0., 0.2, 1.)(t)
+}
+
+/// An element's `:hover` and `:active` states as CSS transitions.
+#[derive(Clone, Copy)]
+pub struct Interaction {
+    pub hover: Presence,
+    pub press: Presence,
+}
+
+/// The eased hover and press amounts of one element, see [`interact`].
+pub struct Interact {
+    state: gpui::Entity<Interaction>,
+    duration: Duration,
+    pub hover: f32,
+    pub press: f32,
+}
+
+/// Element-local hover and press transitions over `duration`: attach the listeners with
+/// [`Interact::listen`], then style the element from `hover` and `press` (0 at rest, 1 fully
+/// hovered or pressed). Frames are only requested while one of them moves.
+pub fn interact(id: impl Into<ElementId>, duration: Duration, ease: fn(f32) -> f32, window: &mut Window, cx: &mut App) -> Interact {
+    let state = window.use_keyed_state(id.into(), cx, |_, _| Interaction { hover: Presence::hidden(), press: Presence::hidden() });
+    let Interaction { hover, press } = *state.read(cx);
+    hover.tick(duration, Duration::ZERO, window);
+    press.tick(duration, Duration::ZERO, window);
+    Interact {
+        state,
+        duration,
+        hover: hover.eased(duration, Duration::ZERO, ease),
+        press: press.eased(duration, Duration::ZERO, ease),
+    }
+}
+
+impl Interact {
+    /// Follows the pointer: hover while over `el`, press from a left button down on it until
+    /// that button is released anywhere (like `:active`).
+    pub fn listen(&self, el: gpui::Stateful<gpui::Div>) -> gpui::Stateful<gpui::Div> {
+        use gpui::{InteractiveElement as _, MouseButton, StatefulInteractiveElement as _};
+        let duration = self.duration;
+        let set = move |state: &gpui::Entity<Interaction>, cx: &mut App, f: &dyn Fn(&mut Interaction)| {
+            state.update(cx, |s, cx| {
+                let before = (s.hover.is_shown(), s.press.is_shown());
+                f(s);
+                if before != (s.hover.is_shown(), s.press.is_shown()) {
+                    cx.notify();
+                }
+            })
+        };
+        let (hover, down, up, up_out) = (self.state.clone(), self.state.clone(), self.state.clone(), self.state.clone());
+        el.on_hover(move |hovered, _, cx| {
+            let hovered = *hovered;
+            set(&hover, cx, &|s| s.hover.set(hovered, duration, Duration::ZERO))
+        })
+        .on_mouse_down(MouseButton::Left, move |_, _, cx| set(&down, cx, &|s| s.press.set(true, duration, Duration::ZERO)))
+        .on_mouse_up(MouseButton::Left, move |_, _, cx| set(&up, cx, &|s| s.press.set(false, duration, Duration::ZERO)))
+        .on_mouse_up_out(MouseButton::Left, move |_, _, cx| set(&up_out, cx, &|s| s.press.set(false, duration, Duration::ZERO)))
+    }
+}
+
+/// Emulates `scale` around the centre of a panel: `chrome` (a childless box carrying the
+/// background, border, radius and shadow) is drawn at `scale` of the content's size around its
+/// centre, and `content` keeps its size, clipped to that box. GPUI can't scale text, so this
+/// stands in for the original's `scale` transitions.
+pub fn scaled_box(chrome: gpui::Div, content: impl IntoElement, scale: f32) -> gpui::Div {
+    let inset = gpui::relative((1. - scale.clamp(0., 1.)) / 2.);
+    div()
+        .relative()
+        .child(chrome.absolute().top(inset).bottom(inset).left(inset).right(inset))
+        .child(Scaled { child: content.into_any_element(), scale: (scale, scale), origin: Origin::Relative(0.5, 0.5), shift: false })
+}
+
+thread_local! {
+    static SCOPE_SCALE: std::cell::Cell<f32> = const { std::cell::Cell::new(1.) };
+}
+
+/// The scale set by an enclosing [`scale_scope`], for chrome like `ModalFrame` that draws
+/// itself through [`scaled_box`] but is built by code that doesn't know the transition.
+pub fn scope_scale() -> f32 {
+    SCOPE_SCALE.get()
+}
+
+/// Renders `child` with [`scope_scale`] returning `scale`.
+pub fn scale_scope(scale: f32, child: impl IntoElement) -> impl IntoElement {
+    ScaleScope { scale, child: child.into_any_element() }
+}
+
+struct ScaleScope {
+    scale: f32,
+    child: AnyElement,
+}
+
+impl Element for ScaleScope {
+    type RequestLayoutState = ();
+    type PrepaintState = ();
+
+    fn id(&self) -> Option<ElementId> {
+        None
+    }
+
+    fn source_location(&self) -> Option<&'static core::panic::Location<'static>> {
+        None
+    }
+
+    fn request_layout(
+        &mut self,
+        _id: Option<&GlobalElementId>,
+        _inspector_id: Option<&InspectorElementId>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> (LayoutId, ()) {
+        // Views and components render while their parent lays out, so this covers them.
+        let outer = SCOPE_SCALE.replace(self.scale);
+        let layout = self.child.request_layout(window, cx);
+        SCOPE_SCALE.set(outer);
+        (layout, ())
+    }
+
+    fn prepaint(
+        &mut self,
+        _id: Option<&GlobalElementId>,
+        _inspector_id: Option<&InspectorElementId>,
+        _bounds: Bounds<Pixels>,
+        _: &mut (),
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        self.child.prepaint(window, cx);
+    }
+
+    fn paint(
+        &mut self,
+        _id: Option<&GlobalElementId>,
+        _inspector_id: Option<&InspectorElementId>,
+        _bounds: Bounds<Pixels>,
+        _: &mut (),
+        _: &mut (),
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        self.child.paint(window, cx);
+    }
+}
+
 thread_local! {
     static REDUCE_MOTION: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
@@ -267,7 +413,7 @@ pub fn expand(child: impl IntoElement, eased: f32, origin: impl Into<Origin>, ho
     let (sx, sy) = if horizontal { (0.3, 0.8) } else { (0.9, 0.3) };
     div()
         .opacity(eased)
-        .child(Scaled { child: child.into_any_element(), scale: (lerp(sx, 1., eased), lerp(sy, 1., eased)), origin })
+        .child(Scaled { child: child.into_any_element(), scale: (lerp(sx, 1., eased), lerp(sy, 1., eased)), origin, shift: true })
 }
 
 /// A list item of a Vue `<TransitionGroup>`: when its laid-out position changes it glides from
@@ -392,11 +538,12 @@ impl From<Point<Pixels>> for Origin {
 }
 
 /// Emulates `scale` around `origin`: clips the child to its scaled rectangle and moves it so
-/// its edge nearest the origin follows the scaled edge.
+/// its edge nearest the origin follows the scaled edge (or stays put without `shift`).
 struct Scaled {
     child: AnyElement,
     scale: (f32, f32),
     origin: Origin,
+    shift: bool,
 }
 
 impl Scaled {
@@ -414,6 +561,9 @@ impl Scaled {
         let top = o.y + (bounds.top() - o.y) * sy;
         let bottom = o.y + (bounds.bottom() - o.y) * sy;
         let scaled = Bounds::from_corners(point(left, top), point(right, bottom));
+        if !self.shift {
+            return (scaled, point(Pixels::ZERO, Pixels::ZERO));
+        }
         let near_left = (o.x - bounds.left()).abs() <= (o.x - bounds.right()).abs();
         let near_top = (o.y - bounds.top()).abs() <= (o.y - bounds.bottom()).abs();
         let dx = if near_left { left - bounds.left() } else { right - bounds.right() };
