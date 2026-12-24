@@ -11,6 +11,10 @@ use icu_datetime::fieldsets::{YM, YMD, YMDT};
 use icu_datetime::options::TimePrecision;
 use icu_decimal::input::Decimal;
 use icu_decimal::{CompactDecimalFormatter, DecimalFormatter};
+use icu_experimental::dimension::units::categorized_formatter::CategorizedFormatter;
+use icu_experimental::dimension::units::options::{UnitsFormatterOptions, Width};
+use icu_experimental::dimension::percent::formatter::PercentFormatter;
+use icu_experimental::measure::category::Duration;
 use icu_experimental::relativetime::options::Numeric;
 use icu_experimental::relativetime::{RelativeTimeFormatter, RelativeTimeFormatterOptions};
 use icu_locale_core::Locale as IcuLocale;
@@ -47,6 +51,8 @@ struct Formatters {
     compact: OnceLock<Option<CompactDecimalFormatter>>,
     relative: [OnceLock<Option<[RelativeTimeFormatter; 7]>>; 2],
     dates: [OnceLock<Option<DateFormatter>>; 6],
+    durations: OnceLock<Option<[CategorizedFormatter<Duration>; 3]>>,
+    percent: OnceLock<Option<PercentFormatter<DecimalFormatter>>>,
 }
 
 static ACTIVE: LazyLock<RwLock<Option<Arc<Formatters>>>> = LazyLock::new(|| RwLock::new(None));
@@ -64,6 +70,8 @@ fn current() -> Arc<Formatters> {
         compact: OnceLock::new(),
         relative: Default::default(),
         dates: Default::default(),
+        durations: OnceLock::new(),
+        percent: OnceLock::new(),
     });
     *ACTIVE.write() = Some(formatters.clone());
     formatters
@@ -208,6 +216,50 @@ pub fn format_compact_short(n: impl Into<f64>) -> String {
 /// `useFormatDateTime(options)(date)`.
 pub fn format_date(time: DateTime<Utc>, style: DateStyle) -> String {
     current().format_date(time, style)
+}
+
+/// `Intl.NumberFormat(locale, { minimumFractionDigits: d, maximumFractionDigits: d })`.
+pub fn format_number_fixed(n: impl Into<f64>, decimals: u8) -> String {
+    current().format_decimal(n.into(), decimals as i16, decimals as i16)
+}
+
+/// `Intl.NumberFormat(locale, { style: 'percent' })` of `fraction` (0–1): "42%", "42 %", "%42".
+pub fn format_percent(fraction: f64) -> String {
+    let formatters = current();
+    let value = (fraction * 100.).round() as i64;
+    let percent = formatters
+        .percent
+        .get_or_init(|| PercentFormatter::try_new((&formatters.icu).into(), Default::default()).ok());
+    match percent {
+        Some(percent) => percent.format(&Decimal::from(value)).to_string(),
+        None => format!("{value}%"),
+    }
+}
+
+/// Units of [`format_duration_narrow`].
+#[derive(Clone, Copy)]
+pub enum DurationUnit {
+    Second,
+    Minute,
+    Hour,
+}
+
+/// `Intl.NumberFormat(locale, { style: 'unit', unit, unitDisplay: 'narrow' })`: "5s", "3m", "1h".
+pub fn format_duration_narrow(value: u64, unit: DurationUnit) -> String {
+    let formatters = current();
+    let durations = formatters.durations.get_or_init(|| {
+        let prefs = (&formatters.icu).into();
+        let options: UnitsFormatterOptions = Width::Narrow.into();
+        Some([
+            CategorizedFormatter::try_new_core(prefs, Duration::second(), options).ok()?,
+            CategorizedFormatter::try_new_core(prefs, Duration::minute(), options).ok()?,
+            CategorizedFormatter::try_new_core(prefs, Duration::hour(), options).ok()?,
+        ])
+    });
+    match durations {
+        Some(durations) => durations[unit as usize].format_fixed_decimal(&Decimal::from(value)).to_string(),
+        None => format!("{value}{}", ["s", "m", "h"][unit as usize]),
+    }
 }
 
 /// `useRelativeTime()` (`formatRelativeTime` in `how-ago.ts`): "5 minutes ago", "yesterday";

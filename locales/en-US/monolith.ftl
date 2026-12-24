@@ -354,6 +354,7 @@ app-screenshots-heading = Screenshots
 app-screenshots-more-actions = More actions
 app-screenshots-no-results-description = Try a different search or filter.
 app-screenshots-no-results-heading = No matching screenshots
+app-screenshots-preview-instance-and-date = { $instance } · { $date }
 app-screenshots-search-label = Search screenshots
 app-screenshots-search-placeholder =
     Search { $count ->
@@ -2313,6 +2314,20 @@ monolith-ui-tags-all-alpha-versions = All alpha versions
 monolith-ui-tags-all-beta-versions = All beta versions
 monolith-ui-tags-all-legacy-versions = All legacy versions
 monolith-ui-toast-copy-to-clipboard = Copy to clipboard
+monolith-unit-byte =
+    { $value ->
+        [one] { $value } byte
+       *[other] { $value } bytes
+    }
+monolith-unit-byte-per-second = { $value } B/s
+monolith-unit-gigabyte = { $value } GB
+monolith-unit-gigabyte-per-second = { $value } GB/s
+monolith-unit-kilobyte = { $value } kB
+monolith-unit-kilobyte-per-second = { $value } kB/s
+monolith-unit-megabyte = { $value } MB
+monolith-unit-megabyte-per-second = { $value } MB/s
+monolith-unit-terabyte = { $value } TB
+monolith-unit-terabyte-per-second = { $value } TB/s
 monolith-user-badge-downloads-name = { $count } Downloads
 monolith-user-block-admonition-body = { $username } will not be able to send you friend requests or invite you to shared instances.
 monolith-user-copy-permalink = Copy permalink

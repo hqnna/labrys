@@ -793,10 +793,11 @@ fn failure_summary(job: &InstallJobSnapshot) -> String {
     }
 }
 
-const BYTE_UNITS: [&str; 5] = ["byte", "kB", "MB", "GB", "TB"];
+/// byte, kilobyte, megabyte, gigabyte, terabyte (`monolith-unit-*`).
+const BYTE_UNITS: usize = 5;
 
 fn unit_index(bytes: f64) -> usize {
-    ((bytes.max(1.).log10() / 3.).floor() as usize).min(BYTE_UNITS.len() - 1)
+    ((bytes.max(1.).log10() / 3.).floor() as usize).min(BYTE_UNITS - 1)
 }
 
 fn trim(value: f64) -> String {
@@ -823,12 +824,19 @@ fn progress_label(job: &InstallJobSnapshot) -> String {
     if bytes {
         let unit = unit_index(total as f64);
         let div = 1000f64.powi(unit as i32);
-        let name = if unit == 0 { if total == 1 { "byte" } else { "bytes" } } else { BYTE_UNITS[unit] };
-        format!("{} / {} {name}", trim(current as f64 / div), trim(total as f64 / div))
+        let total_scaled = (total as f64 / div * 10.).round() / 10.;
+        let total = match unit {
+            0 => fl!("monolith-unit-byte", value = total_scaled),
+            1 => fl!("monolith-unit-kilobyte", value = total_scaled),
+            2 => fl!("monolith-unit-megabyte", value = total_scaled),
+            3 => fl!("monolith-unit-gigabyte", value = total_scaled),
+            _ => fl!("monolith-unit-terabyte", value = total_scaled),
+        };
+        format!("{} / {total}", trim(current as f64 / div))
     } else if count {
-        format!("{current} / {total}")
+        format!("{} / {}", crate::i18n::format_number(current as f64), crate::i18n::format_number(total as f64))
     } else {
-        format!("{}%", (fraction(current, total) * 100.).round())
+        crate::i18n::format_percent(f64::from(fraction(current, total)))
     }
 }
 
@@ -843,18 +851,25 @@ fn format_rate(rate: Option<f64>) -> String {
     let unit = unit_index(rounded);
     let value = rounded / 1000f64.powi(unit as i32);
     let decimals = (2 - value.log10().floor() as i32).max(0) as usize;
-    let name = if unit == 0 { "B" } else { BYTE_UNITS[unit] };
-    format!("{value:.decimals$} {name}/s")
+    let value = crate::i18n::format_number_fixed(value, decimals as u8);
+    match unit {
+        0 => fl!("monolith-unit-byte-per-second", value = value),
+        1 => fl!("monolith-unit-kilobyte-per-second", value = value),
+        2 => fl!("monolith-unit-megabyte-per-second", value = value),
+        3 => fl!("monolith-unit-gigabyte-per-second", value = value),
+        _ => fl!("monolith-unit-terabyte-per-second", value = value),
+    }
 }
 
 fn format_eta(seconds: Option<f64>) -> String {
     let Some(s) = seconds.filter(|s| *s > 0.) else { return String::new() };
+    use crate::i18n::{DurationUnit, format_duration_narrow};
     if s < 60. {
-        format!("{}s", s.ceil())
+        format_duration_narrow(s.ceil() as u64, DurationUnit::Second)
     } else if s < 3600. {
-        format!("{}m", (s / 60.).ceil())
+        format_duration_narrow((s / 60.).ceil() as u64, DurationUnit::Minute)
     } else {
-        format!("{}h", (s / 3600.).ceil())
+        format_duration_narrow((s / 3600.).ceil() as u64, DurationUnit::Hour)
     }
 }
 

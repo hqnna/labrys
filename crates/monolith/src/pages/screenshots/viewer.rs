@@ -175,7 +175,7 @@ impl Render for Viewer {
         };
         let count = self.items.len();
         let date = crate::i18n::format_date(item.created_at, crate::i18n::DateStyle::LongWithTime);
-        let description = if self.global { format!("{} · {date}", item.instance_name) } else { date };
+        let description = if self.global { fl!("app-screenshots-preview-instance-and-date", instance = item.instance_name.to_string(), date = date) } else { date };
         let copied = self.page.read(cx).is_copied(&item);
         let divider = || div().w(px(1.)).h(px(24.)).bg(gpui::hsla(0., 0., 1., 0.1));
         let (copy_item, open_item, delete_item) = (item.clone(), item.clone(), item.clone());

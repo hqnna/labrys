@@ -35,7 +35,10 @@ use i18n_embed::{LanguageLoader as _, unic_langid::LanguageIdentifier};
 use parking_lot::RwLock;
 
 pub use common::{project_type_sentence, project_type_title};
-pub use format::{DateStyle, format_bytes, format_compact, format_compact_short, format_date, format_list, format_number, relative_time};
+pub use format::{
+    DateStyle, DurationUnit, format_bytes, format_compact, format_compact_short, format_date, format_duration_narrow, format_list,
+    format_number, format_number_fixed, format_percent, relative_time,
+};
 pub use rich::{rich, rich_text};
 
 #[derive(rust_embed::RustEmbed)]
