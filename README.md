@@ -80,8 +80,8 @@ Some packages need more setup to avoid security warnings:
 - **Windows** builds aren't code-signed, so SmartScreen warns on the first run.
 - The **Flatpak** packages the portable binary instead of building from source, so it can be installed
   from the file (`flatpak install --user Labrys-x86_64.flatpak`) but isn't ready for Flathub. Its data
-  lives in `~/.var/app/io.github.hanna.Labrys/data/labrys`, separate from the other Linux builds, and
-  the Sandboxing setting doesn't work inside it, because the Flatpak runtime has no `bwrap`.
+  lives in `~/.var/app/io.github.hanna.Labrys/data/labrys`, separate from the other Linux builds.
+  Sandboxing starts the game through Flatpak's own portal there instead of `bwrap`.
 
 The packaging files are in `packaging/`. `rust-toolchain.toml` pins the same nightly as the flake for
 builds outside Nix; keep the two in step when updating the flake.
