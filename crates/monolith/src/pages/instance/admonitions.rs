@@ -23,6 +23,9 @@ use crate::ui::{
     CollapsibleAdmonition, MarkdownDoc, MarkdownView, StackedAdmonitions, spinner,
 };
 
+/// Runs once, after a modal's confirm starts the work it waits for.
+type Continuation = Rc<std::cell::RefCell<Option<Box<dyn FnOnce(&mut App)>>>>;
+
 /// How often the update preview and lock are refetched (`refetchInterval`).
 const REFETCH_INTERVAL: Duration = Duration::from_secs(60);
 
@@ -46,8 +49,10 @@ pub struct InstanceAdmonitions {
     /// The linked account's profile, once fetched, keyed by its ID.
     expected_user: Option<(String, Option<User>)>,
     publish_state: PublishState,
-    /// The install job started by "Download update", until it finishes.
+    /// The install job started by "Download update" or "Update to play", until it finishes.
     update_job: Option<String>,
+    /// What runs once that job succeeds (`onComplete`: the member's launch after "Update to play").
+    after_update: Option<Box<dyn FnOnce(&mut App)>>,
     width: Pixels,
 }
 
@@ -115,6 +120,7 @@ impl InstanceAdmonitions {
             expected_user: None,
             publish_state: PublishState::Idle,
             update_job: None,
+            after_update: None,
             width: px(0.),
         };
         this.sync(cx);
@@ -196,7 +202,13 @@ impl InstanceAdmonitions {
                 !matches!(job.status, theseus::install::InstallJobStatus::Queued | theseus::install::InstallJobStatus::Running)
             }) {
                 self.update_job = None;
-                if job.status != theseus::install::InstallJobStatus::Succeeded {
+                let after_update = self.after_update.take();
+                if job.status == theseus::install::InstallJobStatus::Succeeded {
+                    if let Some(after_update) = after_update {
+                        let app: &mut App = cx;
+                        app.defer(after_update);
+                    }
+                } else {
                     let code = job.error.as_ref().map(|e| e.code.as_str()).unwrap_or_default();
                     let message = job.error.as_ref().map(|e| e.message.clone()).unwrap_or_else(|| "Unknown error".into());
                     match code {
@@ -267,8 +279,48 @@ impl InstanceAdmonitions {
         }
     }
 
+    /// `actionsLocked`: the instance is linked to another Modrinth account than the signed-in one.
+    pub(super) fn actions_locked(&self, cx: &App) -> bool {
+        self.meta(cx).is_some_and(|meta| self.wrong_account(&meta, cx))
+    }
+
+    /// `refreshUpdatePreview` for a launch: refetches the update preview (`null` when signed out),
+    /// keeping the banners in step, without the query's own error toast.
+    pub(super) fn refresh_preview_for_launch(
+        &mut self,
+        cx: &mut Context<Self>,
+    ) -> gpui::Task<anyhow::Result<Option<SharedInstanceUpdatePreview>>> {
+        self.forced = None;
+        cx.notify();
+        if self.store.read(cx).modrinth.is_none() {
+            return gpui::Task::ready(Ok(None));
+        }
+        let id = self.id.clone();
+        let task = crate::backend::run(async move { Ok(theseus::instance::get_shared_instance_update_preview(&id).await?) });
+        cx.spawn(async move |this, cx| {
+            let result = task.await;
+            let _ = this.update(cx, |this, cx| {
+                match &result {
+                    Ok(preview) => {
+                        this.preview = preview.clone();
+                        this.preview_failed = false;
+                        this.forced = None;
+                    }
+                    Err(error) => {
+                        if let Some(reason) = shared::unavailable_reason(error) {
+                            this.forced = Some(reason);
+                        }
+                        this.preview_failed = true;
+                    }
+                }
+                cx.notify();
+            });
+            result
+        })
+    }
+
     /// `handleSharedInstanceUnavailable`.
-    fn handle_unavailable(&mut self, reason: Option<Unavailable>, cx: &mut Context<Self>) {
+    pub(super) fn handle_unavailable(&mut self, reason: Option<Unavailable>, cx: &mut Context<Self>) {
         let role = self.meta(cx).and_then(|m| m.shared_instance.map(|s| s.role));
         shared::notify_unavailable(cx, reason, role);
         self.refresh(cx);
@@ -324,19 +376,52 @@ impl InstanceAdmonitions {
     }
 
     fn show_update(&mut self, preview: SharedInstanceUpdatePreview, cx: &mut Context<Self>) {
+        self.open_update(preview, shared::update::Reviewer::Owner, None, cx);
+    }
+
+    /// The member's "Update to play" before a launch: `then` runs once the update has installed.
+    pub(super) fn show_member_update(
+        &mut self,
+        preview: SharedInstanceUpdatePreview,
+        then: impl FnOnce(&mut App) + 'static,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(meta) = self.meta(cx) else { return };
+        let id = self.id.clone();
+        let reviewer = shared::update::Reviewer::Member {
+            name: meta.instance.name.clone(),
+            on_report: Rc::new(move |cx| report(&id, true, cx)),
+        };
+        let then: Continuation = Rc::new(std::cell::RefCell::new(Some(Box::new(then))));
+        self.open_update(preview, reviewer, Some(then), cx);
+    }
+
+    /// `SharedInstanceUpdateModal.update`: `update_shared_instance`, then `then` once its job succeeds.
+    fn open_update(
+        &mut self,
+        preview: SharedInstanceUpdatePreview,
+        reviewer: shared::update::Reviewer,
+        then: Option<Continuation>,
+        cx: &mut Context<Self>,
+    ) {
         let this = cx.weak_entity();
         let id = self.id.clone();
         shared::update::open(
             preview,
+            reviewer,
             move |cx| {
                 let this = this.clone();
                 let id = id.clone();
+                let then = then.as_ref().and_then(|then| then.borrow_mut().take());
                 let task = crate::backend::run(async move { Ok(theseus::instance::update_shared_instance(&id).await?) });
                 cx.spawn(async move |cx| {
                     let result = task.await;
                     let _ = this.update(cx, |this, cx| {
                         match result {
-                            Ok(job) => this.update_job = Some(job.job_id),
+                            Ok(job) => {
+                                this.update_job = Some(job.job_id);
+                                this.after_update = then;
+                            }
                             Err(error) => match shared::unavailable_reason(&error) {
                                 Some(reason) => this.handle_unavailable(Some(reason), cx),
                                 None => shared::notify_error(cx, &error),
@@ -609,4 +694,42 @@ impl Render for InstanceAdmonitions {
             .child(stack)
             .into_any_element()
     }
+}
+
+/// `reportSharedInstance`: a member reports the shared instance from its install preview, closing
+/// "Update to play" first when it was opened from there. Leaving "Delete instance" checked asks to
+/// delete the local copy afterwards.
+pub(super) fn report(instance_id: &str, close_update: bool, cx: &mut App) {
+    let Some(meta) = crate::shell::store(cx).read(cx).instance(instance_id).cloned() else { return };
+    let Some(attachment) = meta.shared_instance.filter(|s| s.role == SharedInstanceRole::Member) else { return };
+    let shared_id = attachment.id.clone();
+    let name = meta.instance.name.clone();
+    let task = crate::backend::run(async move {
+        Ok(theseus::instance::get_shared_instance_install_preview(&shared_id, name).await?)
+    });
+    let instance_id = instance_id.to_string();
+    cx.spawn(async move |cx| {
+        let result = task.await;
+        cx.update(|cx| match result {
+            Ok(preview) => {
+                if close_update {
+                    crate::ui::close_modal(cx);
+                }
+                shared::install::InstallModal::open_report(
+                    preview,
+                    attachment.manager_id.clone(),
+                    move |delete, cx| {
+                        let Some(window) = cx.active_window() else { return };
+                        if delete {
+                            let id = instance_id.clone();
+                            let _ = window.update(cx, |_, window, cx| crate::pages::home::confirm_delete(&id, window, cx));
+                        }
+                    },
+                    cx,
+                );
+            }
+            Err(error) => shared::notify_error(cx, &error),
+        });
+    })
+    .detach();
 }

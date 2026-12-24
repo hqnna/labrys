@@ -230,7 +230,7 @@ impl PublishModal {
     }
 
     fn diff_list(&self, cx: &mut Context<Self>) -> AnyElement {
-        diff_list(&self.diffs, self.config_expanded, |this: &mut Self| &mut this.config_expanded, cx)
+        diff_list(&self.diffs, false, self.config_expanded, |this: &mut Self| &mut this.config_expanded, cx)
     }
 
     fn file_tree(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -452,16 +452,19 @@ impl Render for PublishModal {
 }
 
 /// `ContentDiffList`: the changes, one 40px row each, with the config files row expanding into
-/// its folders. `expanded` points at the view's "config folders open" flag.
+/// its folders. `expanded` points at the view's "config folders open" flag. With
+/// `show_external_warnings`, added files that aren't on Modrinth come first, tinted orange.
 pub(super) fn diff_list<V: 'static>(
     all: &[SharedInstanceUpdateDiff],
+    show_external_warnings: bool,
     config_expanded: bool,
     expanded: fn(&mut V) -> &mut bool,
     cx: &mut Context<V>,
 ) -> AnyElement {
     let t = cx.theme().clone();
+    let warns = |d: &SharedInstanceUpdateDiff| show_external_warnings && is_external(d);
     let mut diffs = all.to_vec();
-    diffs.sort_by_key(|d| diff_order(kind(d)));
+    diffs.sort_by_key(|d| (!warns(d), diff_order(kind(d))));
     let config_folders = config_folders(all);
     let count = diffs.len();
     let mut list = div()
@@ -502,8 +505,9 @@ pub(super) fn diff_list<V: 'static>(
             Kind::ConfigFilesUpdated => ("file-cog", t.base),
             _ => ("refresh-cw", t.base),
         };
+        let external = warns(diff);
         let name = diff_name(diff);
-        let version = version_label(diff);
+        let version = if external { diff.file_name.as_deref().map(percent_decode) } else { version_label(diff) };
         let line = t.surface_5;
         let row = div()
             .id(("publish-diff", index))
@@ -512,7 +516,13 @@ pub(super) fn diff_list<V: 'static>(
             .flex()
             .items_center()
             .gap(px(8.))
-            .px(px(8.))
+            .map(|el| {
+                if external {
+                    el.mx(px(-12.)).px(px(20.)).bg(crate::theme::with_alpha(t.orange, 0.1))
+                } else {
+                    el.px(px(8.))
+                }
+            })
             .child(
                 div()
                     .relative()
@@ -538,7 +548,11 @@ pub(super) fn diff_list<V: 'static>(
                     .gap(px(4.))
                     .text_size(px(14.))
                     .child(div().flex_none().text_color(t.base).child(diff_type_label(diff)))
-                    .when_some(name, |el, name| {
+                    .when(external, |el| {
+                        el.child(icon_sized("circle-alert", px(16.), t.orange))
+                            .child(div().truncate().font_weight(FontWeight::MEDIUM).text_color(t.orange).child("Unknown"))
+                    })
+                    .when_some(name.filter(|_| !external), |el, name| {
                         el.child(div().truncate().font_weight(FontWeight::MEDIUM).text_color(t.contrast).child(name))
                     }),
             )
@@ -550,7 +564,7 @@ pub(super) fn diff_list<V: 'static>(
                         .min_w_0()
                         .truncate()
                         .text_size(px(12.))
-                        .text_color(t.base)
+                        .text_color(if external { t.orange } else { t.base })
                         .child(version),
                 )
             })
@@ -606,6 +620,11 @@ pub(super) fn diff_list<V: 'static>(
         }
     }
     list.into_any_element()
+}
+
+/// `showsExternalWarning` without the flag: an added file that isn't a Modrinth project.
+pub(super) fn is_external(diff: &SharedInstanceUpdateDiff) -> bool {
+    kind(diff) == Kind::Added && diff.project_id.is_none() && diff.file_name.is_some()
 }
 
 fn diff_order(kind: Kind) -> u8 {

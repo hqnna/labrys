@@ -153,8 +153,10 @@ impl WorldsTab {
         .detach();
     }
 
+    /// `joinWorld`: locked instances can't be joined; errors go to the error modal.
     fn play(&mut self, world: &World, cx: &mut Context<Self>) {
-        if !super::require_minecraft_account(cx) {
+        let blocked = crate::shell::store(cx).read(cx).instance(&self.id).is_none_or(|m| m.launch_blocked);
+        if blocked || !super::require_minecraft_account(cx) {
             return;
         }
         let quick = match &world.details {
@@ -176,7 +178,7 @@ impl WorldsTab {
             this.update(cx, |this, cx| {
                 this.starting = None;
                 if let Err(error) = result {
-                    super::show_error("Couldn't launch the instance", &error, cx);
+                    crate::ui::show_error(&error, crate::ui::ErrorContext { instance_id: Some(this.id.clone()) }, cx);
                 }
                 cx.notify();
             })

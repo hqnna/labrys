@@ -506,30 +506,50 @@ fn instance_card(meta: &InstanceMetadata, width: gpui::Pixels, store: &Store, cx
         )
 }
 
-/// The round play / stop button shown on instance cards and rows.
-pub fn play_button(id: &str, running: bool, installing: bool, size: ButtonSize, _cx: &App) -> Button {
+/// The round play / stop button shown on instance cards and rows. Locked shared instances
+/// (`launch_blocked`) can't be played.
+pub fn play_button(id: &str, running: bool, installing: bool, size: ButtonSize, cx: &App) -> Button {
     let id_owned = id.to_string();
+    let locked = crate::shell::store(cx).read(cx).instance(id).is_some_and(|m| m.launch_blocked);
     if running {
         Button::icon_button(SharedString::from(format!("stop-{id}")), "stop-circle", "Stop")
             .kind(ButtonKind::Colored(ButtonColor::Red))
             .size(size)
             .on_click(move |_, _, _| stop_instance(&id_owned))
     } else {
-        Button::icon_button(SharedString::from(format!("play-{id}")), "play", if installing { "Installing..." } else { "Play" })
+        let tooltip = if locked {
+            "This instance has been locked"
+        } else if installing {
+            "Installing..."
+        } else {
+            "Play"
+        };
+        Button::icon_button(SharedString::from(format!("play-{id}")), "play", tooltip)
             .kind(ButtonKind::Colored(ButtonColor::Brand))
             .size(size)
-            .disabled(installing)
-            .on_click(move |_, _, _| play_instance(&id_owned))
+            .disabled(installing || locked)
+            .on_click(move |_, _, cx| play_instance(&id_owned, cx))
     }
 }
 
-pub fn play_instance(id: &str) {
+/// `run(instance.id).catch(handleSevereError)`, as the library cards, Jump back in and the
+/// instance menus launch. Shared-instance availability is checked by `run` itself, which marks a
+/// deleted, revoked or locked instance in the store before failing.
+pub fn play_instance(id: &str, cx: &mut App) {
+    if crate::shell::store(cx).read(cx).instance(id).is_none_or(|m| m.launch_blocked) {
+        return;
+    }
     let id = id.to_string();
-    crate::backend::runtime().spawn(async move {
-        if let Err(error) = theseus::instance::run(&id, theseus::instance::QuickPlayType::None).await {
-            tracing::error!("Failed to launch: {error:#}");
+    let instance_id = id.clone();
+    let task = crate::backend::run(async move { theseus::instance::run(&id, theseus::instance::QuickPlayType::None).await });
+    cx.spawn(async move |cx| {
+        if let Err(error) = task.await {
+            cx.update(|cx| {
+                crate::ui::show_error(&error, crate::ui::ErrorContext { instance_id: Some(instance_id) }, cx)
+            });
         }
-    });
+    })
+    .detach();
 }
 
 pub fn stop_instance(id: &str) {
@@ -554,11 +574,12 @@ pub fn instance_menu(id: &str, cx: &App) -> Vec<MenuItem> {
     let installing = store.active_job(id).is_some();
     let (a, b, c, d) = (id.to_string(), id.to_string(), id.to_string(), id.to_string());
     let mut items = Vec::new();
+    let locked = store.instance(id).is_some_and(|m| m.launch_blocked);
     if running {
         items.push(MenuItem::new("Stop", move |_, _| stop_instance(&a)).icon("stop-circle").tone(|t| t.red));
-    } else {
+    } else if !locked {
         items.push(
-            MenuItem::new("Play", move |_, _| play_instance(&a)).icon("play").tone(|t| t.brand).disabled(installing),
+            MenuItem::new("Play", move |_, cx| play_instance(&a, cx)).icon("play").tone(|t| t.brand).disabled(installing),
         );
     }
     items.push(MenuItem::Divider);

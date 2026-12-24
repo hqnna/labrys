@@ -113,8 +113,9 @@ pub fn render(page: &mut InstancePage, meta: &InstanceMetadata, _window: &mut Wi
     let context_menu = {
         let weak = cx.weak_entity();
         let id = id.clone();
+        let content_locked = meta.content_locked;
         move |event: &gpui::MouseDownEvent, _: &mut Window, cx: &mut App| {
-            open_menu(event.position, Anchor::TopLeft, instance_actions(&id, running, weak.clone()), cx)
+            open_menu(event.position, Anchor::TopLeft, instance_actions(&id, running, content_locked, weak.clone()), cx)
         }
     };
 
@@ -208,7 +209,7 @@ fn format_playtime(seconds: u64) -> String {
 }
 
 /// The right-click "Instance actions" menu on the header.
-fn instance_actions(id: &str, running: bool, page: gpui::WeakEntity<InstancePage>) -> Vec<MenuItem> {
+fn instance_actions(id: &str, running: bool, content_locked: bool, page: gpui::WeakEntity<InstancePage>) -> Vec<MenuItem> {
     let (folder_id, edit_id) = (id.to_string(), id.to_string());
     let mut items = Vec::new();
     if running {
@@ -220,7 +221,7 @@ fn instance_actions(id: &str, running: bool, page: gpui::WeakEntity<InstancePage
             .icon("stop-circle")
             .tone(|t| t.red),
         );
-    } else {
+    } else if !content_locked {
         let page = page.clone();
         items.push(
             MenuItem::new("Play", move |_, cx| {
@@ -269,6 +270,15 @@ fn more_actions(meta: &InstanceMetadata, _page: gpui::WeakEntity<InstancePage>) 
         items.push(
             MenuItem::new("Create shortcut", move |_, cx| create_shortcut(name.clone(), id.clone(), None, None, cx))
                 .icon("external"),
+        );
+    }
+    if meta.shared_instance.as_ref().is_some_and(|s| s.role == theseus::prelude::SharedInstanceRole::Member) {
+        let id = meta.instance.id.clone();
+        items.push(MenuItem::Divider);
+        items.push(
+            MenuItem::new("Report", move |_, cx| super::admonitions::report(&id, false, cx))
+                .icon("report")
+                .tone(|t| t.red),
         );
     }
     items
