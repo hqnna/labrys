@@ -516,10 +516,16 @@ impl Element for Glide {
 /// `floating-expand`: 125ms `--ease-out-expo` both ways.
 pub const EXPAND: Duration = Duration::from_millis(125);
 
+/// How long after the click the original's menus first paint, beyond our own first frame:
+/// the panel mounts hidden, is positioned after `nextTick` and only then starts its enter
+/// transition, which measures two frames later than ours.
+pub const EXPAND_OPEN_DELAY: Duration = Duration::from_millis(32);
+
 /// The eased `floating-expand` progress of `presence`, requesting frames while it runs.
 pub fn floating_expand_progress(presence: &Presence, window: &Window) -> f32 {
-    presence.tick(EXPAND, Duration::ZERO, window);
-    presence.eased(EXPAND, Duration::ZERO, ease_out_expo)
+    let delay = if presence.is_shown() { EXPAND_OPEN_DELAY } else { Duration::ZERO };
+    presence.tick(EXPAND, delay, window);
+    presence.eased(EXPAND, delay, ease_out_expo)
 }
 
 /// A `transform-origin`.
