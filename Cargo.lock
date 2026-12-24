@@ -5052,6 +5052,7 @@ dependencies = [
  "icu_datetime",
  "icu_decimal",
  "icu_experimental",
+ "icu_list",
  "icu_locale_core",
  "icu_provider",
  "icu_time",

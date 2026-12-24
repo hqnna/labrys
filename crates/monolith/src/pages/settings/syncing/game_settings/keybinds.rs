@@ -79,60 +79,60 @@ pub fn token_from_mouse(button: MouseButton) -> String {
 }
 
 fn keyboard_label(identifier: &str) -> String {
-    let named = |id: &str| -> Option<&'static str> {
+    let named = |id: &str| -> Option<String> {
         Some(match id {
-            "escape" => "Escape",
-            "minus" => "-",
-            "equal" => "=",
-            "backspace" => "Backspace",
-            "tab" => "Tab",
-            "left.bracket" => "[",
-            "right.bracket" => "]",
-            "enter" => "Enter",
-            "left.control" => "Left Ctrl",
-            "semicolon" => ";",
-            "apostrophe" => "'",
-            "grave.accent" => "`",
-            "left.shift" => "Left Shift",
-            "backslash" => "\\",
-            "comma" => ",",
-            "period" => ".",
-            "slash" => "/",
-            "right.shift" => "Right Shift",
-            "left.alt" => "Left Alt",
-            "space" => "Space",
-            "caps.lock" => "Caps Lock",
-            "num.lock" => "Num Lock",
-            "scroll.lock" => "Scroll Lock",
-            "keypad.subtract" => "-",
-            "keypad.add" => "+",
-            "keypad.decimal" => ".",
-            "keypad.equal" => "=",
-            "keypad.enter" => "Enter",
-            "right.control" => "Right Ctrl",
-            "keypad.divide" => "/",
-            "keypad.multiply" => "*",
-            "print.screen" => "Print Screen",
-            "right.alt" => "Right Alt",
-            "pause" => "Pause",
-            "home" => "Home",
-            "up" => "Up Arrow",
-            "page.up" => "Page Up",
-            "left" => "Left Arrow",
-            "right" => "Right Arrow",
-            "end" => "End",
-            "down" => "Down Arrow",
-            "page.down" => "Page Down",
-            "insert" => "Insert",
-            "delete" => "Delete",
-            "menu" => "Menu",
-            "left.win" => "Left Super",
-            "right.win" => "Right Super",
+            "escape" => fl!("app-settings-game-options-keybind-key-escape"),
+            "minus" => "-".into(),
+            "equal" => "=".into(),
+            "backspace" => fl!("app-settings-game-options-keybind-key-backspace"),
+            "tab" => fl!("app-settings-game-options-keybind-key-tab"),
+            "left.bracket" => "[".into(),
+            "right.bracket" => "]".into(),
+            "enter" => fl!("app-settings-game-options-keybind-key-enter"),
+            "left.control" => fl!("app-settings-game-options-keybind-key-left-control"),
+            "semicolon" => ";".into(),
+            "apostrophe" => "'".into(),
+            "grave.accent" => "`".into(),
+            "left.shift" => fl!("app-settings-game-options-keybind-key-left-shift"),
+            "backslash" => "\\".into(),
+            "comma" => ",".into(),
+            "period" => ".".into(),
+            "slash" => "/".into(),
+            "right.shift" => fl!("app-settings-game-options-keybind-key-right-shift"),
+            "left.alt" => fl!("app-settings-game-options-keybind-key-left-alt"),
+            "space" => fl!("app-settings-game-options-keybind-key-space"),
+            "caps.lock" => fl!("app-settings-game-options-keybind-key-caps-lock"),
+            "num.lock" => fl!("app-settings-game-options-keybind-key-num-lock"),
+            "scroll.lock" => fl!("app-settings-game-options-keybind-key-scroll-lock"),
+            "keypad.subtract" => "-".into(),
+            "keypad.add" => "+".into(),
+            "keypad.decimal" => ".".into(),
+            "keypad.equal" => "=".into(),
+            "keypad.enter" => fl!("app-settings-game-options-keybind-key-enter"),
+            "right.control" => fl!("app-settings-game-options-keybind-key-right-control"),
+            "keypad.divide" => "/".into(),
+            "keypad.multiply" => "*".into(),
+            "print.screen" => fl!("app-settings-game-options-keybind-key-print-screen"),
+            "right.alt" => fl!("app-settings-game-options-keybind-key-right-alt"),
+            "pause" => fl!("app-settings-game-options-keybind-key-pause"),
+            "home" => fl!("app-settings-game-options-keybind-key-home"),
+            "up" => fl!("app-settings-game-options-keybind-key-arrow-up"),
+            "page.up" => fl!("app-settings-game-options-keybind-key-page-up"),
+            "left" => fl!("app-settings-game-options-keybind-key-arrow-left"),
+            "right" => fl!("app-settings-game-options-keybind-key-arrow-right"),
+            "end" => fl!("app-settings-game-options-keybind-key-end"),
+            "down" => fl!("app-settings-game-options-keybind-key-arrow-down"),
+            "page.down" => fl!("app-settings-game-options-keybind-key-page-down"),
+            "insert" => fl!("app-settings-game-options-keybind-key-insert"),
+            "delete" => fl!("app-settings-game-options-keybind-key-delete"),
+            "menu" => fl!("app-settings-game-options-keybind-key-menu"),
+            "left.win" => fl!("app-settings-game-options-keybind-key-left-super"),
+            "right.win" => fl!("app-settings-game-options-keybind-key-right-super"),
             _ => return None,
         })
     };
     if identifier == "unknown" {
-        return "Unbound".into();
+        return fl!("app-settings-game-options-keybind-key-unbound").into();
     }
     let single = identifier.len() == 1;
     if single && identifier.chars().all(|c| c.is_ascii_lowercase()) {
@@ -147,8 +147,8 @@ fn keyboard_label(identifier: &str) -> String {
         return identifier.to_uppercase();
     }
     if let Some(key) = identifier.strip_prefix("keypad.") {
-        let key = named(identifier).map(str::to_string).unwrap_or_else(|| key.to_string());
-        return format!("Numpad {key}");
+        let key = named(identifier).unwrap_or_else(|| key.to_string());
+        return fl!("app-settings-game-options-keybind-key-keypad-key", key = key);
     }
     if let Some(label) = named(identifier) {
         return label.into();
@@ -165,10 +165,10 @@ fn keyboard_label(identifier: &str) -> String {
 
 fn modifier_label(modifier: &str) -> String {
     match modifier.to_uppercase().as_str() {
-        "CONTROL" | "CTRL" => "Ctrl".into(),
-        "SHIFT" => "Shift".into(),
-        "ALT" => "Alt".into(),
-        "META" | "SUPER" => "Super".into(),
+        "CONTROL" | "CTRL" => fl!("app-settings-game-options-keybind-modifier-control").into(),
+        "SHIFT" => fl!("app-settings-game-options-keybind-modifier-shift").into(),
+        "ALT" => fl!("app-settings-game-options-keybind-modifier-alt").into(),
+        "META" | "SUPER" => fl!("app-settings-game-options-keybind-modifier-super").into(),
         _ => modifier.to_string(),
     }
 }
@@ -182,17 +182,17 @@ pub fn format_keybind(value: &str) -> String {
     let label = if let Some(id) = key.strip_prefix("key.keyboard.") {
         keyboard_label(id)
     } else if key == "key.mouse.left" {
-        "Left Mouse".into()
+        fl!("app-settings-game-options-keybind-mouse-left").into()
     } else if key == "key.mouse.right" {
-        "Right Mouse".into()
+        fl!("app-settings-game-options-keybind-mouse-right").into()
     } else if key == "key.mouse.middle" {
-        "Middle Mouse".into()
+        fl!("app-settings-game-options-keybind-mouse-middle").into()
     } else if let Some(button) = key.strip_prefix("key.mouse.") {
-        format!("Mouse {button}")
+        fl!("app-settings-game-options-keybind-mouse-button", button = button)
     } else if let Some(code) = key.strip_prefix("scancode.") {
-        format!("Scancode {code}")
+        fl!("app-settings-game-options-keybind-scancode", code = code)
     } else {
-        "Unknown key".into()
+        fl!("app-settings-game-options-keybind-key-unknown").into()
     };
     match modifier {
         Some(modifier) if !modifier.is_empty() && key != "key.keyboard.unknown" => {

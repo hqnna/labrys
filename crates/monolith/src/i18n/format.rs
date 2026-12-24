@@ -251,3 +251,12 @@ pub fn format_bytes(bytes: u64, decimals: i32) -> String {
         _ => fl!("format-bytes-4", count = count),
     }
 }
+
+/// `Intl.ListFormat(locale, { type: 'conjunction' })`: "a, b, and c".
+pub fn format_list(items: &[String]) -> String {
+    let formatters = current();
+    match icu_list::ListFormatter::try_new_and((&formatters.icu).into(), Default::default()) {
+        Ok(list) => list.format(items.iter().map(String::as_str)).to_string(),
+        Err(_) => items.join(", "),
+    }
+}

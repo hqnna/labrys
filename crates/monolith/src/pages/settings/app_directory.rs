@@ -51,7 +51,7 @@ fn copy_path(path: &str, cx: &mut App) {
     cx.write_to_clipboard(ClipboardItem::new_string(path.to_string()));
     notify(
         cx,
-        Toast::new(ToastKind::Success, "Path copied").text("The app directory path has been copied to your clipboard."),
+        Toast::new(ToastKind::Success, fl!("app-settings-resource-management-app-directory-path-copied-title")).text(fl!("app-settings-resource-management-app-directory-path-copied-text")),
     );
 }
 
@@ -221,15 +221,15 @@ impl Render for AppDirectory {
         let current = self.current_dir();
         let busy = self.busy;
         let open_label = if cfg!(target_os = "macos") {
-            "Open in Finder"
+            fl!("app-settings-resource-management-app-directory-open-in-finder")
         } else if cfg!(windows) {
-            "Open in File Explorer"
+            fl!("app-settings-resource-management-app-directory-open-in-explorer")
         } else {
-            "Open folder"
+            fl!("app-settings-resource-management-app-directory-open-folder")
         };
         let open_dir = current.clone();
         let change = |id: &'static str| {
-            Button::new(id).label("Change directory").icon("folder-search")
+            Button::new(id).label(fl!("app-settings-resource-management-app-directory-change")).icon("folder-search")
         };
         let change_button = if self.is_default_dir() {
             change("change-app-dir")
@@ -242,11 +242,11 @@ impl Render for AppDirectory {
                 change("change-app-dir").disabled(busy).on_click(cx.listener(|this, _, _, cx| this.show_modal(None, cx))),
                 Button::new("change-app-dir-more")
                     .icon("dropdown")
-                    .tooltip("More directory options")
+                    .tooltip(fl!("app-settings-resource-management-app-directory-more-change-options"))
                     .disabled(busy)
                     .on_click(move |event, _, cx| {
                         let weak = weak.clone();
-                        let item = MenuItem::new("Change to default", move |_, cx| {
+                        let item = MenuItem::new(fl!("app-settings-resource-management-app-directory-change-to-default"), move |_, cx| {
                             let _ = weak.update(cx, |this, cx| {
                                 if let Some(default) = this.default_dir.clone() {
                                     this.show_modal(Some(default), cx);
@@ -275,7 +275,7 @@ impl Render for AppDirectory {
             .when_some(self.pending_dir(), |el, pending| {
                 el.child(
                     Admonition::new(AdmonitionKind::Warning)
-                        .child(format!("Your app directory will move to {pending} the next time Monolith opens."))
+                        .child(fl!("app-settings-resource-management-app-directory-pending", path = pending.clone()))
                         .actions(
                             div()
                                 .flex()
@@ -283,7 +283,7 @@ impl Render for AppDirectory {
                                 .gap(px(8.))
                                 .child(
                                     Button::new("cancel-app-dir-move")
-                                        .label("Cancel move")
+                                        .label(fl!("app-settings-resource-management-app-directory-cancel-move"))
                                         .icon("x")
                                         .kind(ButtonKind::Outlined(None))
                                         .disabled(busy)
@@ -291,7 +291,7 @@ impl Render for AppDirectory {
                                 )
                                 .child(
                                     Button::new("app-dir-move-now")
-                                        .label("Move and restart now")
+                                        .label(fl!("app-settings-resource-management-app-directory-move-now"))
                                         .icon("refresh-cw")
                                         .kind(ButtonKind::Colored(ButtonColor::Red))
                                         .disabled(busy)
@@ -359,7 +359,7 @@ impl ChangeDirectoryModal {
             files: false,
             directories: true,
             multiple: false,
-            prompt: Some("Select a new app directory".into()),
+            prompt: Some(fl!("app-settings-resource-management-app-directory-modal-picker-title").into()),
         });
         cx.spawn(async move |this, cx| {
             let Ok(Ok(Some(paths))) = paths.await else { return };
@@ -386,11 +386,11 @@ impl Render for ChangeDirectoryModal {
         let nested = self.nested();
         let drive_root = self.new_dir.as_deref().is_some_and(is_drive_root);
         let can_move = self.can_move(cx);
-        let label = |text: &'static str| div().line_height(px(20.)).font_weight(FontWeight::SEMIBOLD).text_color(t.contrast).child(text);
-        let message = |text: &'static str, color| div().text_size(px(14.)).line_height(px(20.)).text_color(color).child(text);
+        let label = |text: String| div().line_height(px(20.)).font_weight(FontWeight::SEMIBOLD).text_color(t.contrast).child(text);
+        let message = |text: String, color| div().text_size(px(14.)).line_height(px(20.)).text_color(color).child(text);
         let current = self.current_dir.clone();
         let weak = cx.weak_entity();
-        ModalFrame::new("Change app directory")
+        ModalFrame::new(fl!("app-settings-resource-management-app-directory-modal-header"))
             .width(px(560.))
             .child(
                 div()
@@ -400,10 +400,10 @@ impl Render for ChangeDirectoryModal {
                     .child(
                         Admonition::new(AdmonitionKind::Critical)
                             .header("All your files will be moved")
-                            .child("You won't be able to use Monolith while we move your data. This may take a while."),
+                            .child(fl!("app-settings-resource-management-app-directory-modal-admonition-body")),
                     )
                     .child(
-                        div().flex().flex_col().gap(px(8.)).child(label("Current")).child(path_button(
+                        div().flex().flex_col().gap(px(8.)).child(label(fl!("app-settings-resource-management-app-directory-modal-current"))).child(path_button(
                             "app-dir-current",
                             current.clone(),
                             false,
@@ -418,10 +418,10 @@ impl Render for ChangeDirectoryModal {
                             .flex()
                             .flex_col()
                             .gap(px(8.))
-                            .child(label("New"))
+                            .child(label(fl!("app-settings-resource-management-app-directory-modal-new")))
                             .child(path_button(
                                 "app-dir-new",
-                                self.new_dir.clone().unwrap_or_else(|| "Choose a folder".into()),
+                                self.new_dir.clone().unwrap_or_else(|| fl!("app-settings-resource-management-app-directory-modal-choose").into()),
                                 self.new_dir.is_none(),
                                 "folder-search",
                                 self.locked,
@@ -437,13 +437,13 @@ impl Render for ChangeDirectoryModal {
                                         .flex_col()
                                         .gap(px(4.))
                                         .when(running, |el| {
-                                            el.child(message("Close all running instances before changing the app directory.", t.red))
+                                            el.child(message(fl!("app-settings-resource-management-app-directory-modal-instances-running"), t.red))
                                         })
                                         .when(nested, |el| {
-                                            el.child(message("The new folder can't be inside your current app directory, or contain it.", t.red))
+                                            el.child(message(fl!("app-settings-resource-management-app-directory-modal-nested"), t.red))
                                         })
                                         .when(!nested && drive_root, |el| {
-                                            el.child(message("Choose a folder rather than the top of a drive, so your files don't mix with everything else on it.", t.orange))
+                                            el.child(message(fl!("app-settings-resource-management-app-directory-modal-drive-root"), t.orange))
                                         }),
                                 )
                             }),
@@ -457,26 +457,26 @@ impl Render for ChangeDirectoryModal {
                     .gap(px(8.))
                     .child(
                         Button::new("app-dir-cancel")
-                            .label("Cancel")
+                            .label(fl!("app-java-detection-cancel"))
                             .icon("x")
                             .kind(ButtonKind::Outlined(None))
                             .on_click(|_, _, cx| close_modal(cx)),
                     )
                     .child(split_button(
                         Button::new("app-dir-move")
-                            .label("Move and restart")
+                            .label(fl!("app-settings-resource-management-app-directory-modal-move-and-restart"))
                             .icon("refresh-cw")
                             .kind(ButtonKind::Colored(ButtonColor::Red))
                             .disabled(!can_move)
                             .on_click(cx.listener(|this, _, _, cx| this.confirm(true, cx))),
                         Button::new("app-dir-move-more")
                             .icon("dropdown")
-                            .tooltip("More move options")
+                            .tooltip(fl!("app-settings-resource-management-app-directory-modal-more-options"))
                             .kind(ButtonKind::Colored(ButtonColor::Red))
                             .disabled(!can_move)
                             .on_click(move |event, _, cx| {
                                 let weak = weak.clone();
-                                let item = MenuItem::new("Move on next launch", move |_, cx| {
+                                let item = MenuItem::new(fl!("app-settings-resource-management-app-directory-modal-move-later"), move |_, cx| {
                                     let _ = weak.update(cx, |this, cx| this.confirm(false, cx));
                                 })
                                 .icon("clock");

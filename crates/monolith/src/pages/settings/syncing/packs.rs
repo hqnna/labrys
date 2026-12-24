@@ -48,12 +48,12 @@ enum SortField {
 impl SortField {
     const ALL: [Self; 4] = [Self::Name, Self::Author, Self::Updated, Self::Added];
 
-    fn label(self) -> &'static str {
+    fn label(self) -> String {
         match self {
-            Self::Name => "Name",
-            Self::Author => "Author",
-            Self::Updated => "Last updated",
-            Self::Added => "Date added",
+            Self::Name => fl!("app-library-sort-name"),
+            Self::Author => fl!("content-page-layout-sort-field-author"),
+            Self::Updated => fl!("content-page-layout-sort-field-updated"),
+            Self::Added => fl!("content-page-layout-sort-field-added"),
         }
     }
 
@@ -132,22 +132,24 @@ const OPEN_SOURCE_LICENSES: &[&str] = &[
 ];
 
 /// `environmentFilterMessages`, in `ENVIRONMENT_FILTER_VALUES` order.
-const ENVIRONMENT_OPTIONS: [(&str, &str); 4] = [
-    ("client", "Client-side only"),
-    ("server", "Server-side only"),
-    ("client_and_server", "Client and server"),
-    ("singleplayer", "Singleplayer only"),
-];
+fn environment_options() -> [(&'static str, String); 4] {
+    [
+    ("client", fl!("project-environment-client-only-title")),
+    ("server", fl!("project-environment-dedicated-server-only-title")),
+    ("client_and_server", fl!("project-card-environment-client-and-server")),
+    ("singleplayer", fl!("project-environment-singleplayer-only-title")),
+    ]
+}
 
 impl FilterKey {
-    fn label(self) -> &'static str {
+    fn label(self) -> String {
         match self {
-            Self::Environment => "Environment",
-            Self::Category => "Category",
-            Self::State => "State",
-            Self::Updates => "Update available",
-            Self::OpenSource => "Open source",
-            Self::External => "External",
+            Self::Environment => fl!("content-page-layout-group-by-environment"),
+            Self::Category => fl!("content-metadata-filter-category"),
+            Self::State => fl!("content-metadata-filter-state"),
+            Self::Updates => fl!("content-metadata-filter-update-available"),
+            Self::OpenSource => fl!("content-metadata-filter-open-source"),
+            Self::External => fl!("content-metadata-filter-source-external"),
         }
     }
 
@@ -175,8 +177,8 @@ impl FilterKey {
                     Some(E::SingleplayerOnly) => "singleplayer",
                     _ => return Vec::new(),
                 };
-                let label = ENVIRONMENT_OPTIONS.iter().find(|(v, _)| *v == value).map_or("", |(_, l)| *l);
-                one(value, label)
+                let label = environment_options().into_iter().find(|(v, _)| *v == value).map(|(_, l)| l).unwrap_or_default();
+                one(value, &label)
             }
             Self::Category => {
                 let Some(project) = &item.project else { return Vec::new() };
@@ -191,24 +193,24 @@ impl FilterKey {
             }
             Self::State => {
                 if item.enabled {
-                    one("enabled", "Enabled")
+                    one("enabled", &fl!("content-metadata-filter-state-enabled"))
                 } else {
-                    one("disabled", "Disabled")
+                    one("disabled", &fl!("content-metadata-filter-state-disabled"))
                 }
             }
             Self::Updates => {
-                if item.has_update { one("available", "Update available") } else { Vec::new() }
+                if item.has_update { one("available", &fl!("content-metadata-filter-update-available")) } else { Vec::new() }
             }
             Self::OpenSource => {
                 let open = item.project.as_ref().is_some_and(|p| {
                     let id = p.license.id.strip_suffix("-only").or(p.license.id.strip_suffix("-or-later")).unwrap_or(&p.license.id);
                     OPEN_SOURCE_LICENSES.contains(&id)
                 });
-                if open { one("open_source", "Open source") } else { Vec::new() }
+                if open { one("open_source", &fl!("content-metadata-filter-open-source")) } else { Vec::new() }
             }
             // `isExternal`: `external` (no project, set by `synced-packs.ts`) or no license.
             Self::External => {
-                if item.project.is_none() { one("external", "External") } else { Vec::new() }
+                if item.project.is_none() { one("external", &fl!("content-metadata-filter-source-external")) } else { Vec::new() }
             }
         }
     }
@@ -217,7 +219,7 @@ impl FilterKey {
     /// item shares, sorted by label.
     fn options(self, items: &[ContentItem]) -> Vec<(String, String)> {
         if self == Self::Environment {
-            return ENVIRONMENT_OPTIONS.iter().map(|(v, l)| (v.to_string(), l.to_string())).collect();
+            return environment_options().iter().map(|(v, l)| (v.to_string(), l.to_string())).collect();
         }
         let mut options: Vec<(String, String)> = Vec::new();
         let mut counts: HashMap<String, usize> = HashMap::new();
@@ -436,7 +438,7 @@ impl SyncedPacksModal {
                 .checked(field == sort)
             })
             .collect();
-        let (first, second) = if sort.alphabetical() { ("A-Z", "Z-A") } else { ("Newest first", "Oldest first") };
+        let (first, second) = if sort.alphabetical() { ("A-Z".to_string(), "Z-A".to_string()) } else { (fl!("content-page-layout-sort-direction-date-descending"), fl!("content-page-layout-sort-direction-date-ascending")) };
         let default_ascending = sort.alphabetical();
         items.push(MenuItem::Element(Rc::new(move |t| {
             let (set, weak, fields) = (set.clone(), weak.clone(), fields.clone());
@@ -450,8 +452,8 @@ impl SyncedPacksModal {
                     crate::ui::Tabs::new("synced-packs-sort-direction", selected)
                         .style(TabsStyle::Toolbar)
                         .full_width(true)
-                        .tab(first, None)
-                        .tab(second, None)
+                        .tab(first.clone(), None)
+                        .tab(second.clone(), None)
                         .on_select(move |i, _, _, cx| {
                             let ascending = if i == 0 { default_ascending } else { !default_ascending };
                             set(sort, ascending, cx);
@@ -525,7 +527,7 @@ impl SyncedPacksModal {
             .iter()
             .map(|(key, options)| {
                 if key.direct() {
-                    self.option_item(*key, &options[0].0, key.label(), cx)
+                    self.option_item(*key, &options[0].0, &key.label(), cx)
                 } else {
                     let submenu = options.iter().map(|(value, label)| self.option_item(*key, value, label, cx)).collect();
                     MenuItem::submenu(key.label(), submenu)
@@ -581,9 +583,12 @@ impl SyncedPacksModal {
                     .child(clear)
             } else {
                 let summary = if selected.len() == 1 {
-                    options.iter().find(|(v, _)| *v == selected[0]).map_or("1 selected".to_string(), |(_, l)| l.clone())
+                    options
+                        .iter()
+                        .find(|(v, _)| *v == selected[0])
+                        .map_or_else(|| fl!("content-selection-bar-selected-count-simple", count = 1), |(_, l)| l.clone())
                 } else {
-                    format!("{} selected", selected.len())
+                    fl!("content-selection-bar-selected-count-simple", count = selected.len())
                 };
                 let options = options.clone();
                 frame
@@ -656,16 +661,16 @@ impl SyncedPacksModal {
                 .gap(px(4.))
                 .text_color(t.secondary)
                 .child(div().mx(px(4.)).child(icon_sized("upload", px(16.), t.secondary)))
-                .child(div().text_size(px(14.)).child("Uploaded file"))
+                .child(div().text_size(px(14.)).child(fl!("content-card-uploaded-file")))
                 .into_any_element(),
             None => div().into_any_element(),
         };
         // `row.synced`: the blue link chip, with `syncStatusLabel` as its tooltip.
         let synced_chip = item.synced_pack.as_ref().map(|pack| {
             let label = if pack.update_pending {
-                "Some synced copies are waiting for changes. An instance may be running, have a frozen or incompatible version, or already contain its own copy."
+                fl!("content-card-sync-update-pending")
             } else {
-                "Synced across instances"
+                fl!("content-card-synced")
             };
             div()
                 .id(SharedString::from(format!("synced-pack-chip-{id}")))
@@ -742,7 +747,7 @@ impl SyncedPacksModal {
                     .child(
                         div()
                             .id(SharedString::from(format!("synced-pack-toggle-wrap-{id}")))
-                            .tooltip_text(if enabled { "Disable" } else { "Enable" })
+                            .tooltip_text(if enabled { fl!("button-disable") } else { fl!("button-enable") })
                             .child(
                                 Toggle::new(SharedString::from(format!("synced-pack-toggle-{id}")), enabled)
                                     .disabled(busy)
@@ -753,14 +758,14 @@ impl SyncedPacksModal {
                         div()
                             .relative()
                             .child(
-                                Button::icon_button(SharedString::from(format!("synced-pack-more-{id}")), "more-vertical", "More options")
+                                Button::icon_button(SharedString::from(format!("synced-pack-more-{id}")), "more-vertical", fl!("button-more-options"))
                                     .kind(ButtonKind::Quiet(None))
                                     .disabled(busy)
                                     .on_click(cx.listener(move |_, _, _, cx| {
                                         let weak = cx.weak_entity();
                                         let item = menu_item.clone();
                                         let items = vec![
-                                            MenuItem::new("Delete", move |_, cx| {
+                                            MenuItem::new(fl!("app-settings-game-options-keybind-key-delete"), move |_, cx| {
                                                 let item = item.clone();
                                                 let _ = weak.update(cx, |this, cx| this.delete(&item, cx));
                                             })
@@ -817,12 +822,12 @@ impl SyncedPacksModal {
                             .py(px(10.))
                             .font_weight(FontWeight::SEMIBOLD)
                             .text_color(t.contrast)
-                            .child(format!("{} selected", self.selected.len())),
+                            .child(fl!("content-selection-bar-selected-count-simple", count = self.selected.len())),
                     )
                     .child(div().mx(px(4.)).w(px(1.)).h(px(24.)).bg(t.surface_5))
                     .child(
                         Button::new("synced-packs-bar-clear")
-                            .label("Clear")
+                            .label(fl!("button-clear"))
                             .kind(ButtonKind::Quiet(None))
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.selected.clear();
@@ -839,11 +844,11 @@ impl SyncedPacksModal {
                     .gap(px(2.))
                     .child(
                         Button::new("synced-packs-bar-enable")
-                            .label("Enable")
+                            .label(fl!("button-enable"))
                             .icon("power")
                             .kind(ButtonKind::Quiet(None))
                             .disabled(all_enabled || self.busy)
-                            .tooltip(if all_enabled { "All selected content is already enabled" } else { "Enable" })
+                            .tooltip(if all_enabled { fl!("content-selection-bar-all-already-enabled") } else { fl!("button-enable") })
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.selected.clear();
                                 this.toggle(enable_ids.clone(), true, cx);
@@ -851,11 +856,11 @@ impl SyncedPacksModal {
                     )
                     .child(
                         Button::new("synced-packs-bar-disable")
-                            .label("Disable")
+                            .label(fl!("button-disable"))
                             .icon("power-off")
                             .kind(ButtonKind::Quiet(None))
                             .disabled(all_disabled || self.busy)
-                            .tooltip(if all_disabled { "All selected content is already disabled" } else { "Disable" })
+                            .tooltip(if all_disabled { fl!("content-selection-bar-all-already-disabled") } else { fl!("button-disable") })
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.selected.clear();
                                 this.toggle(disable_ids.clone(), false, cx);
@@ -877,18 +882,14 @@ impl SyncedPacksModal {
 impl Render for SyncedPacksModal {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = cx.theme().clone();
-        let header = if self.kind == ProjectType::ResourcePack { "Synced resource packs" } else { "Synced data packs" };
+        let header = if self.kind == ProjectType::ResourcePack { fl!("app-synced-packs-resource-packs-title") } else { fl!("app-synced-packs-data-packs-title") };
         let query = self.search.read(cx).text().trim().to_lowercase();
         let categories = self.categories();
         self.prune_metadata(&categories);
         let all = self.items();
         let searchable = all.iter().filter(|i| self.matches_filter(i) && self.matches_metadata(i)).count();
         self.search.update(cx, |input, _| {
-            input.set_placeholder(format!(
-                "Search {} {}",
-                crate::ui::format_number(searchable as u64),
-                if searchable == 1 { "project" } else { "projects" }
-            ))
+            input.set_placeholder(fl!("instances-managed-content-modal-search-placeholder", count = searchable))
         });
         let searched: Vec<&ContentItem> = all
             .iter()
@@ -905,7 +906,7 @@ impl Render for SyncedPacksModal {
             sort_items(&mut rows, self.sort, self.ascending);
         }
 
-        let pill = |id: &'static str, label: &'static str, value: Option<StatusFilter>, this: &Self, cx: &mut Context<Self>| {
+        let pill = |id: &'static str, label: String, value: Option<StatusFilter>, this: &Self, cx: &mut Context<Self>| {
             let active = this.filter == value;
             div()
                 .id(id)
@@ -942,9 +943,9 @@ impl Render for SyncedPacksModal {
                     .flex_wrap()
                     .items_center()
                     .gap(px(6.))
-                    .child(pill("synced-packs-all", "All", None, self, cx))
-                    .child(pill("synced-packs-enabled", "Enabled", Some(StatusFilter::Enabled), self, cx))
-                    .child(pill("synced-packs-disabled", "Disabled", Some(StatusFilter::Disabled), self, cx)),
+                    .child(pill("synced-packs-all", fl!("app-settings-game-options-choice-all"), None, self, cx))
+                    .child(pill("synced-packs-enabled", fl!("content-metadata-filter-state-enabled"), Some(StatusFilter::Enabled), self, cx))
+                    .child(pill("synced-packs-disabled", fl!("content-metadata-filter-state-disabled"), Some(StatusFilter::Disabled), self, cx)),
             );
         let failed = matches!(self.items, Some(Err(_)));
         let filter_pills = self.filter_pills(&categories, cx);
@@ -959,7 +960,7 @@ impl Render for SyncedPacksModal {
             .border_color(t.surface_4)
             .when(failed, |el| {
                 el.child(div().flex().child(
-                    Button::new("synced-packs-refresh").label("Refresh").on_click(cx.listener(|this, _, _, cx| this.reload(cx))),
+                    Button::new("synced-packs-refresh").label(fl!("button-refresh")).on_click(cx.listener(|this, _, _, cx| this.reload(cx))),
                 ))
             })
             .child(pills)
@@ -1004,7 +1005,7 @@ impl Render for SyncedPacksModal {
                     .cursor_pointer()
                     .hover(|s| s.bg(t.surface_4))
                     .child(icon_sized("funnel-plus", px(16.), t.base))
-                    .child("Add filter")
+                    .child(fl!("button-add-filter"))
                     .child(track(&self.filter_bounds))
                     .on_click(cx.listener(|this, _, _, cx| {
                         let categories = this.categories();
@@ -1025,7 +1026,7 @@ impl Render for SyncedPacksModal {
                     .gap(px(8.))
                     .text_color(t.secondary)
                     .child(spinner("synced-packs-loading", px(32.), t.secondary))
-                    .child(div().text_size(px(14.)).child("Loading content..."))
+                    .child(div().text_size(px(14.)).child(fl!("instances-managed-content-modal-loading")))
                     .into_any_element(),
             )
             .into_any_element(),
@@ -1035,17 +1036,17 @@ impl Render for SyncedPacksModal {
                     .flex_col()
                     .items_center()
                     .gap(px(8.))
-                    .child(div().text_size(px(20.)).font_weight(FontWeight::SEMIBOLD).text_color(t.contrast).child("No content found"))
+                    .child(div().text_size(px(20.)).font_weight(FontWeight::SEMIBOLD).text_color(t.contrast).child(fl!("instances-managed-content-modal-empty-title")))
                     .child(div().text_color(t.secondary).child(if failed {
-                        "Packs could not be loaded. Try refreshing."
+                        fl!("app-synced-packs-load-failed")
                     } else {
-                        "Add packs from an instance’s content page to start syncing."
+                        fl!("app-synced-packs-empty")
                     }))
                     .into_any_element(),
             )
             .into_any_element(),
             Some(_) if rows.is_empty() => {
-                centered(div().text_color(t.secondary).child("No projects match your search.").into_any_element()).into_any_element()
+                centered(div().text_color(t.secondary).child(fl!("instances-managed-content-modal-no-results")).into_any_element()).into_any_element()
             }
             Some(_) => {
                 let row_ids: Vec<String> = rows.iter().map(|r| r.id.clone()).collect();
@@ -1077,9 +1078,9 @@ impl Render for SyncedPacksModal {
                                     cx.notify();
                                 }),
                             ))
-                            .child("Project"),
+                            .child(fl!("label-project")),
                     )
-                    .child(div().flex_none().child("Actions"));
+                    .child(div().flex_none().child(fl!("label-actions")));
                 let rendered: Vec<AnyElement> = rows.iter().enumerate().map(|(i, item)| self.row(item, i, cx)).collect();
                 crate::ui::with_scrollbar(
                     div().id("synced-packs-table").flex().flex_col().flex_1().min_h_0().overflow_y_scroll().child(header_row).children(rendered),
@@ -1104,9 +1105,9 @@ impl Render for SyncedPacksModal {
             .border_color(t.surface_4)
             .when(count > 0, |el| {
                 let (icon, one, many) = if self.kind == ProjectType::ResourcePack {
-                    ("paintbrush", "Resource Pack", "Resource Packs")
+                    ("paintbrush", fl!("tag-loader-minecraft"), fl!("project-type-resourcepack-category"))
                 } else {
-                    ("braces", "Data Pack", "Data Packs")
+                    ("braces", fl!("tag-loader-datapack"), fl!("project-type-datapack-category"))
                 };
                 el.child(
                     div()
@@ -1119,7 +1120,7 @@ impl Render for SyncedPacksModal {
                                 .font_weight(FontWeight::MEDIUM)
                                 .line_height(px(20.))
                                 .text_color(t.base)
-                                .child(format!("{count} {}", if count == 1 { one } else { many })),
+                                .child(format!("{} {}", crate::i18n::format_number(count as f64), if count == 1 { one } else { many })),
                         ),
                 )
             });
@@ -1151,26 +1152,26 @@ impl Render for ConfirmModal {
         let t = cx.theme().clone();
         let plural = self.count != 1;
         let synced_title = if self.resource_packs {
-            if plural { "These resource packs are synced" } else { "This resource pack is synced" }
+            if plural { fl!("monolith-settings-syncing-packs-these-resource-packs-are-synced") } else { fl!("monolith-settings-syncing-packs-this-resource-pack-is-synced") }
         } else {
-            "This content is synced"
+            fl!("app-synced-content-warning-title")
         };
         let (title, confirm_label, color, icon): (&str, &str, ButtonColor, Option<&str>) = match self.mode {
-            Mode::Change(true) => ("Enable content?", "Enable everywhere", ButtonColor::Orange, None),
-            Mode::Change(false) => ("Disable content?", "Disable everywhere", ButtonColor::Orange, None),
-            Mode::Delete => (synced_title, "Delete everywhere", ButtonColor::Red, Some("shredder")),
+            Mode::Change(true) => (&fl!("app-synced-content-change-enable-title"), &fl!("app-synced-content-change-enable-everywhere"), ButtonColor::Orange, None),
+            Mode::Change(false) => (&fl!("app-synced-content-change-disable-title"), &fl!("app-synced-content-change-disable-everywhere"), ButtonColor::Orange, None),
+            Mode::Delete => (&synced_title, &fl!("app-synced-content-delete-delete-everywhere"), ButtonColor::Red, Some("shredder")),
         };
         let body: AnyElement = match self.mode {
             Mode::Delete => div()
                 .text_color(t.base)
-                .child("Deleting this content will delete it across all your instances")
+                .child(fl!("app-synced-content-delete-description"))
                 .into_any_element(),
             Mode::Change(enable) => Admonition::new(AdmonitionKind::Warning)
                 .header("This content is synced")
                 .child(if enable {
-                    "Enable this content across all synced instances."
+                    fl!("app-synced-content-change-enable-everywhere-description")
                 } else {
-                    "Disable this content across all synced instances."
+                    fl!("app-synced-content-change-disable-everywhere-description")
                 })
                 .into_any_element(),
         };
@@ -1195,7 +1196,7 @@ impl Render for ConfirmModal {
                     .pt(px(12.))
                     .child(
                         Button::new("synced-confirm-cancel")
-                            .label("Cancel")
+                            .label(fl!("app-library-group-create-cancel"))
                             .icon("x")
                             .kind(ButtonKind::Outlined(None))
                             .on_click(|_, _, cx| close_modal(cx)),

@@ -200,20 +200,20 @@ impl ServersModal {
         let edited = server.clone();
         let id = server.id.clone();
         vec![
-            MenuItem::new("Refresh", move |_, cx| {
+            MenuItem::new(fl!("button-refresh"), move |_, cx| {
                 let address = address.clone();
                 let _ = refresh.update(cx, |this, cx| this.refresh(address, cx));
             })
             .icon("refresh-cw"),
-            MenuItem::new("Copy address", move |_, cx| cx.write_to_clipboard(ClipboardItem::new_string(copy.clone())))
+            MenuItem::new(fl!("app-settings-synced-options-multiplayer-servers-copy-address"), move |_, cx| cx.write_to_clipboard(ClipboardItem::new_string(copy.clone())))
                 .icon("clipboard-copy"),
-            MenuItem::new("Edit", move |_, cx| {
+            MenuItem::new(fl!("button-edit"), move |_, cx| {
                 let server = edited.clone();
                 let _ = edit.update(cx, |this, cx| this.edit(server, cx));
             })
             .icon("edit"),
             MenuItem::Divider,
-            MenuItem::new("Remove", move |_, cx| {
+            MenuItem::new(fl!("button-remove"), move |_, cx| {
                 let id = id.clone();
                 let _ = remove.update(cx, |this, cx| this.remove(id, cx));
             })
@@ -253,11 +253,11 @@ impl ServersModal {
                     .into_any_element()
             })
             .child(if refreshing {
-                "Loading".to_string()
+                fl!("monolith-settings-syncing-servers-loading")
             } else if let Some(status) = status {
-                format!("{} online", crate::ui::format_number(status.players.as_ref().map_or(0, |p| p.online) as u64))
+                fl!("app-settings-synced-options-multiplayer-servers-players-online", count = status.players.as_ref().map_or(0, |p| p.online))
             } else {
-                "Offline".to_string()
+                fl!("app-settings-synced-options-multiplayer-servers-filter-offline").to_string()
             });
         let version = status.and_then(|s| s.version.as_ref()).map(|v| v.name.clone()).filter(|v| !v.is_empty());
         let bounds: Rc<Cell<Bounds<Pixels>>> = Default::default();
@@ -296,7 +296,7 @@ impl ServersModal {
                     div()
                         .relative()
                         .child(
-                            Button::icon_button(("synced-server-more", index), "more-vertical", "More server options")
+                            Button::icon_button(("synced-server-more", index), "more-vertical", fl!("app-settings-synced-options-multiplayer-servers-more-options"))
                                 .kind(ButtonKind::Quiet(None))
                                 .on_click(cx.listener(move |this, _, _, cx| {
                                     let items = this.menu(&menu_server, cx);
@@ -313,7 +313,7 @@ impl ServersModal {
             .into_any_element()
     }
 
-    fn pill(&self, id: &'static str, label: &'static str, active: bool, cx: &mut Context<Self>) -> gpui::Stateful<gpui::Div> {
+    fn pill(&self, id: &'static str, label: String, active: bool, cx: &mut Context<Self>) -> gpui::Stateful<gpui::Div> {
         let t = cx.theme().clone();
         div()
             .id(id)
@@ -340,8 +340,7 @@ impl Render for ServersModal {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = cx.theme().clone();
         let count = self.servers.len();
-        let placeholder =
-            format!("Search {} {}...", crate::ui::format_number(count as u64), if count == 1 { "synced server" } else { "synced servers" });
+        let placeholder = fl!("app-settings-synced-options-multiplayer-servers-search", count = count);
         self.search.update(cx, |input, _| input.set_placeholder(placeholder));
         let query = self.search.read(cx).text().trim().to_lowercase();
         let rows: Vec<(usize, SyncedServer)> = self
@@ -362,7 +361,7 @@ impl Render for ServersModal {
             .enumerate()
             .collect();
 
-        let filter_pill = |this: &Self, filter: Filter, id: &'static str, label: &'static str, cx: &mut Context<Self>| {
+        let filter_pill = |this: &Self, filter: Filter, id: &'static str, label: String, cx: &mut Context<Self>| {
             this.pill(id, label, this.filters.contains(&filter), cx).on_click(cx.listener(move |this, _, _, cx| {
                 if let Some(i) = this.filters.iter().position(|f| *f == filter) {
                     this.filters.remove(i);
@@ -372,12 +371,12 @@ impl Render for ServersModal {
                 cx.notify();
             }))
         };
-        let all = self.pill("synced-servers-all", "All", self.filters.is_empty(), cx).on_click(cx.listener(|this, _, _, cx| {
+        let all = self.pill("synced-servers-all", fl!("app-settings-game-options-choice-all"), self.filters.is_empty(), cx).on_click(cx.listener(|this, _, _, cx| {
             this.filters.clear();
             cx.notify();
         }));
-        let online = filter_pill(self, Filter::Online, "synced-servers-online", "Online", cx);
-        let offline = filter_pill(self, Filter::Offline, "synced-servers-offline", "Offline", cx);
+        let online = filter_pill(self, Filter::Online, "synced-servers-online", fl!("app-settings-synced-options-multiplayer-servers-filter-online"), cx);
+        let offline = filter_pill(self, Filter::Offline, "synced-servers-offline", fl!("app-settings-synced-options-multiplayer-servers-filter-offline"), cx);
         let refreshing = self.all_pending > 0;
         let toolbar = div()
             .flex()
@@ -406,7 +405,7 @@ impl Render for ServersModal {
                     )
                     .child(
                         Button::new("synced-servers-refresh")
-                            .label("Refresh")
+                            .label(fl!("button-refresh"))
                             .custom(if refreshing {
                                 spinner("synced-servers-refreshing", px(20.), t.base).into_any_element()
                             } else {
@@ -418,15 +417,15 @@ impl Render for ServersModal {
                     ),
             );
 
-        let centered = |text: &'static str| {
+        let centered = |text: String| {
             div().flex().flex_1().items_center().justify_center().p(px(32.)).text_center().text_color(t.secondary).child(text)
         };
         let body: AnyElement = if count == 0 {
-            centered("No user-added servers are currently synced.").into_any_element()
+            centered(fl!("app-settings-synced-options-multiplayer-servers-empty")).into_any_element()
         } else if rows.is_empty() {
-            centered("No synced servers match your search or filters.").into_any_element()
+            centered(fl!("app-settings-synced-options-multiplayer-servers-no-results")).into_any_element()
         } else {
-            let header_cell = |label: &'static str| div().font_weight(FontWeight::SEMIBOLD).truncate().child(label);
+            let header_cell = |label: String| div().font_weight(FontWeight::SEMIBOLD).truncate().child(label);
             let header = div()
                 .flex()
                 .flex_none()
@@ -434,10 +433,10 @@ impl Render for ServersModal {
                 .h(px(48.))
                 .bg(t.surface_3)
                 .text_color(t.secondary)
-                .child(div().w(relative(0.45 * COLUMN_SCALE)).pl(px(16.)).pr(px(8.)).child(header_cell("Server")))
-                .child(div().w(relative(0.25 * COLUMN_SCALE)).pr(px(8.)).child(header_cell("Status")))
-                .child(div().flex_1().pr(px(8.)).child(header_cell("Version")))
-                .child(div().flex().flex_none().w(px(96. * COLUMN_SCALE)).pr(px(16.)).justify_end().child(header_cell("Actions")));
+                .child(div().w(relative(0.45 * COLUMN_SCALE)).pl(px(16.)).pr(px(8.)).child(header_cell(fl!("app-library-filter-instance-type-server"))))
+                .child(div().w(relative(0.25 * COLUMN_SCALE)).pr(px(8.)).child(header_cell(fl!("app-settings-synced-options-multiplayer-servers-status"))))
+                .child(div().flex_1().pr(px(8.)).child(header_cell(fl!("app-java-detection-columns-version"))))
+                .child(div().flex().flex_none().w(px(96. * COLUMN_SCALE)).pr(px(16.)).justify_end().child(header_cell(fl!("app-java-detection-columns-actions"))));
             let rows: Vec<AnyElement> = rows.iter().map(|(i, server)| self.row(*i, server, cx)).collect();
             crate::ui::with_scrollbar(
                 div().id("synced-servers-table").flex_1().min_h_0().overflow_y_scroll().child(header).children(rows),
@@ -450,7 +449,7 @@ impl Render for ServersModal {
             .into_any_element()
         };
         let max_h = px(600.).min(window.viewport_size().height - px(272.));
-        ModalFrame::new("Edit synced servers")
+        ModalFrame::new(fl!("app-settings-synced-options-multiplayer-servers-editor-title"))
             .width(px(928.))
             .flush()
             .child(
@@ -475,7 +474,7 @@ impl Render for ServersModal {
                                     .font_weight(FontWeight::MEDIUM)
                                     .line_height(px(19.))
                                     .text_color(t.base)
-                                    .child(format!("{count} {}", if count == 1 { "server" } else { "servers" })),
+                                    .child(format!("{} {}", crate::i18n::format_number(count as f64), crate::i18n::project_type_sentence("server", count as f64))),
                             ),
                     ),
             )
@@ -546,7 +545,7 @@ impl Render for EditServerModal {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = cx.theme().clone();
         let saving = self.saving;
-        let field = |label: &'static str, input: &Entity<TextInput>| {
+        let field = |label: String, input: &Entity<TextInput>| {
             div()
                 .flex()
                 .flex_col()
@@ -563,14 +562,14 @@ impl Render for EditServerModal {
             .gap(px(8.))
             .child(
                 Button::new("edit-server-cancel")
-                    .label("Cancel")
+                    .label(fl!("app-java-detection-cancel"))
                     .icon("x")
                     .kind(ButtonKind::Outlined(None))
                     .on_click(|_, _, cx| close_modal(cx)),
             )
             .child(
                 Button::new("edit-server-save")
-                    .label("Save changes")
+                    .label(fl!("button-save-changes"))
                     .custom(if saving {
                         spinner("edit-server-saving", px(20.), t.accent_contrast).into_any_element()
                     } else {
@@ -580,7 +579,7 @@ impl Render for EditServerModal {
                     .disabled(empty_address || saving)
                     .on_click(cx.listener(|this, _, _, cx| this.save(cx))),
             );
-        ModalFrame::new("Edit server")
+        ModalFrame::new(fl!("instance-edit-server-title"))
             .width(px(500.))
             .closable(!saving)
             .child(
@@ -588,8 +587,8 @@ impl Render for EditServerModal {
                     .flex()
                     .flex_col()
                     .gap(px(16.))
-                    .child(field("Server name", &self.name))
-                    .child(field("Server address", &self.address)),
+                    .child(field(fl!("app-settings-synced-options-multiplayer-servers-name"), &self.name))
+                    .child(field(fl!("app-settings-synced-options-multiplayer-servers-address"), &self.address)),
             )
             .actions(actions)
     }
