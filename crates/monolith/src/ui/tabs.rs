@@ -195,6 +195,8 @@ impl RenderOnce for Tabs {
                     |_, _, _, _| {},
                 )
                 .absolute()
+                .top_0()
+                .left_0()
                 .size_full(),
             )
             .when_some(edges, |el, (left, right)| {
@@ -237,6 +239,8 @@ impl RenderOnce for Tabs {
                         |_, _, _, _| {},
                     )
                     .absolute()
+                    .top_0()
+                    .left_0()
                     .size_full(),
                 )
                 .flex()
