@@ -41,6 +41,8 @@ pub struct Store {
     pub offline: bool,
     /// Bumped by `Friend` events: friend requests (the list changed) and status updates.
     pub friend_requests_seen: u64,
+    /// Bumped on `GameOptionLocalesUpdated`, so the game settings editor reloads mod labels.
+    pub game_option_locales_seen: u64,
     pub friend_statuses_seen: u64,
 }
 
@@ -262,7 +264,7 @@ impl Store {
             AppEvent::Friend(_) => self.friend_statuses_seen += 1,
             AppEvent::Notification(payload) => cx.defer(move |cx| crate::pages::shared::notifications::handle(&payload, cx)),
             AppEvent::Log(_) => {}
-            AppEvent::GameOptionLocalesUpdated => {}
+            AppEvent::GameOptionLocalesUpdated => self.game_option_locales_seen += 1,
         }
         cx.notify();
     }

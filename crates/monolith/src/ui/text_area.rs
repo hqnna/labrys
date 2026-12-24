@@ -84,6 +84,8 @@ pub struct TextArea {
     /// Highlighted ranges (find matches) and which one is current.
     highlights: Vec<Range<usize>>,
     current_highlight: Option<usize>,
+    /// Gutter, active line and active gutter cell backgrounds (Ace's theme colors).
+    editor_colors: Option<(gpui::Hsla, gpui::Hsla, gpui::Hsla)>,
 }
 
 impl TextArea {
@@ -107,7 +109,15 @@ impl TextArea {
             redo: Vec::new(),
             highlights: Vec::new(),
             current_highlight: None,
+            editor_colors: None,
         }
+    }
+
+    /// Paints the gutter and the cursor's line like an Ace theme: `gutter` behind the line
+    /// numbers, `active_line` behind the cursor's line and `active_gutter` beside it.
+    pub fn editor_colors(mut self, gutter: gpui::Hsla, active_line: gpui::Hsla, active_gutter: gpui::Hsla) -> Self {
+        self.editor_colors = Some((gutter, active_line, active_gutter));
+        self
     }
 
     /// Monospace text with a line-number gutter.
@@ -669,6 +679,21 @@ impl Element for TextAreaElement {
         let highlights = area.highlights.clone();
         let current = area.current_highlight;
         let code = area.code;
+        if let Some((gutter_bg, active_line, active_gutter)) = area.editor_colors {
+            window.paint_quad(fill(
+                Bounds::from_corners(point(bounds.left(), mask.top()), point(bounds.left() + gutter, mask.bottom())),
+                gutter_bg,
+            ));
+            let y = bounds.top() + line_height * cursor_line as f32;
+            window.paint_quad(fill(
+                Bounds::from_corners(point(bounds.left(), y), point(bounds.left() + gutter, y + line_height)),
+                active_gutter,
+            ));
+            window.paint_quad(fill(
+                Bounds::from_corners(point(text_bounds.left(), y), point(bounds.right(), y + line_height)),
+                active_line,
+            ));
+        }
         for (i, range, shaped) in &lines {
             let y = bounds.top() + line_height * *i as f32;
             if code {

@@ -22,6 +22,7 @@ use crate::ui::{
 };
 
 mod account;
+mod syncing;
 
 pub fn open(_window: &mut Window, cx: &mut App) {
     let modal = cx.new(SettingsModal::new);
@@ -131,6 +132,8 @@ pub struct SettingsModal {
     /// The Profile and Social tabs while shown; dropped when another tab is picked.
     profile: Option<Entity<account::ProfileSettings>>,
     social: Option<Entity<account::SocialSettings>>,
+    /// The Syncing tab, kept while the modal is open.
+    syncing: Option<Entity<syncing::SyncingSettings>>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -219,6 +222,7 @@ impl SettingsModal {
             exporting: false,
             profile: None,
             social: None,
+            syncing: None,
             _subscriptions: subscriptions,
         };
         this.load(cx);
@@ -1404,28 +1408,7 @@ impl SettingsModal {
     }
 
     fn syncing(&mut self, cx: &mut Context<Self>) -> AnyElement {
-        use theseus::prelude::InstanceSyncedOption as Opt;
-        let t = cx.theme().clone();
-        let synced = self.synced;
-        let rows: [(Opt, &str, &str, fn(&GlobalSyncedOptions) -> bool); 5] = [
-            (Opt::GameOptions, "Sync game settings", "Use the same game settings across your instances.", |o| o.game_options),
-            (Opt::MultiplayerServers, "Sync multiplayer servers", "Use the same multiplayer servers across your instances.", |o| o.multiplayer_servers),
-            (Opt::ResourcePacks, "Sync resource packs", "Use the same resource packs across your instances.", |o| o.resource_packs),
-            (Opt::CommandHistory, "Sync command history", "Use the same command history across your instances.", |o| o.command_history),
-            (Opt::CreativeHotbars, "Sync saved creative hotbars", "Use the same saved creative hotbars across your instances.", |o| o.creative_hotbars),
-        ];
-        div()
-            .flex()
-            .flex_col()
-            .gap(px(24.))
-            .children(rows.into_iter().enumerate().map(|(i, (option, title, desc, get))| {
-                let on = synced.as_ref().is_some_and(get);
-                let toggle = Toggle::new(("sync-option", i), on)
-                    .disabled(synced.is_none())
-                    .on_click(cx.listener(move |this, _, _, cx| this.set_synced(option, !on, cx)));
-                setting_row(title, Some(desc), toggle, &t)
-            }))
-            .into_any_element()
+        self.syncing.get_or_insert_with(|| cx.new(syncing::SyncingSettings::new)).clone().into_any_element()
     }
 
     // ---- System -----------------------------------------------------------------------------

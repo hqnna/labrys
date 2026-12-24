@@ -40,11 +40,42 @@ pub struct TabbedModal {
     on_select: Option<Handler>,
     footer: Option<AnyElement>,
     content: Option<AnyElement>,
+    sidebar_header: Option<AnyElement>,
+    width: Option<gpui::Pixels>,
+    hide_selection: bool,
 }
 
 impl TabbedModal {
     pub fn new(title: impl Into<SharedString>, tabs: Vec<ModalTab>, selected: usize) -> Self {
-        Self { title: title.into(), tabs, selected, on_select: None, footer: None, content: None }
+        Self {
+            title: title.into(),
+            tabs,
+            selected,
+            on_select: None,
+            footer: None,
+            content: None,
+            sidebar_header: None,
+            width: None,
+            hide_selection: false,
+        }
+    }
+
+    /// `#sidebar-header`: content above the tab list (e.g. a search field).
+    pub fn sidebar_header(mut self, header: impl IntoElement) -> Self {
+        self.sidebar_header = Some(header.into_any_element());
+        self
+    }
+
+    /// The modal width (`max-width`), 1200px by default.
+    pub fn width(mut self, width: gpui::Pixels) -> Self {
+        self.width = Some(width);
+        self
+    }
+
+    /// `hide-tab-selection`: no tab is highlighted.
+    pub fn hide_selection(mut self, hide: bool) -> Self {
+        self.hide_selection = hide;
+        self
     }
 
     pub fn on_select(mut self, f: impl Fn(usize, &mut Window, &mut App) + 'static) -> Self {
@@ -86,7 +117,7 @@ impl RenderOnce for TabbedModal {
                 );
                 previous_category = tab.category.clone();
             }
-            let active = i == self.selected;
+            let active = i == self.selected && !self.hide_selection;
             let group: SharedString = format!("modal-tab-{i}").into();
             let on_select = self.on_select.clone();
             rows.push(
@@ -153,6 +184,7 @@ impl RenderOnce for TabbedModal {
             .px(px(16.))
             .pt(px(16.))
             .when(has_footer, |el| el.pb(px(8.)))
+            .children(self.sidebar_header.map(|header| div().flex_none().child(header)))
             .child(
                 div()
                     .relative()
@@ -185,7 +217,7 @@ impl RenderOnce for TabbedModal {
         );
 
         ModalFrame::new(self.title)
-            .width(px(1200.))
+            .width(self.width.unwrap_or(px(1200.)))
             .height(px(1024.))
             .radius(px(20.))
             .flush()
