@@ -64,6 +64,13 @@ use gpui::prelude::FluentBuilder as _;
 
 use crate::theme::ActiveTheme as _;
 
+/// The width `text` takes in the app font, for columns the original sizes to their label.
+pub fn text_width(text: &str, size: Pixels, weight: FontWeight, window: &gpui::Window) -> Pixels {
+    let font = gpui::Font { weight, ..gpui::font(crate::assets::FONT_FAMILY) };
+    let run = gpui::TextRun { len: text.len(), font, color: gpui::black(), background_color: None, underline: None, strikethrough: None };
+    window.text_system().shape_line(text.to_string().into(), size, &[run], None).width
+}
+
 thread_local! {
     static PLATFORM: std::cell::RefCell<Option<std::rc::Rc<dyn gpui::Platform>>> = const { std::cell::RefCell::new(None) };
 }

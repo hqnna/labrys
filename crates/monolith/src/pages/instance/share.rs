@@ -778,8 +778,12 @@ impl ShareTab {
     }
 
     /// `InvitedPlayersTable`.
-    fn members_table(&self, cx: &mut Context<Self>) -> AnyElement {
+    fn members_table(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
         let t = cx.theme().clone();
+        // The original's auto-layout table fits the actions column to its header: 88px in
+        // English, wider in longer languages.
+        let actions_label = fl!("servers-play-players-actions");
+        let actions_w = (crate::ui::text_width(&actions_label, px(16.), FontWeight::SEMIBOLD, window).ceil() + px(32.)).max(px(88.));
         let can_manage = !self.locked(cx);
         let store = crate::shell::store(cx).read(cx);
         let installed = store.instance(&self.id).is_some_and(|m| m.instance.install_stage.as_str() == "installed");
@@ -876,14 +880,14 @@ impl ShareTab {
                         el.child(
                             div()
                                 .flex_none()
-                                .w(px(88.))
+                                .w(actions_w)
                                 .px(px(16.))
                                 .flex()
                                 .justify_end()
                                 .font_weight(FontWeight::SEMIBOLD)
                                 .text_color(t.base)
                                 .whitespace_nowrap()
-                                .child(fl!("servers-play-players-actions")),
+                                .child(actions_label.clone()),
                         )
                     }),
             );
@@ -984,7 +988,7 @@ impl ShareTab {
                     .child(col(played))
                     .when(can_manage, |el| {
                         el.child(
-                            div().flex_none().px(px(16.)).w(px(88.)).flex().justify_end().child(
+                            div().flex_none().px(px(16.)).w(actions_w).flex().justify_end().child(
                                 Button::icon_button(("share-revoke", i), "x", &fl!("app-instance-share-remove-user-modal-header"))
                                     .kind(ButtonKind::Quiet(None))
                                     .tooltip(fl!("app-instance-share-remove-user-modal-header"))
@@ -1063,7 +1067,7 @@ impl ShareTab {
 }
 
 impl Render for ShareTab {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let store = crate::shell::store(cx).read(cx);
         let Some(meta) = store.instance(&self.id) else { return div().into_any_element() };
         if meta.quarantined {
@@ -1087,7 +1091,7 @@ impl Render for ShareTab {
         }
         let show_table = !self.rows.is_empty() || (shared && self.loaded && !self.fetching && !self.unavailable && !locked);
         if show_table {
-            return div().flex().flex_col().gap(px(16.)).child(self.members_table(cx)).into_any_element();
+            return div().flex().flex_col().gap(px(16.)).child(self.members_table(window, cx)).into_any_element();
         }
         if locked {
             return self.locked_state(cx);

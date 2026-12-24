@@ -843,6 +843,10 @@ impl FilesTab {
         let width = window.viewport_size().width - px(65.) - crate::shell::sidebar_width() - px(48.);
         let (show_size, show_created, show_modified) = (width >= px(640.), width >= px(900.), width >= px(500.));
         let wide = width >= px(900.);
+        // `min-w-[51px]` on both the header and the rows; the header grows to its label, so
+        // the rows take the same width to keep the columns lined up in longer languages.
+        let actions_label = fl!("app-java-detection-columns-actions");
+        let actions_w = crate::ui::text_width(&actions_label, px(16.), FontWeight::SEMIBOLD, window).ceil().max(px(51.));
         let items = self.visible(cx);
         let all = !items.is_empty() && items.iter().all(|i| self.selected.contains(&i.path));
         let some = items.iter().any(|i| self.selected.contains(&i.path));
@@ -904,14 +908,14 @@ impl FilesTab {
             })
             .child(
                 div()
-                    .min_w(px(51.))
+                    .w(actions_w)
                     .flex_none()
                     .when(wide, |el| el.ml(px(32.)))
                     .text_right()
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(t.secondary)
                     .whitespace_nowrap()
-                    .child(fl!("app-java-detection-columns-actions")),
+                    .child(actions_label.clone()),
             );
 
         let count = items.len();
@@ -1012,8 +1016,8 @@ impl FilesTab {
                         )
                     })
                     .child(
-                        div().min_w(px(51.)).flex_none().when(wide, |el| el.ml(px(32.))).flex().justify_end().child(
-                            Button::icon_button(SharedString::from(format!("file-actions-{index}")), "more-horizontal", &fl!("app-java-detection-columns-actions"))
+                        div().w(actions_w).flex_none().when(wide, |el| el.ml(px(32.))).flex().justify_end().child(
+                            Button::icon_button(SharedString::from(format!("file-actions-{index}")), "more-horizontal", &actions_label)
                                 .kind(ButtonKind::Quiet(None))
                                 .circular(true)
                                 .on_click(cx.listener(move |this, event: &gpui::ClickEvent, _, cx| {

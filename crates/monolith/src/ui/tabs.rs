@@ -172,7 +172,9 @@ impl RenderOnce for Tabs {
             .relative()
             .flex()
             .items_center()
-            .flex_none()
+            // TabFrame is `min-w-0 overflow-x-auto`: a narrow toolbar scrolls the tabs instead of
+            // pushing its other controls out. NavTabs is `w-fit`.
+            .map(|el| if toolbar { el.min_w_0().overflow_x_scroll() } else { el.flex_none() })
             .when(self.full_width, |el| el.w_full())
             .map(|el| {
                 if toolbar {
@@ -251,6 +253,7 @@ impl RenderOnce for Tabs {
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(text)
                 .cursor_pointer()
+                .flex_none()
                 .whitespace_nowrap()
                 .when(self.full_width, |el| el.flex_1().justify_center())
                 .map(|el| {
