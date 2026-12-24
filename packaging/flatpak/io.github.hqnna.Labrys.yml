@@ -1,6 +1,6 @@
 # Packages the portable binary from `nix develop -c build-portable` (dist/labrys-<arch>).
-# Build with: flatpak-builder --user --install build packaging/flatpak/io.github.hanna.Labrys.yml
-id: io.github.hanna.Labrys
+# Build with: flatpak-builder --user --install build packaging/flatpak/io.github.hqnna.Labrys.yml
+id: io.github.hqnna.Labrys
 runtime: org.freedesktop.Platform
 runtime-version: '26.08'
 sdk: org.freedesktop.Sdk
@@ -38,4 +38,4 @@ modules:
       - type: file
         path: ../../assets/brand/labrys.svg
       - type: file
-        path: ../linux/io.github.hanna.Labrys.metainfo.xml
+        path: ../linux/io.github.hqnna.Labrys.metainfo.xml

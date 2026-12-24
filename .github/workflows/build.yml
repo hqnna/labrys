@@ -92,7 +92,7 @@ jobs:
       - run: chmod +x dist/labrys-${{ matrix.arch }}
       - uses: flatpak/flatpak-github-actions/flatpak-builder@v6
         with:
-          manifest-path: packaging/flatpak/io.github.hanna.Labrys.yml
+          manifest-path: packaging/flatpak/io.github.hqnna.Labrys.yml
           bundle: Labrys-${{ matrix.arch }}.flatpak
           arch: ${{ matrix.arch }}
           upload-artifact: false

@@ -11,7 +11,7 @@
 	<key>CFBundleIconFile</key>
 	<string>labrys.icns</string>
 	<key>CFBundleIdentifier</key>
-	<string>io.github.hanna.Labrys</string>
+	<string>io.github.hqnna.Labrys</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>

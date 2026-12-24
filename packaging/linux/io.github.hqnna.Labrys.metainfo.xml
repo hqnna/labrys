@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <component type="desktop-application">
-  <id>io.github.hanna.Labrys</id>
+  <id>io.github.hqnna.Labrys</id>
   <name>Labrys</name>
   <summary>Native Minecraft launcher for Modrinth content</summary>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>GPL-3.0-only</project_license>
-  <developer id="io.github.hanna">
+  <developer id="io.github.hqnna">
     <name>hanna</name>
   </developer>
   <description>
@@ -19,9 +19,9 @@
       <li>Sign in with Microsoft to play, and with Modrinth to share instances</li>
     </ul>
   </description>
-  <launchable type="desktop-id">io.github.hanna.Labrys.desktop</launchable>
-  <url type="homepage">https://github.com/hanna/labrys</url>
-  <url type="bugtracker">https://github.com/hanna/labrys/issues</url>
+  <launchable type="desktop-id">io.github.hqnna.Labrys.desktop</launchable>
+  <url type="homepage">https://github.com/hqnna/labrys</url>
+  <url type="bugtracker">https://github.com/hqnna/labrys/issues</url>
   <categories>
     <category>Game</category>
   </categories>

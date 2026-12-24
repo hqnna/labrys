@@ -106,7 +106,7 @@ mod macos {
 
     pub const EXTENSION: &str = "app";
     /// The app bundle's identifier, as in `packaging/macos/Info.plist`.
-    const BUNDLE_IDENTIFIER: &str = "io.github.hanna.Labrys";
+    const BUNDLE_IDENTIFIER: &str = "io.github.hqnna.Labrys";
 
     /// A small bundle whose executable `open`s the launch link.
     pub async fn create(name: &str, launch_url: &url::Url, path: &Path) -> anyhow::Result<()> {
