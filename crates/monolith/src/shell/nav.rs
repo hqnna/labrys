@@ -158,6 +158,11 @@ pub fn render(shell: &mut Shell, window: &mut Window, cx: &mut Context<Shell>) -
                 cx,
             )
             .on_click(move |_, _, cx| navigate(Route::Instance { id: nav_id.clone(), tab: InstanceTab::Content }, cx))
+            // `openContextMenu`: the instance menu, whose Play launches like the library cards.
+            .on_mouse_down(MouseButton::Right, move |event, _, cx| {
+                let items = crate::pages::home::instance_menu(&id, cx);
+                crate::ui::open_menu(event.position, gpui::Anchor::TopLeft, items, cx)
+            })
             .into_any_element()
         })
         .collect();

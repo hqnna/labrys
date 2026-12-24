@@ -218,6 +218,13 @@ pub struct InstallModal {
     install: InstallFn,
     creator: Option<Creator>,
     report_mode: bool,
+    /// `reportOnly` (`showReport`): opened straight into the report, with "Delete instance".
+    report_only: bool,
+    delete_instance: bool,
+    /// `blockTargetUserId`: the invite's creator, or the instance's manager when reporting.
+    block_target: Option<String>,
+    /// `reported(deleteInstance)`.
+    on_reported: Option<Rc<dyn Fn(bool, &mut App)>>,
     reason: usize,
     context: Entity<TextArea>,
     block_user: bool,
@@ -227,6 +234,30 @@ pub struct InstallModal {
 
 impl InstallModal {
     pub fn open(preview: SharedInstanceInstallPreview, install: InstallFn, creator: Option<Creator>, cx: &mut App) {
+        let block_target = creator.as_ref().and_then(|c| c.id.clone());
+        Self::open_with(preview, install, creator, block_target, None, cx);
+    }
+
+    /// `showReport`: "Report shared instance" for an installed member instance. `on_reported`
+    /// gets whether "Delete instance" was left checked.
+    pub fn open_report(
+        preview: SharedInstanceInstallPreview,
+        block_target: Option<String>,
+        on_reported: impl Fn(bool, &mut App) + 'static,
+        cx: &mut App,
+    ) {
+        Self::open_with(preview, Rc::new(|_, _| {}), None, block_target, Some(Rc::new(on_reported)), cx);
+    }
+
+    fn open_with(
+        preview: SharedInstanceInstallPreview,
+        install: InstallFn,
+        creator: Option<Creator>,
+        block_target: Option<String>,
+        on_reported: Option<Rc<dyn Fn(bool, &mut App)>>,
+        cx: &mut App,
+    ) {
+        let report_only = on_reported.is_some();
         let modal = cx.new(|cx: &mut Context<Self>| {
             let context = cx.new(|cx| TextArea::new("Include links and images if possible and relevant", cx));
             cx.observe(&context, |_, _, cx| cx.notify()).detach();
@@ -243,7 +274,11 @@ impl InstallModal {
                 preview,
                 install,
                 creator,
-                report_mode: false,
+                report_mode: report_only,
+                report_only,
+                delete_instance: true,
+                block_target,
+                on_reported,
                 reason: 0,
                 context,
                 block_user: true,
@@ -261,7 +296,7 @@ impl InstallModal {
     }
 
     fn cancel(&mut self, cx: &mut Context<Self>) {
-        if self.report_mode {
+        if self.report_mode && !self.report_only {
             self.report_mode = false;
             cx.notify();
         } else {
@@ -283,7 +318,7 @@ impl InstallModal {
             body,
             uploaded_images: Vec::new(),
         };
-        let block = self.block_user.then(|| self.creator.as_ref().and_then(|c| c.id.clone())).flatten();
+        let block = self.block_user.then(|| self.block_target.clone()).flatten();
         let task = crate::backend::run(async move {
             let block_target = block.clone();
             let (report, blocked) = futures::join!(theseus::reports::create_report(request), async move {
@@ -308,8 +343,12 @@ impl InstallModal {
                 }
                 match report {
                     Ok(()) => {
+                        let delete = this.report_only && this.delete_instance;
                         close_modal(cx);
                         notify(cx, Toast::new(ToastKind::Success, "Report submitted"));
+                        if let Some(on_reported) = this.on_reported.clone() {
+                            on_reported(delete, cx);
+                        }
                     }
                     Err(error) => crate::ui::notify_error(cx, &error),
                 }
@@ -495,7 +534,7 @@ impl InstallModal {
         };
         let weak = cx.weak_entity();
         let reasons: Vec<SharedString> = REPORT_REASONS.iter().map(|(_, l)| SharedString::from(*l)).collect();
-        let creator_id = self.creator.as_ref().and_then(|c| c.id.clone());
+        let block_target = self.block_target.clone();
         div()
             .flex()
             .flex_col()
@@ -567,14 +606,32 @@ impl InstallModal {
                             .child(self.context.clone()),
                     ),
             )
-            .when(creator_id.is_some(), |el| {
+            .when(self.report_only || block_target.is_some(), |el| {
                 el.child(
-                    Checkbox::new("report-block-user", self.block_user)
-                        .label("Block user")
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.block_user = !this.block_user;
-                            cx.notify();
-                        })),
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap(px(8.))
+                        .when(self.report_only, |el| {
+                            el.child(
+                                Checkbox::new("report-delete-instance", self.delete_instance)
+                                    .label("Delete instance")
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        this.delete_instance = !this.delete_instance;
+                                        cx.notify();
+                                    })),
+                            )
+                        })
+                        .when(block_target.is_some(), |el| {
+                            el.child(
+                                Checkbox::new("report-block-user", self.block_user)
+                                    .label("Block user")
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        this.block_user = !this.block_user;
+                                        cx.notify();
+                                    })),
+                            )
+                        }),
                 )
             })
             .into_any_element()

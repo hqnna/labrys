@@ -191,8 +191,67 @@ impl InstancePage {
         tabs
     }
 
+    /// `startInstance`: for a linked shared instance, refetches the update preview first. An
+    /// unavailable error marks the instance unavailable instead of launching, and a member with
+    /// an update pending gets "Update to play", which launches once the update has installed.
     pub(super) fn play(&mut self, cx: &mut Context<Self>) {
-        if self.starting || !require_minecraft_account(cx) {
+        let store = self.store.read(cx);
+        let Some(meta) = store.instance(&self.id) else { return };
+        if meta.launch_blocked || self.starting || store.is_running(&self.id) {
+            return;
+        }
+        let member = meta.shared_instance.as_ref().is_some_and(|s| s.role == theseus::prelude::SharedInstanceRole::Member);
+        let can_check = meta.shared_instance.is_some()
+            && !meta.quarantined
+            && !store.offline
+            && !self.admonitions.read(cx).actions_locked(cx);
+        if !can_check {
+            self.launch(cx);
+            return;
+        }
+        self.starting = true;
+        cx.notify();
+        let check = self.admonitions.update(cx, |admonitions, cx| admonitions.refresh_preview_for_launch(cx));
+        cx.spawn(async move |this, cx| {
+            let result = check.await;
+            this.update(cx, |this, cx| {
+                this.starting = false;
+                cx.notify();
+                let preview = match result {
+                    Ok(preview) => preview,
+                    Err(error) => {
+                        if let Some(reason) = crate::pages::shared::unavailable_reason(&error) {
+                            this.admonitions.update(cx, |a, cx| a.handle_unavailable(Some(reason), cx));
+                            return;
+                        }
+                        crate::pages::shared::notify_error(cx, &error);
+                        None
+                    }
+                };
+                match preview.filter(|p| member && p.update_available) {
+                    Some(preview) => {
+                        let page = cx.weak_entity();
+                        this.admonitions.update(cx, |a, cx| {
+                            a.show_member_update(
+                                preview,
+                                move |cx| {
+                                    let _ = page.update(cx, |page, cx| page.launch(cx));
+                                },
+                                cx,
+                            )
+                        });
+                    }
+                    None => this.launch(cx),
+                }
+            })
+        })
+        .detach();
+    }
+
+    /// `launchInstance`: errors go to the error modal (`handleSevereError`).
+    fn launch(&mut self, cx: &mut Context<Self>) {
+        let blocked = self.store.read(cx).instance(&self.id).is_none_or(|m| m.launch_blocked);
+        if blocked || self.starting || !require_minecraft_account(cx) {
             return;
         }
         self.starting = true;
@@ -201,12 +260,17 @@ impl InstancePage {
         let task = crate::backend::run(async move {
             theseus::instance::run(&id, theseus::instance::QuickPlayType::None).await
         });
+        let instance_id = self.id.clone();
         cx.spawn(async move |this, cx| {
             let result = task.await;
             this.update(cx, |this, cx| {
                 this.starting = false;
                 if let Err(error) = result {
-                    show_error("Couldn't launch the instance", &error, cx);
+                    crate::ui::show_error(
+                        &error,
+                        crate::ui::ErrorContext { instance_id: Some(instance_id) },
+                        cx,
+                    );
                 }
                 cx.notify();
             })

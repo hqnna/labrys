@@ -115,11 +115,17 @@ pub fn run(command: &theseus::event::CommandPayload, window: &mut gpui::Window, 
                 (None, Some(world)) => QuickPlayType::Singleplayer(world),
                 (None, None) => QuickPlayType::None,
             };
-            crate::backend::runtime().spawn(async move {
-                if let Err(error) = theseus::instance::run(&id, quick).await {
-                    tracing::error!("Failed to launch {id}: {error:#}");
+            // `LaunchInstance`: locked instances aren't launched; errors are toasted (`handleError`).
+            if crate::shell::store(cx).read(cx).instance(&id).is_some_and(|m| m.launch_blocked) {
+                return;
+            }
+            let task = crate::backend::run(async move { theseus::instance::run(&id, quick).await });
+            cx.spawn(async move |cx| {
+                if let Err(error) = task.await {
+                    cx.update(|cx| crate::ui::notify_error(cx, &error));
                 }
-            });
+            })
+            .detach();
         }
         CommandPayload::InstallServer { id } => {
             crate::shell::navigate(
