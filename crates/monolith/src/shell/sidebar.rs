@@ -45,7 +45,7 @@ pub fn render(shell: &mut Shell, window: &mut Window, cx: &mut Context<Shell>) -
         }
     }
 
-    div()
+    let sidebar = div()
         .id("app-sidebar")
         .flex_none()
         .w(SIDEBAR_WIDTH)
@@ -61,7 +61,8 @@ pub fn render(shell: &mut Shell, window: &mut Window, cx: &mut Context<Shell>) -
                 .flex_col()
                 .text_color(t.base)
                 .children(content),
-        )
+        );
+    crate::ui::with_scrollbar(sidebar, "app-sidebar-scrollbar", None, crate::ui::ScrollbarStyle::Overlay, window, cx)
 }
 
 /// Inside the sidebar, buttons and borders use the translucent brand-gradient tokens.

@@ -293,14 +293,14 @@ impl RenderOnce for ModalFrame {
                     el.child(div().flex().flex_1().min_h_0().overflow_hidden().children(self.content))
                 } else {
                     el.child(
-                        div()
+                        crate::ui::with_scrollbar(div()
                             .id("modal-content")
                             .flex_1()
                             .min_h_0()
                             .overflow_y_scroll()
                             .when(!self.flush_scroll, |el| el.p(px(24.)))
                             .when(stage && has_actions, |el| el.pb(px(4.)))
-                            .children(self.content),
+                            .children(self.content), "modal-content-scrollbar", None, crate::ui::ScrollbarStyle::Native, window, cx),
                     )
                 }
             })

@@ -685,7 +685,7 @@ impl Render for ProjectPage {
             } else {
                 div().py(px(48.)).flex().justify_center().child(spinner("project-loading", px(32.), t.secondary)).into_any_element()
             };
-            return root.child(div().p(px(24.)).child(body));
+            return crate::ui::with_scrollbar(root.child(div().p(px(24.)).child(body)), "project-scrollbar", None, crate::ui::ScrollbarStyle::Native, window, cx);
         };
         let indicator = self.instance_indicator(cx);
         let header = self.header(&data, cx);
@@ -696,7 +696,7 @@ impl Render for ProjectPage {
             ProjectTab::Versions => versions::render(self, &data, window, cx),
             ProjectTab::Gallery => gallery::render(&data, window, cx),
         };
-        root.child(
+        let root = root.child(
             div()
                 .flex()
                 .flex_col()
@@ -706,6 +706,7 @@ impl Render for ProjectPage {
                 .child(header)
                 .child(tabs)
                 .child(content),
-        )
+        );
+        crate::ui::with_scrollbar(root, "project-scrollbar", None, crate::ui::ScrollbarStyle::Native, window, cx)
     }
 }

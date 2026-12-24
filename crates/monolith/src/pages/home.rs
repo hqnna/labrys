@@ -394,24 +394,24 @@ impl Render for HomePage {
             if window.focused(cx).is_none() {
                 window.focus(&self.focus, cx);
             }
-            return div()
+            let root = div()
                 .id("home")
                 .track_focus(&self.focus)
                 .size_full()
                 .overflow_y_scroll()
-                .child(self.welcome(cx))
-                .into_any_element();
+                .child(self.welcome(cx));
+            return crate::ui::with_scrollbar(root, "home-scrollbar", None, crate::ui::ScrollbarStyle::Native, window, cx).into_any_element();
         }
         let instances: Vec<InstanceMetadata> = store.instances.clone();
         let show_jump_in = store.settings.as_ref().is_none_or(|s| s.show_jump_in) && !instances.is_empty();
         let jump_in = show_jump_in.then(|| self.jump_in(&instances, cx).into_any_element());
         let library = self.library(&instances, window, cx).into_any_element();
-        div()
+        let root = div()
             .id("home")
             .size_full()
             .overflow_y_scroll()
-            .child(div().flex().flex_col().gap(px(24.)).p(px(24.)).children(jump_in).child(library))
-            .into_any_element()
+            .child(div().flex().flex_col().gap(px(24.)).p(px(24.)).children(jump_in).child(library));
+        crate::ui::with_scrollbar(root, "home-scrollbar", None, crate::ui::ScrollbarStyle::Native, window, cx).into_any_element()
     }
 }
 

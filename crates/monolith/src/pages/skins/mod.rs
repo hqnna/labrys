@@ -959,7 +959,7 @@ impl Render for SkinsPage {
             .on_drop(cx.listener(|this, _: &DraggedSkin, _, cx| this.end_drag(cx)))
             .child(div().flex_none().w(left).pt(px(24.)).pl(px(24.)).child(self.preview_column(window, cx)))
             .child(
-                div()
+                crate::ui::with_scrollbar(div()
                     .id("skins-list")
                     .flex_1()
                     .min_w_0()
@@ -1010,7 +1010,7 @@ impl Render for SkinsPage {
                                     ),
                             )
                             .child(div().flex().flex_col().children(section_elements)),
-                    ),
+                    ), "skins-list-scrollbar", None, crate::ui::ScrollbarStyle::Native, window, cx),
             )
             .when(show_demo, |el| {
                 el.child(div().absolute().left(px(24.)).right(px(24.)).bottom(px(24.)).child(self.demo_card(cx)))

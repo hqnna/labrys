@@ -313,6 +313,7 @@ impl Render for InstancePage {
                             .child(body),
                     ),
             );
+        let page = crate::ui::with_scrollbar(page, "instance-page-scrollbar", None, crate::ui::ScrollbarStyle::Native, window, cx);
         div().relative().size_full().child(page).children(selection_bar).into_any_element()
     }
 }

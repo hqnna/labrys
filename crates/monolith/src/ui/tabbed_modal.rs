@@ -64,7 +64,7 @@ impl TabbedModal {
 }
 
 impl RenderOnce for TabbedModal {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let t = cx.theme().clone();
         let selected_bg = with_alpha(t.brand, 0.3);
         let mut rows: Vec<AnyElement> = Vec::new();
@@ -159,7 +159,7 @@ impl RenderOnce for TabbedModal {
                     .flex_1()
                     .min_h_0()
                     .child(
-                        div()
+                        crate::ui::with_scrollbar(div()
                             .id("tabbed-modal-tabs")
                             .size_full()
                             .flex()
@@ -167,7 +167,7 @@ impl RenderOnce for TabbedModal {
                             .gap(px(4.))
                             .overflow_y_scroll()
                             .pb(px(16.))
-                            .children(rows),
+                            .children(rows), "tabbed-modal-tabs-scrollbar", None, crate::ui::ScrollbarStyle::Native, window, cx),
                     )
                     .when(has_footer, |el| {
                         el.child(div().absolute().bottom_0().left(px(-16.)).right(px(-16.)).h(px(1.)).bg(t.surface_5))
@@ -176,12 +176,12 @@ impl RenderOnce for TabbedModal {
             .children(self.footer);
 
         let content = div().relative().flex_1().min_w_0().h_full().rounded_br(px(19.)).bg(t.surface_2).child(
-            div()
+            crate::ui::with_scrollbar(div()
                 .id(("tabbed-modal-content", self.selected))
                 .absolute()
                 .inset_0()
                 .overflow_y_scroll()
-                .child(div().px(px(24.)).pt(px(24.)).pb(px(24.)).children(self.content)),
+                .child(div().px(px(24.)).pt(px(24.)).pb(px(24.)).children(self.content)), ("tabbed-modal-content-scrollbar", self.selected), None, crate::ui::ScrollbarStyle::Native, window, cx),
         );
 
         ModalFrame::new(self.title)

@@ -1132,7 +1132,7 @@ impl Render for UserPage {
             } else {
                 div().py(px(48.)).flex().justify_center().child(spinner("user-loading", px(32.), t.secondary)).into_any_element()
             };
-            return root.child(div().p(px(24.)).child(body));
+            return crate::ui::with_scrollbar(root.child(div().p(px(24.)).child(body)), "user-page-scrollbar", None, crate::ui::ScrollbarStyle::Native, window, cx);
         };
 
         let is_self = self.is_self(&data, cx);
@@ -1207,7 +1207,7 @@ impl Render for UserPage {
             ));
         }
 
-        root.child(
+        let root = root.child(
             div()
                 .flex()
                 .flex_col()
@@ -1216,6 +1216,7 @@ impl Render for UserPage {
                 .child(header)
                 .children(tabs)
                 .child(div().flex().flex_col().gap(px(12.)).children(content)),
-        )
+        );
+        crate::ui::with_scrollbar(root, "user-page-scrollbar", None, crate::ui::ScrollbarStyle::Native, window, cx)
     }
 }

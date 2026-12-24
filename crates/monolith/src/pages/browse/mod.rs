@@ -958,7 +958,7 @@ fn environment_tag(environment: &str) -> Option<(&'static str, &'static str)> {
 }
 
 impl Render for BrowsePage {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = cx.theme().clone();
         if self.waiting_for_tags && data::tags(cx).is_some() {
             self.refresh(cx);
@@ -986,7 +986,7 @@ impl Render for BrowsePage {
         let page = self.page;
         let pages = self.page_count();
         let weak = cx.weak_entity();
-        div()
+        let root = div()
             .id("browse")
             .size_full()
             .overflow_y_scroll()
@@ -1002,6 +1002,7 @@ impl Render for BrowsePage {
                     .child(div().flex().justify_end().child(Pagination::new("bottom-pagination", page, pages, move |p, _, cx| {
                         let _ = weak.update(cx, |this, cx| this.set_page(p, cx));
                     }))),
-            )
+            );
+        crate::ui::with_scrollbar(root, "browse-scrollbar", None, crate::ui::ScrollbarStyle::Native, window, cx)
     }
 }

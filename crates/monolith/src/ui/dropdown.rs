@@ -111,7 +111,7 @@ impl RenderOnce for Dropdown {
             el.child(
                 div().absolute().top(px(44.)).left_0().child(deferred(
                     anchored().snap_to_window_with_margin(px(8.)).child(
-                        div()
+                        crate::ui::with_scrollbar(div()
                             .id("dropdown-list")
                             .occlude()
                             .on_mouse_down_out(move |_, _, cx| {
@@ -167,7 +167,7 @@ impl RenderOnce for Dropdown {
                                         }
                                     })
                                     .child(option)
-                            })),
+                            })), ElementId::from((self.id.clone(), "scrollbar")), Some(&scroll), crate::ui::ScrollbarStyle::List, window, cx),
                     ),
                 ).with_priority(2)),
             )

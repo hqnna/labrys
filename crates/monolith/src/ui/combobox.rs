@@ -375,7 +375,7 @@ impl Combobox {
                                     .spread_radius(px(-12.)),
                             ])
                             .child(
-                                div()
+                                crate::ui::with_scrollbar(div()
                                     .id("combobox-options")
                                     .max_h(px(300.))
                                     .overflow_y_scroll()
@@ -389,7 +389,7 @@ impl Combobox {
                                                 .child(self.no_options.clone()),
                                         )
                                     })
-                                    .children(rows),
+                                    .children(rows), "combobox-options-scrollbar", Some(&self.scroll), crate::ui::ScrollbarStyle::List, window, cx),
                             )
                             .children(footer),
                     ),
