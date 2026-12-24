@@ -13,7 +13,7 @@ use super::{Shell, TITLE_BAR_HEIGHT, navigate};
 use crate::router::{InstanceTab, Route};
 use crate::store::Store;
 use crate::theme::ActiveTheme as _;
-use crate::ui::{self, Avatar, AvatarSource, Button, ButtonColor, ButtonKind, ProgressItem, Tooltip, icon_sized};
+use crate::ui::{self, Avatar, AvatarSource, Button, ButtonColor, ButtonKind, ProgressItem, TooltipExt as _, icon_sized};
 
 pub fn render(shell: &mut Shell, window: &mut Window, cx: &mut Context<Shell>) -> impl IntoElement {
     let t = cx.theme().clone();
@@ -22,7 +22,7 @@ pub fn render(shell: &mut Shell, window: &mut Window, cx: &mut Context<Shell>) -
     let crumbs = shell.page.breadcrumbs(cx);
     let crumb_count = crumbs.len();
 
-    let history_button = |id: &'static str, icon: &'static str, label: &'static str, enabled: bool| {
+    let history_button = |id: &'static str, icon: &'static str, _label: &'static str, enabled: bool| {
         // A 28px circle with a 1px surface-4 border inside a 1px surface-5 ring.
         div()
             .id(id)
@@ -34,7 +34,6 @@ pub fn render(shell: &mut Shell, window: &mut Window, cx: &mut Context<Shell>) -
             .border_color(t.surface_5)
             .when(enabled, |el| el.cursor_pointer().hover(|s| s.bg(t.surface_4)))
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-            .tooltip(Tooltip::text(label))
             .child(
                 div()
                     .size_full()
@@ -267,7 +266,7 @@ fn pill_icon(id: SharedString, icon: &'static str, label: &'static str, color: H
         .flex_none()
         .cursor_pointer()
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-        .tooltip(Tooltip::text(label))
+        .tooltip_text(label)
         .child(icon_sized(icon, px(20.), color))
 }
 
@@ -332,7 +331,7 @@ fn running_pill(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoElement {
                         .cursor_pointer()
                         .hover(|s| s.underline())
                         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                        .tooltip(Tooltip::text("View instance"))
+                        .tooltip_text("View instance")
                         .on_click(move |_, _, cx| {
                             navigate(Route::Instance { id: id.clone(), tab: InstanceTab::Content }, cx)
                         })
@@ -353,11 +352,11 @@ fn running_pill(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoElement {
                             .cursor_pointer()
                             .hover(|s| s.bg(t.hover(t.surface_4)))
                             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                            .tooltip(Tooltip::text(if open {
+                            .tooltip_text(if open {
                                 "Hide more running instances"
                             } else {
                                 "Show more running instances"
-                            }))
+                            })
                             .on_click(move |_, _, cx| toggle_running_menu(shell_handle.clone(), cx))
                             .child(
                                 canvas(|b, _, _| RUNNING_TOGGLE_BOUNDS.set(Some(b)), |_, _, _, _| {})
@@ -446,7 +445,7 @@ impl Render for RunningMenu {
                             .min_w_0()
                             .items_center()
                             .gap(px(8.))
-                            .tooltip(Tooltip::text(if is_primary { "Primary instance" } else { "Make primary instance" }))
+                            .tooltip_on(ui::Side::Left, if is_primary { "Primary instance" } else { "Make primary instance" })
                             .when(!is_primary, |el| {
                                 el.cursor_pointer().on_click(move |_, _, cx| {
                                     handle.update(cx, |shell, cx| {
@@ -525,7 +524,7 @@ impl Render for RunningMenu {
 fn window_controls(window: &Window, cx: &mut Context<Shell>) -> impl IntoElement {
     let t = cx.theme().clone();
     let maximized = window.is_maximized();
-    let control = |id: &'static str, icon: &'static str, label: &'static str, close: bool| {
+    let control = |id: &'static str, icon: &'static str, _label: &'static str, close: bool| {
         let t = t.clone();
         div()
             .id(id)
@@ -537,7 +536,6 @@ fn window_controls(window: &Window, cx: &mut Context<Shell>) -> impl IntoElement
             .rounded_full()
             .cursor_pointer()
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-            .tooltip(Tooltip::text(label))
             .hover({
                 let t = t.clone();
                 move |s| s.bg(if close { t.red } else { t.hover(t.surface_4) })

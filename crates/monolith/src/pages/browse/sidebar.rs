@@ -9,7 +9,7 @@ use gpui::{
 use super::BrowsePage;
 use super::filters::{Display, FilterOption, FilterType};
 use crate::theme::{ActiveTheme as _, Theme};
-use crate::ui::{Avatar, AvatarSource, Button, ButtonKind, ButtonSize, TextInput, Toggle, Tooltip, icon_sized, platform_color};
+use crate::ui::{Avatar, AvatarSource, Button, ButtonKind, ButtonSize, TextInput, Toggle, TooltipExt as _, icon_sized, platform_color};
 
 const CHIP_QUICK_COUNT: usize = 8;
 const CHIP_MIN_HIDDEN_COUNT: usize = 3;
@@ -163,7 +163,7 @@ fn filter_chip(
                     .text_color(if state == ChipState::Off { t.secondary } else { fg })
                     .rounded_r(px(7.))
                     .hover(|s| s.bg(t.surface_4).text_color(t.red))
-                    .tooltip(Tooltip::text(format!("Exclude {}", option.label)))
+                    .tooltip_text(format!("Exclude {}", option.label))
                     .child(icon_sized("ban", px(16.), if state == ChipState::Off { t.secondary } else { fg }))
                     .on_click(cx.listener(move |this, _, _, cx| this.toggle_option(&k2, &o2, true, cx))),
             )
@@ -315,7 +315,7 @@ fn locked(page: &BrowsePage, kind: &FilterType, t: &Theme, cx: &mut Context<Brow
                 .text_size(px(14.))
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(t.brand)
-                .tooltip(Tooltip::text(tooltip))
+                .tooltip_text(tooltip)
                 .child(icon_sized("lock", px(16.), t.brand))
                 .child(label)
         }))
@@ -469,7 +469,7 @@ fn game_versions(page: &BrowsePage, kind: &FilterType, window: &mut Window, t: &
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(t.brand)
                     .cursor_pointer()
-                    .tooltip(Tooltip::text(format!("Remove {}", option.label)))
+                    .tooltip_text(format!("Remove {}", option.label))
                     .on_click(cx.listener(move |this, _, _, cx| this.toggle_option(&k, &o, false, cx)))
                     .child(option.label.clone())
                     .child(icon_sized("x", px(16.), t.brand))

@@ -20,7 +20,7 @@ use crate::pages::shared::{self, AccountRequiredModal, SITE_URL};
 use crate::theme::ActiveTheme as _;
 use crate::ui::{
     Admonition, AdmonitionKind, Avatar, AvatarSource, Button, ButtonColor, ButtonKind, ButtonSize, InputEvent,
-    InputFrame, ModalFrame, TextInput, Toast, ToastKind, Tooltip, close_modal, icon_sized, notify, open_modal, spinner,
+    InputFrame, ModalFrame, TextInput, Toast, ToastKind, TooltipExt as _, close_modal, icon_sized, notify, open_modal, spinner,
 };
 
 /// `SHARED_INSTANCE_USER_LIMIT`.
@@ -956,7 +956,7 @@ impl ShareTab {
                 let tip = format_date_time(joined);
                 div()
                     .id(("share-joined", i))
-                    .tooltip(Tooltip::text(tip))
+                    .tooltip_text(tip)
                     .child(relative_time(joined))
                     .into_any_element()
             } else {
@@ -965,7 +965,7 @@ impl ShareTab {
             let played: AnyElement = match row.last_played {
                 Some(played) => {
                     let tip = format_date_time(played);
-                    div().id(("share-played", i)).tooltip(Tooltip::text(tip)).child(relative_time(played)).into_any_element()
+                    div().id(("share-played", i)).tooltip_text(tip).child(relative_time(played)).into_any_element()
                 }
                 None => div().child("Never").into_any_element(),
             };
@@ -989,7 +989,7 @@ impl ShareTab {
                             .text_color(t.base)
                             .cursor_pointer()
                             .hover(|s| s.underline())
-                            .tooltip(Tooltip::text(username.clone()))
+                            .tooltip_text(username.clone())
                             .on_click(move |_, _, cx| {
                                 crate::shell::navigate(
                                     crate::router::Route::User { user: username.clone().into(), project_type: None },
@@ -1406,7 +1406,7 @@ impl InviteModal {
                     .text_color(t.base)
                     .cursor_pointer()
                     .hover(|s| s.underline())
-                    .tooltip(Tooltip::text(username.clone()))
+                    .tooltip_text(username.clone())
                     .on_click(move |_, _, cx| {
                         close_modal(cx);
                         crate::shell::navigate(crate::router::Route::User { user: username.clone().into(), project_type: None }, cx);

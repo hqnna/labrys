@@ -2,7 +2,7 @@
 
 use gpui::{
     AnyElement, Anchor, App, Context, FontWeight, InteractiveElement, IntoElement, MouseButton,
-    ParentElement, SharedString, StatefulInteractiveElement, Styled, Window, div, prelude::FluentBuilder as _,
+    ParentElement, SharedString, Styled, Window, div, prelude::FluentBuilder as _,
     px,
 };
 use theseus::prelude::InstanceMetadata;
@@ -10,7 +10,7 @@ use theseus::prelude::InstanceMetadata;
 use super::InstancePage;
 use crate::theme::ActiveTheme as _;
 use crate::ui::{
-    Avatar, AvatarSource, Button, ButtonColor, ButtonKind, ButtonSize, MenuItem, TextSize as _, Tooltip,
+    Avatar, AvatarSource, Button, ButtonColor, ButtonKind, ButtonSize, MenuItem, TextSize as _, TooltipExt as _,
     icon_sized, loader_label, open_menu, time_ago,
 };
 
@@ -189,7 +189,7 @@ fn meta_item(icon: &str, label: String, tooltip: Option<&'static str>, cx: &App)
         .font_weight(FontWeight::MEDIUM)
         .text_color(t.secondary)
         .whitespace_nowrap()
-        .when_some(tooltip, |el, tip| el.tooltip(Tooltip::text(tip)))
+        .when_some(tooltip, |el, tip| el.tooltip_text(tip))
         .child(icon_sized(icon, px(20.), t.secondary))
         .child(label)
         .into_any_element()

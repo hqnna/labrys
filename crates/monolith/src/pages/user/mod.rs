@@ -19,7 +19,7 @@ use crate::store::Store;
 use crate::theme::{ActiveTheme as _, Theme};
 use crate::ui::{
     Admonition, AdmonitionKind, Avatar, AvatarSource, Button, ButtonColor, ButtonKind, ButtonSize,
-    MenuItem, ModalFrame, Popper, TabsStyle, TagItem, TextSize as _, Tooltip, close_modal, compact_number,
+    MenuItem, ModalFrame, Popper, TabsStyle, TagItem, TextSize as _, TooltipExt as _, close_modal, compact_number,
     compact_number_short, icon_sized, open_menu, open_modal, relative_time, sort_tags_for_display,
     spinner, thousands,
 };
@@ -349,7 +349,7 @@ impl UserPage {
                         div()
                             .id(("user-org", i))
                             .cursor_pointer()
-                            .tooltip(Tooltip::text(org.name.clone()))
+                            .tooltip_text(org.name.clone())
                             .on_click(move |_, _, _| {
                                 let _ = open::that_detached(&url);
                             })
@@ -470,7 +470,7 @@ impl UserPage {
                 .flex()
                 .items_center()
                 .gap(px(8.))
-                .when_some(tooltip, |el, tip| el.tooltip(Tooltip::text(tip)))
+                .when_some(tooltip, |el, tip| el.tooltip_text(tip))
                 .child(icon_sized(icon, px(20.), t.secondary))
                 .child(text)
         };
@@ -626,7 +626,7 @@ impl UserPage {
                 .gap(px(8.))
                 .h(px(20.))
                 .font_weight(FontWeight::MEDIUM)
-                .tooltip(Tooltip::text(tooltip))
+                .tooltip_text(tooltip)
                 .child(icon_sized(icon, px(20.), t.secondary))
                 .child(compact_number(value))
         };

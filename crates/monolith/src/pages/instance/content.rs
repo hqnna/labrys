@@ -21,7 +21,7 @@ use crate::shell::navigate;
 use crate::theme::ActiveTheme as _;
 use crate::ui::{
     Avatar, AvatarSource, Button, ButtonColor, ButtonKind, ButtonSize, Checkbox, InputEvent, InputFrame,
-    MenuItem, TabsStyle, TextInput, TextSize as _, Toggle, Tooltip, icon_sized, open_menu, open_modal, spinner,
+    MenuItem, TabsStyle, TextInput, TextSize as _, Toggle, TooltipExt as _, icon_sized, open_menu, open_modal, spinner,
 };
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -1423,7 +1423,7 @@ impl ContentTab {
             } else {
                 div()
                     .id(SharedString::from(format!("toggle-wrap-{path}")))
-                    .tooltip(Tooltip::text(if enabled { "Disable" } else { "Enable" }))
+                    .tooltip_text(if enabled { "Disable" } else { "Enable" })
                     .child(
                         Toggle::new(SharedString::from(format!("toggle-{path}")), enabled)
                             .disabled(busy)
@@ -1688,7 +1688,7 @@ impl ContentTab {
                     .flex()
                     .flex_none()
                     .cursor_pointer()
-                    .tooltip(Tooltip::text(if collapsed { "Expand group" } else { "Collapse group" }))
+                    .tooltip_text(if collapsed { "Expand group" } else { "Collapse group" })
                     .on_click(cx.listener(move |this, _, _, cx| toggle_chevron(this, cx)))
                     .child(chevron),
             )

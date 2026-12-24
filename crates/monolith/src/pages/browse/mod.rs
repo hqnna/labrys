@@ -23,7 +23,7 @@ use crate::store::Store;
 use crate::theme::ActiveTheme as _;
 use crate::ui::{
     Avatar, AvatarSource, Button, ButtonColor, ButtonKind, ButtonSize, InputEvent, InputFrame,
-    MenuItem, Pagination, TabsStyle, TagItem, TextInput, TextSize as _, Tooltip, compact_number,
+    MenuItem, Pagination, TabsStyle, TagItem, TextInput, TextSize as _, TooltipExt as _, compact_number,
     icon_sized, loader_label, open_menu, relative_time, sort_tags_for_display, spinner, thousands,
 };
 
@@ -781,7 +781,7 @@ impl BrowsePage {
                 .gap(px(8.))
                 .h(px(20.))
                 .font_weight(FontWeight::MEDIUM)
-                .tooltip(Tooltip::text(tooltip))
+                .tooltip_text(tooltip)
                 .child(icon_sized(icon, px(20.), t.secondary))
                 .child(compact_number(value))
         };

@@ -21,7 +21,7 @@ use crate::router::{InstanceTab, Route};
 use crate::store::Store;
 use crate::theme::{ActiveTheme as _, Theme};
 use crate::ui::{
-    self, Avatar, AvatarSource, Button, ButtonColor, ButtonKind, ButtonSize, ProgressBar, Tooltip, icon_sized,
+    self, Avatar, AvatarSource, Button, ButtonColor, ButtonKind, ButtonSize, ProgressBar, TooltipExt as _, icon_sized,
     notify_error,
 };
 
@@ -975,7 +975,7 @@ pub fn bar(tracker: &Entity<DownloadTracker>, cx: &mut App) -> Option<gpui::AnyE
         .font_weight(FontWeight::MEDIUM)
         .text_color(t.base)
         .cursor_pointer()
-        .tooltip(Tooltip::text("Download manager"))
+        .tooltip_text("Download manager")
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
         .on_click(move |_, _, cx| toggle_panel(&tracker_for_click, cx))
         .child(track);
@@ -1234,7 +1234,7 @@ impl Render for TasksPanel {
                         el.child(
                             div()
                                 .id("tasks-rate")
-                                .tooltip(Tooltip::text("Estimated download speed"))
+                                .tooltip_text("Estimated download speed")
                                 .text_size(px(14.))
                                 .font_weight(FontWeight::MEDIUM)
                                 .text_color(t.base)
@@ -1535,7 +1535,7 @@ fn job_row(row: RowData, tracker: &Entity<DownloadTracker>, t: &Theme) -> impl I
                                         div()
                                             .id(SharedString::from(format!("job-eta-{id}")))
                                             .pr(px(8.))
-                                            .tooltip(Tooltip::text("Estimated time remaining for this download"))
+                                            .tooltip_text("Estimated time remaining for this download")
                                             .child(eta),
                                     )
                                 }),

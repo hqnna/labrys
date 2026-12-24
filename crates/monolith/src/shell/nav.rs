@@ -9,7 +9,7 @@ use gpui::{
 use super::{NAV_WIDTH, Shell, TITLE_BAR_HEIGHT, navigate};
 use crate::router::{InstanceTab, Route};
 use crate::theme::ActiveTheme as _;
-use crate::ui::{Avatar, AvatarSource, Tooltip, icon_sized};
+use crate::ui::{Avatar, AvatarSource, Side, TooltipExt as _, icon_sized};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Active {
@@ -44,7 +44,7 @@ fn nav_button(
         })
         .hover(|s| s.bg(t.surface_4))
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-        .when(!tooltip.is_empty(), |el| el.tooltip(Tooltip::text(tooltip)))
+        .when(!tooltip.is_empty(), |el| el.tooltip_on(Side::Right, tooltip))
         .child(content)
 }
 

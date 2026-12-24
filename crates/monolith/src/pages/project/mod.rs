@@ -26,7 +26,7 @@ use crate::store::Store;
 use crate::theme::ActiveTheme as _;
 use crate::ui::{
     Avatar, AvatarSource, Button, ButtonColor, ButtonKind, ButtonSize, InputEvent, MarkdownDoc,
-    MarkdownView, MenuItem, TabsStyle, TagItem, TextInput, TextSize as _, Tooltip,
+    MarkdownView, MenuItem, TabsStyle, TagItem, TextInput, TextSize as _, TooltipExt as _,
     compact_number_short, icon_sized, loader_label, open_menu, spinner, thousands,
 };
 
@@ -516,7 +516,7 @@ impl ProjectPage {
                 .flex()
                 .items_center()
                 .gap(px(8.))
-                .tooltip(Tooltip::text(tooltip))
+                .tooltip_text(tooltip)
                 .child(icon_sized(icon, px(20.), t.secondary))
                 .child(text)
         };

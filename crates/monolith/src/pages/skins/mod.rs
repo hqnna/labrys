@@ -23,7 +23,7 @@ use crate::store::Store;
 use crate::theme::ActiveTheme as _;
 use crate::ui::{
     Button, ButtonColor, ButtonKind, ButtonSize, InputAppearance, InputEvent, InputFrame, TextInput, TextSize as _,
-    Tooltip, icon_sized, open_modal,
+    TooltipExt as _, icon_sized, open_modal,
 };
 
 pub use preview::{Framing, SkinPreview};
@@ -681,7 +681,7 @@ impl SkinsPage {
                 .on_drop(cx.listener(|this, _: &DraggedSkin, _, cx| this.end_drag(cx)))
             })
             .when(is_dragged, |el| el.opacity(0.35))
-            .when_some(name, |el, name| el.tooltip(Tooltip::text(name.to_string())))
+            .when_some(name, |el, name| el.tooltip_text(name.to_string()))
             .child(match render {
                 Some(path) => div()
                     .absolute()

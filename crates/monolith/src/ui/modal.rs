@@ -1,16 +1,27 @@
 //! Modals (`NewModal.vue`) and the overlay layer that also hosts popover menus.
+//!
+//! Closing a modal, menu or popover keeps it in the layer until its leave transition ends, so
+//! callers just open and close; the layer owns the animations.
+
+use std::collections::HashMap;
+use std::time::Duration;
 
 use gpui::{
     AnyElement, AnyView, App, AppContext as _, Context, Entity, EntityId, FontWeight, Global,
-    InteractiveElement, IntoElement, KeyBinding, ParentElement, Pixels, Render, RenderOnce,
+    InteractiveElement, IntoElement, KeyBinding, ParentElement, Pixels, Point, Render, RenderOnce,
     SharedString, StatefulInteractiveElement, Styled, Window, actions, div, linear_color_stop,
-    linear_gradient, prelude::FluentBuilder as _, px,
+    linear_gradient, point, prelude::FluentBuilder as _, px,
 };
 
+use super::anim::{self, Presence};
 use super::{Button, Menu};
 use crate::theme::ActiveTheme as _;
 
 actions!(modal, [Dismiss]);
+
+/// `NewModal`: shown 50ms after mounting, then every transition runs for 0.2s.
+const MODAL_SHOW_DELAY: Duration = Duration::from_millis(50);
+const MODAL_FADE: Duration = Duration::from_millis(200);
 
 pub fn init(cx: &mut App) {
     cx.bind_keys([KeyBinding::new("escape", Dismiss, None)]);
@@ -19,6 +30,12 @@ pub fn init(cx: &mut App) {
     cx.on_action(|_: &Dismiss, cx: &mut App| dismiss(cx));
     let layer = cx.new(|_| OverlayLayer::default());
     cx.set_global(Overlay(layer));
+}
+
+struct ModalAnim {
+    presence: Presence,
+    /// `--modal-mouse-*-offset`: where the container starts, nudged toward the pointer.
+    offset: Option<Point<Pixels>>,
 }
 
 /// Everything drawn above the page: stacked modals and at most one open menu or popover.
@@ -30,6 +47,13 @@ pub struct OverlayLayer {
     pub popover: Option<AnyView>,
     /// Modals that Escape and backdrop clicks don't close (`closable: false`).
     locked: Vec<EntityId>,
+    modal_anims: HashMap<EntityId, ModalAnim>,
+    /// Closed modals still fading out.
+    leaving_modals: Vec<AnyView>,
+    /// Open and closing menus and popovers' `floating-expand` transitions.
+    floating: HashMap<EntityId, Presence>,
+    /// Closed menus and popovers still collapsing.
+    leaving_floating: Vec<AnyView>,
 }
 
 pub struct Overlay(pub Entity<OverlayLayer>);
@@ -42,9 +66,10 @@ pub fn overlay(cx: &App) -> Entity<OverlayLayer> {
 
 pub fn open_modal(view: impl Into<AnyView>, cx: &mut App) {
     let view = view.into();
+    super::dismiss_tooltip(cx);
     overlay(cx).update(cx, |layer, cx| {
-        layer.menu = None;
-        layer.popover = None;
+        layer.close_floating(cx);
+        layer.modal_anims.insert(view.entity_id(), ModalAnim { presence: Presence::enter(), offset: None });
         layer.modals.push(view);
         cx.notify();
     });
@@ -60,9 +85,7 @@ pub fn open_locked_modal(view: impl Into<AnyView>, cx: &mut App) {
 
 pub fn close_modal(cx: &mut App) {
     overlay(cx).update(cx, |layer, cx| {
-        if let Some(view) = layer.modals.pop() {
-            layer.locked.retain(|id| *id != view.entity_id());
-        }
+        layer.pop_modal(cx);
         cx.notify();
     });
 }
@@ -70,7 +93,7 @@ pub fn close_modal(cx: &mut App) {
 /// Closes the open menu or popover, if any.
 pub fn close_menu(cx: &mut App) {
     overlay(cx).update(cx, |layer, cx| {
-        if layer.menu.take().is_some() | layer.popover.take().is_some() {
+        if layer.close_floating(cx) {
             cx.notify();
         }
     });
@@ -79,8 +102,10 @@ pub fn close_menu(cx: &mut App) {
 /// Shows `view` as the floating panel, replacing any open menu.
 pub fn open_popover(view: impl Into<AnyView>, cx: &mut App) {
     let view = view.into();
+    super::dismiss_tooltip(cx);
     overlay(cx).update(cx, |layer, cx| {
-        layer.menu = None;
+        layer.close_floating(cx);
+        layer.floating.insert(view.entity_id(), Presence::enter());
         layer.popover = Some(view);
         cx.notify();
     });
@@ -91,14 +116,75 @@ pub fn dismiss(cx: &mut App) {
     overlay(cx).update(cx, |layer, cx| layer.dismiss_top(cx));
 }
 
+/// The `floating-expand` progress (eased, 0 to 1) of the menu or popover view `id`, and whether
+/// it is still open rather than collapsing. Requests frames while it animates.
+pub fn floating_state(id: EntityId, window: &Window, cx: &App) -> (f32, bool) {
+    match overlay(cx).read(cx).floating.get(&id) {
+        Some(presence) => (anim::floating_expand_progress(presence, window), presence.is_shown()),
+        None => (1., true),
+    }
+}
+
 impl OverlayLayer {
+    pub(super) fn show_menu(&mut self, menu: Entity<Menu>, cx: &mut Context<Self>) {
+        super::dismiss_tooltip(cx);
+        self.close_floating(cx);
+        self.floating.insert(menu.entity_id(), Presence::enter());
+        self.menu = Some(menu);
+        cx.notify();
+    }
+
+    /// Starts the leave transition of the open menu and popover. Returns whether one was open.
+    fn close_floating(&mut self, cx: &mut Context<Self>) -> bool {
+        let views: Vec<AnyView> =
+            self.menu.take().map(AnyView::from).into_iter().chain(self.popover.take()).collect();
+        let closed = !views.is_empty();
+        for view in views {
+            let id = view.entity_id();
+            let presence = self.floating.entry(id).or_insert_with(Presence::shown);
+            presence.set(false, anim::EXPAND, Duration::ZERO);
+            let remaining = presence.remaining(anim::EXPAND, Duration::ZERO);
+            self.leaving_floating.push(view);
+            cx.spawn(async move |this, cx| {
+                cx.background_executor().timer(remaining).await;
+                let _ = this.update(cx, |layer, cx| {
+                    layer.leaving_floating.retain(|v| v.entity_id() != id);
+                    layer.floating.remove(&id);
+                    cx.notify();
+                });
+            })
+            .detach();
+        }
+        closed
+    }
+
+    /// Removes the top modal, keeping it drawn while it fades out.
+    fn pop_modal(&mut self, cx: &mut Context<Self>) {
+        let Some(view) = self.modals.pop() else { return };
+        let id = view.entity_id();
+        self.locked.retain(|locked| *locked != id);
+        let anim = self.modal_anims.entry(id).or_insert_with(|| ModalAnim { presence: Presence::shown(), offset: None });
+        anim.presence.set(false, MODAL_FADE, MODAL_SHOW_DELAY);
+        let remaining = anim.presence.remaining(MODAL_FADE, Duration::ZERO);
+        self.leaving_modals.push(view);
+        cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(remaining).await;
+            let _ = this.update(cx, |layer, cx| {
+                layer.leaving_modals.retain(|v| v.entity_id() != id);
+                layer.modal_anims.remove(&id);
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
     fn dismiss_top(&mut self, cx: &mut Context<Self>) {
-        if self.menu.take().is_some() | self.popover.take().is_some() {
+        if self.close_floating(cx) {
             cx.notify();
             return;
         }
         if self.modals.last().is_some_and(|view| !self.locked.contains(&view.entity_id())) {
-            self.modals.pop();
+            self.pop_modal(cx);
             cx.notify();
         }
     }
@@ -106,42 +192,85 @@ impl OverlayLayer {
     pub fn popover_open(&self) -> bool {
         self.popover.is_some()
     }
+
+    /// One modal's backdrop, container and body, at its point in the open or close transition.
+    fn modal_layer(&mut self, view: &AnyView, top: bool, window: &Window, cx: &mut Context<Self>) -> AnyElement {
+        let (top_color, bottom_color) = cx.theme().modal_backdrop();
+        let viewport = window.viewport_size();
+        let mouse = window.mouse_position();
+        let anim = self
+            .modal_anims
+            .entry(view.entity_id())
+            .or_insert_with(|| ModalAnim { presence: Presence::shown(), offset: None });
+        // The clock starts with the first frame that draws the modal, which can come well after
+        // `open_modal` while a heavy modal builds.
+        if anim.offset.is_none() && anim.presence.is_shown() {
+            anim.presence = Presence::enter();
+        }
+        let offset = *anim.offset.get_or_insert_with(|| {
+            point((mouse.x - viewport.width / 2.) / 16., (mouse.y - viewport.height / 2.) / 16.)
+        });
+        let presence = anim.presence;
+        let shown = presence.is_shown();
+        let delay = if shown { MODAL_SHOW_DELAY } else { Duration::ZERO };
+        presence.tick(MODAL_FADE, delay, window);
+        // `.modal-overlay`: `all 0.2s ease-out`. `.modal-body`: opacity `0.2s ease-in-out`.
+        let backdrop = presence.eased(MODAL_FADE, delay, anim::ease_out);
+        let body_opacity = presence.eased(MODAL_FADE, delay, anim::ease_in_out);
+        // `.modal-container` only transitions while shown; on hide the offset resets at once.
+        let shift = if shown { 1. - backdrop } else { 0. };
+        let locked = self.locked.contains(&view.entity_id());
+        let leaving = !shown;
+        div()
+            .id(("modal-layer", view.entity_id().as_u64() as usize))
+            .absolute()
+            .inset_0()
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(
+                div()
+                    .absolute()
+                    .inset_0()
+                    .opacity(backdrop)
+                    .bg(linear_gradient(180., linear_color_stop(top_color, 0.), linear_color_stop(bottom_color, 1.))),
+            )
+            .when(!leaving, |el| el.occlude())
+            .when(top && !locked, |el| el.on_click(|_, _, cx| close_modal(cx)))
+            .child(
+                div()
+                    .id("modal-body")
+                    .relative()
+                    .left(offset.x * shift)
+                    .top(offset.y * shift)
+                    .opacity(body_opacity)
+                    .when(top, |el| el.on_click(|_, _, cx| cx.stop_propagation()))
+                    .child(view.clone())
+                    // `pointer-events: none` on a hidden modal's buttons, but its body still
+                    // blocks the page under it until it unmounts.
+                    .when(leaving, |el| el.child(div().id("modal-leaving").absolute().inset_0().occlude())),
+            )
+            .into_any_element()
+    }
 }
 
 impl Render for OverlayLayer {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let (top, bottom) = cx.theme().modal_backdrop();
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let count = self.modals.len();
-        let top_locked = self.modals.last().is_some_and(|view| self.locked.contains(&view.entity_id()));
+        let modals: Vec<AnyView> = self.modals.iter().chain(&self.leaving_modals).cloned().collect();
+        let layers: Vec<AnyElement> = modals
+            .iter()
+            .enumerate()
+            .map(|(i, view)| self.modal_layer(view, i + 1 == count, window, cx))
+            .collect();
         div()
             .absolute()
             .inset_0()
-            .children(self.modals.iter().enumerate().map(|(i, modal)| {
-                div()
-                    .id(("modal-layer", i))
-                    .absolute()
-                    .inset_0()
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .occlude()
-                    .bg(linear_gradient(
-                        180.,
-                        linear_color_stop(top, 0.),
-                        linear_color_stop(bottom, 1.),
-                    ))
-                    .when(i + 1 == count, |el| {
-                        el.when(!top_locked, |el| el.on_click(|_, _, cx| close_modal(cx))).child(
-                            div()
-                                .id("modal-body")
-                                .on_click(|_, _, cx| cx.stop_propagation())
-                                .child(modal.clone()),
-                        )
-                    })
-                    .when(i + 1 != count, |el| el.child(modal.clone()))
-            }))
+            .children(layers)
+            .children(self.leaving_floating.iter().cloned())
             .when_some(self.menu.clone(), |el, menu| el.child(menu))
             .when_some(self.popover.clone(), |el, popover| el.child(popover))
+            .child(super::tooltip::layer(cx))
     }
 }
 

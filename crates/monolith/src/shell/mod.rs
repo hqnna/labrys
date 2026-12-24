@@ -148,6 +148,7 @@ impl Shell {
 
 impl Render for Shell {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        ui::anim::sync(cx);
         let t = cx.theme().clone();
         let store = self.store.read(cx);
         let ready = store.ready;

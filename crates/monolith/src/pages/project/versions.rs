@@ -13,7 +13,7 @@ use crate::pages::browse::data;
 use crate::router::{ProjectTab, Route};
 use crate::theme::{ActiveTheme as _, Theme};
 use crate::ui::{
-    Button, ButtonColor, ButtonKind, ButtonSize, InputFrame, MenuItem, Pagination, TagItem, Tooltip,
+    Button, ButtonColor, ButtonKind, ButtonSize, InputFrame, MenuItem, Pagination, TagItem, TooltipExt as _,
     compact_number, format_loader, format_versions_for_display, icon_sized, loader_icon, open_menu,
     platform_color, relative_time, thousands,
 };
@@ -306,7 +306,7 @@ fn version_row(page: &ProjectPage, data: &Rc<Data>, version: &Version, last: boo
         .child(
             div().flex_none().w(px(W_CHANNEL)).pl(px(16.)).pr(px(8.)).flex().justify_center().child(
                 channel_indicator(SharedString::from(format!("channel-{id}")), &channel, &t)
-                    .tooltip(Tooltip::text(format!("Toggle filter for {channel}")))
+                    .tooltip_text(format!("Toggle filter for {channel}"))
                     .on_click(move |_, _, cx| {
                         cx.stop_propagation();
                         let channel = channel.clone();
@@ -320,7 +320,7 @@ fn version_row(page: &ProjectPage, data: &Rc<Data>, version: &Version, last: boo
                 .flex_1()
                 .min_w_0()
                 .pr(px(8.))
-                .tooltip(Tooltip::text(format!("{} - {}", version.version_number, version.name)))
+                .tooltip_text(format!("{} - {}", version.version_number, version.name))
                 .child(
                     div()
                         .truncate()
@@ -337,9 +337,9 @@ fn version_row(page: &ProjectPage, data: &Rc<Data>, version: &Version, last: boo
                     .id(SharedString::from(format!("published-{id}")))
                     .font_weight(FontWeight::MEDIUM)
                     .whitespace_nowrap()
-                    .tooltip(Tooltip::text(
+                    .tooltip_text(
                         version.date_published.with_timezone(&chrono::Local).format("%B %-d, %Y at %-I:%M %p").to_string(),
-                    ))
+                    )
                     .child(relative_time(version.date_published, true)),
             ),
         )
@@ -348,7 +348,7 @@ fn version_row(page: &ProjectPage, data: &Rc<Data>, version: &Version, last: boo
                 div()
                     .id(SharedString::from(format!("downloads-{id}")))
                     .font_weight(FontWeight::MEDIUM)
-                    .tooltip(Tooltip::text(format!("{} downloads", thousands(version.downloads as u64))))
+                    .tooltip_text(format!("{} downloads", thousands(version.downloads as u64)))
                     .child(compact_number(version.downloads as u64)),
             ),
         )

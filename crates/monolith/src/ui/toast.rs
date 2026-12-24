@@ -13,7 +13,7 @@ use gpui::{
     StatefulInteractiveElement, Styled, div, ease_in_out, prelude::FluentBuilder as _, px, relative,
 };
 
-use super::{Avatar, AvatarSource, Button, ButtonSize, icon_sized};
+use super::{Avatar, AvatarSource, Button, ButtonSize, TooltipExt as _, icon_sized};
 use crate::theme::{ActiveTheme as _, Theme, with_alpha};
 
 const DEFAULT_AUTO_CLOSE: Duration = Duration::from_secs(30);
@@ -525,7 +525,7 @@ fn progress_card(item: ProgressItem, state: &Entity<Notifications>, t: &Theme) -
                                         .flex_none()
                                         .mt(px(2.))
                                         .cursor_pointer()
-                                        .tooltip(super::Tooltip::text("Dismiss notification"))
+                                        .tooltip_text("Dismiss notification")
                                         .on_click(move |_, _, cx| {
                                             let key = key.clone();
                                             state.update(cx, |s, cx| s.hide_download(key, cx))

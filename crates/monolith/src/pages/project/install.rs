@@ -13,6 +13,7 @@ use theseus::prelude::*;
 
 use crate::router::{InstanceTab, Route};
 use crate::theme::{ActiveTheme as _, Theme};
+use crate::ui::TooltipExt as _;
 use crate::ui::{
     Avatar, AvatarSource, Button, ButtonColor, ButtonKind, Dropdown, InputEvent, InputFrame,
     ModalFrame, TextInput, TextSize as _, close_modal, icon_sized, loader_label, open_modal,
@@ -868,7 +869,7 @@ impl ContentInstallModal {
                             cx.notify();
                         }))
                     })
-                    .when(!supported, |el| el.tooltip(crate::ui::Tooltip::text("This project does not support this loader.")))
+                    .when(!supported, |el| el.tooltip_text("This project does not support this loader."))
                     .into_any_element()
             })
             .collect();

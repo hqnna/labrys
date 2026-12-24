@@ -1,6 +1,7 @@
 //! Port of `Combobox.vue`: a base-button trigger with a chevron and a 300px-max option list.
 
 use std::rc::Rc;
+use std::time::Duration;
 
 use gpui::{
     AnyElement, App, ElementId, FontWeight, InteractiveElement, IntoElement, ParentElement, Pixels,
@@ -12,6 +13,9 @@ use gpui::Transformation;
 
 use super::icon_sized;
 use crate::theme::ActiveTheme as _;
+
+/// The trigger chevron's rotation (`transition-transform duration-150`).
+const CHEVRON: Duration = Duration::from_millis(150);
 
 #[derive(IntoElement)]
 pub struct Dropdown {
@@ -56,6 +60,11 @@ impl RenderOnce for Dropdown {
         let t = cx.theme().clone();
         let open = window.use_keyed_state(self.id.clone(), cx, |_, _| false);
         let is_open = *open.read(cx);
+        let presence = super::anim::track((self.id.clone(), "expand"), is_open, super::anim::EXPAND, window, cx);
+        let expand = super::anim::floating_expand_progress(&presence, window);
+        // The chevron's `transition-transform duration-150`.
+        presence.tick(CHEVRON, Duration::ZERO, window);
+        let turn = presence.eased(CHEVRON, Duration::ZERO, super::anim::tw_ease);
         let width = self.width.unwrap_or(px(240.));
         let label: AnyElement = match self.selected.and_then(|i| self.options.get(i)) {
             Some(label) => div().font_weight(FontWeight::SEMIBOLD).truncate().child(label.clone()).into_any_element(),
@@ -96,7 +105,7 @@ impl RenderOnce for Dropdown {
                     .child(label),
             )
             .child(icon_sized("chevron-left", px(20.), t.base).with_transformation(Transformation::rotate(
-                gpui::radians(if is_open { std::f32::consts::FRAC_PI_2 } else { -std::f32::consts::FRAC_PI_2 }),
+                gpui::radians(super::anim::lerp(-std::f32::consts::FRAC_PI_2, std::f32::consts::FRAC_PI_2, turn)),
             )));
 
         let selected = self.selected;
@@ -107,19 +116,19 @@ impl RenderOnce for Dropdown {
             .use_keyed_state(ElementId::from((self.id.clone(), "scroll")), cx, |_, _| gpui::ScrollHandle::new())
             .read(cx)
             .clone();
-        div().relative().flex_none().child(trigger).when(is_open, |el| {
+        let visible = is_open || !presence.settled(super::anim::EXPAND, Duration::ZERO);
+        div().relative().flex_none().child(trigger).when(visible, |el| {
             el.child(
                 div().absolute().top(px(44.)).left_0().child(deferred(
-                    anchored().snap_to_window_with_margin(px(8.)).child(
+                    anchored().snap_to_window_with_margin(px(8.)).child(super::anim::expand(
                         crate::ui::with_scrollbar(div()
                             .id("dropdown-list")
-                            .occlude()
-                            .on_mouse_down_out(move |_, _, cx| {
+                            .when(is_open, |el| el.occlude().on_mouse_down_out(move |_, _, cx| {
                                 close.update(cx, |open, cx| {
                                     *open = false;
                                     cx.notify();
                                 })
-                            })
+                            }))
                             .w(width)
                             .max_h(px(300.))
                             .overflow_y_scroll()
@@ -168,7 +177,10 @@ impl RenderOnce for Dropdown {
                                     })
                                     .child(option)
                             })), ElementId::from((self.id.clone(), "scrollbar")), Some(&scroll), crate::ui::ScrollbarStyle::List, window, cx),
-                    ),
+                        expand,
+                        super::anim::Origin::Relative(0.5, 0.),
+                        false,
+                    )),
                 ).with_priority(2)),
             )
         })

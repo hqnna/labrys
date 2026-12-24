@@ -54,6 +54,8 @@ pub struct Combobox {
     /// The owner filters options itself from `ComboboxEvent::Query`.
     external_filter: bool,
     open: bool,
+    /// The list's `floating-expand` and the chevron's rotation.
+    presence: super::anim::Presence,
     search: Entity<TextInput>,
     focus: FocusHandle,
     bounds: Option<Bounds<Pixels>>,
@@ -97,6 +99,7 @@ impl Combobox {
             search_field: false,
             external_filter: false,
             open: false,
+            presence: super::anim::Presence::hidden(),
             search,
             focus: cx.focus_handle(),
             bounds: None,
@@ -174,15 +177,19 @@ impl Combobox {
         }
     }
 
-    fn trigger(&self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+    fn trigger(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let t = cx.theme().clone();
         let label = self
             .selected
             .as_ref()
             .and_then(|v| self.options.iter().find(|o| &o.value == v))
             .map(|o| o.label.clone());
+        // `transition-transform duration-150`.
+        let chevron_time = std::time::Duration::from_millis(150);
+        self.presence.tick(chevron_time, std::time::Duration::ZERO, window);
+        let turn = self.presence.eased(chevron_time, std::time::Duration::ZERO, super::anim::tw_ease);
         let chevron = icon_sized("chevron-left", px(20.), t.base).with_transformation(Transformation::rotate(
-            gpui::radians(if self.open { std::f32::consts::FRAC_PI_2 } else { -std::f32::consts::FRAC_PI_2 }),
+            gpui::radians(super::anim::lerp(-std::f32::consts::FRAC_PI_2, std::f32::consts::FRAC_PI_2, turn)),
         ));
         let entity = cx.entity();
         let frame = div()
@@ -276,9 +283,11 @@ impl Combobox {
 
     fn list(&self, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
         let bounds = self.bounds?;
-        if !self.open {
+        let live = self.open;
+        if !live && self.presence.settled(super::anim::EXPAND, std::time::Duration::ZERO) {
             return None;
         }
+        let expand = super::anim::floating_expand_progress(&self.presence, window);
         let t = cx.theme().clone();
         let options = self.visible_options(cx);
         let selected = self.selected.clone();
@@ -348,19 +357,21 @@ impl Combobox {
                 anchored()
                     .attach(bounds, gpui::Anchor::BottomLeft)
                     .offset(point(px(0.), px(8.)))
-                    .child(
+                    .child(super::anim::expand(
                         div()
                             .id("combobox-list")
-                            .occlude()
-                            .on_mouse_down_out(move |event, _, cx| {
-                                if !trigger_bounds.contains(&event.position) {
-                                    entity.update(cx, |this, cx| {
-                                        this.open = false;
-                                        cx.notify();
-                                    });
-                                }
+                            .when(live, |el| {
+                                el.occlude()
+                                    .on_mouse_down_out(move |event, _, cx| {
+                                        if !trigger_bounds.contains(&event.position) {
+                                            entity.update(cx, |this, cx| {
+                                                this.open = false;
+                                                cx.notify();
+                                            });
+                                        }
+                                    })
+                                    .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                             })
-                            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                             .w(bounds.size.width)
                             .flex()
                             .flex_col()
@@ -392,7 +403,10 @@ impl Combobox {
                                     .children(rows), "combobox-options-scrollbar", Some(&self.scroll), crate::ui::ScrollbarStyle::List, window, cx),
                             )
                             .children(footer),
-                    ),
+                        expand,
+                        super::anim::Origin::Relative(0.5, 0.),
+                        false,
+                    )),
             )
             .with_priority(2)
             .into_any_element(),
@@ -402,6 +416,7 @@ impl Combobox {
 
 impl Render for Combobox {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.presence.set(self.open, super::anim::EXPAND, std::time::Duration::ZERO);
         let trigger = self.trigger(window, cx);
         let list = self.list(window, cx);
         div()

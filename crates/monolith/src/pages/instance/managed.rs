@@ -18,7 +18,7 @@ use crate::theme::ActiveTheme as _;
 use super::content::SortField;
 use crate::ui::{
     Avatar, AvatarSource, Button, ButtonKind, ButtonSize, Checkbox, InputEvent, InputFrame, MenuItem, ModalFrame,
-    TabsStyle, TextInput, Toggle, Tooltip, icon_sized, open_menu, open_modal, spinner, time_ago,
+    TabsStyle, TextInput, Toggle, TooltipExt as _, icon_sized, open_menu, open_modal, spinner, time_ago,
 };
 
 /// What the card shows: the linked modpack and how much content it provides.
@@ -254,9 +254,9 @@ pub fn card(
                                     .items_center()
                                     .gap(px(8.))
                                     .whitespace_nowrap()
-                                    .tooltip(Tooltip::text(
+                                    .tooltip_text(
                                         published.with_timezone(&chrono::Local).format("%B %-d, %Y at %-I:%M %p").to_string(),
-                                    ))
+                                    )
                                     .child(icon_sized("clock", px(20.), t.secondary))
                                     .child(format!("Updated {}", time_ago(published))),
                             ),
@@ -971,7 +971,7 @@ impl ManagedContentModal {
                     } else {
                         div()
                             .id(SharedString::from(format!("managed-toggle-wrap-{path}")))
-                            .tooltip(Tooltip::text(if enabled { "Disable" } else { "Enable" }))
+                            .tooltip_text(if enabled { "Disable" } else { "Enable" })
                             .child(
                                 Toggle::new(SharedString::from(format!("managed-toggle-{path}")), enabled)
                                     .disabled(busy)
