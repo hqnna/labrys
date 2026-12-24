@@ -21,6 +21,8 @@ use crate::ui::{
     icon_sized, open_menu, open_modal,
 };
 
+mod account;
+
 pub fn open(_window: &mut Window, cx: &mut App) {
     let modal = cx.new(SettingsModal::new);
     open_modal(modal, cx);
@@ -126,6 +128,9 @@ pub struct SettingsModal {
     synced: Option<GlobalSyncedOptions>,
     sandbox_unavailable: Option<String>,
     exporting: bool,
+    /// The Profile and Social tabs while shown; dropped when another tab is picked.
+    profile: Option<Entity<account::ProfileSettings>>,
+    social: Option<Entity<account::SocialSettings>>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -212,6 +217,8 @@ impl SettingsModal {
             synced: None,
             sandbox_unavailable: None,
             exporting: false,
+            profile: None,
+            social: None,
             _subscriptions: subscriptions,
         };
         this.load(cx);
@@ -622,38 +629,6 @@ fn copy_field(id: &'static str, text: Option<String>, placeholder: &str, t: &The
         .into_any_element()
 }
 
-fn signed_out(icon: &str, text: &str, t: &Theme) -> AnyElement {
-    div()
-        .flex()
-        .flex_col()
-        .items_center()
-        .justify_center()
-        .gap(px(8.))
-        .min_h(px(520.))
-        .child(icon_sized(icon, px(64.), t.secondary))
-        .child(
-            div()
-                .mt(px(16.))
-                .text_size(px(24.))
-                .line_height(px(32.))
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_color(t.contrast)
-                .child("Modrinth account required"),
-        )
-        .child(div().max_w(px(380.)).text_center().line_height(px(24.)).text_color(t.secondary).child(text.to_string()))
-        .child(
-            div().mt(px(16.)).child(
-                Button::new("settings-sign-in")
-                    .label("Sign in")
-                    .icon("log-in")
-                    .kind(ButtonKind::Colored(ButtonColor::Brand))
-                    .size(ButtonSize::Lg)
-                    .on_click(|_, window, cx| crate::pages::accounts::modrinth_sign_in(window, cx)),
-            ),
-        )
-        .into_any_element()
-}
-
 type Setter = fn(&mut Settings, bool);
 
 impl SettingsModal {
@@ -984,34 +959,16 @@ impl SettingsModal {
     // ---- Account ----------------------------------------------------------------------------
 
     fn account_page(&mut self, social: bool, cx: &mut Context<Self>) -> AnyElement {
-        let t = cx.theme().clone();
-        let store = crate::shell::store(cx);
-        if store.read(cx).modrinth.is_none() {
-            return if social {
-                signed_out(
-                    "messages-square",
-                    "You can control who can interact with you, and manage blocked users with a Modrinth Account",
-                    &t,
-                )
-            } else {
-                signed_out("circle-user", "Sign in with a Modrinth account to customize your public profile.", &t)
-            };
+        if !self.signed_in(cx) {
+            self.profile = None;
+            self.social = None;
+            return account::signed_out(social, cx);
         }
-        let (title, desc, url) = if social {
-            ("Social", "Control who can interact with you and manage blocked users.", "https://modrinth.com/settings/account")
+        if social {
+            self.social.get_or_insert_with(|| cx.new(account::SocialSettings::new)).clone().into_any_element()
         } else {
-            ("Profile", "Customize your public Modrinth profile.", "https://modrinth.com/settings/profile")
-        };
-        div()
-            .flex()
-            .flex_col()
-            .gap(px(16.))
-            .child(h2(title, &t))
-            .child(description(desc, &t))
-            .child(div().flex().child(Button::new("open-modrinth-settings").label("Open on Modrinth").icon("external").on_click(
-                move |_, _, cx| cx.open_url(url),
-            )))
-            .into_any_element()
+            self.profile.get_or_insert_with(|| cx.new(account::ProfileSettings::new)).clone().into_any_element()
+        }
     }
 
     fn privacy(&mut self, cx: &mut Context<Self>) -> AnyElement {
@@ -1734,6 +1691,8 @@ impl Render for SettingsModal {
             .on_select(move |index, _, cx| {
                 let _ = weak.update(cx, |this, cx| {
                     this.tab = index;
+                    this.profile = None;
+                    this.social = None;
                     this.notice = None;
                     this.java_editing = None;
                     cx.notify();
