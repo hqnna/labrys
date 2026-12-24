@@ -1,3 +1,4 @@
+#![cfg_attr(all(not(debug_assertions), target_os = "windows"), windows_subsystem = "windows")]
 #![recursion_limit = "512"]
 
 #[macro_use]
@@ -51,61 +52,62 @@ fn main() -> anyhow::Result<()> {
 
     let platform = gpui_platform::current_platform(false);
     ui::set_platform(platform.clone());
-    gpui::Application::with_platform(platform)
+    let app = gpui::Application::with_platform(platform)
         .with_assets(assets::Assets)
-        .with_quit_mode(QuitMode::LastWindowClosed)
-        .run(move |cx: &mut App| {
-            if let Err(error) = assets::load_fonts(cx) {
-                tracing::error!("Failed to load fonts: {error:#}");
+        .with_quit_mode(QuitMode::LastWindowClosed);
+    app.on_open_urls(deep_link::open_urls);
+    app.run(move |cx: &mut App| {
+        if let Err(error) = assets::load_fonts(cx) {
+            tracing::error!("Failed to load fonts: {error:#}");
+        }
+        cx.set_http_client(backend::ReqwestHttpClient::new());
+        cx.set_global(theme::Theme::dark());
+        ui::init(cx);
+        let store = store::Store::init(init, events, cx);
+        // Apply the saved color theme once settings first load.
+        let mut theme_applied = false;
+        cx.observe(&store, move |store, cx| {
+            if theme_applied {
+                return;
             }
-            cx.set_http_client(backend::ReqwestHttpClient::new());
-            cx.set_global(theme::Theme::dark());
-            ui::init(cx);
-            let store = store::Store::init(init, events, cx);
-            // Apply the saved color theme once settings first load.
-            let mut theme_applied = false;
-            cx.observe(&store, move |store, cx| {
-                if theme_applied {
-                    return;
-                }
-                if let Some((theme, locale)) = store.read(cx).settings.as_ref().map(|s| (s.theme, s.locale.clone())) {
-                    theme_applied = true;
-                    pages::settings::apply_theme(&theme, cx);
-                    i18n::set_locale(&locale, cx);
-                }
-            })
-            .detach();
+            if let Some((theme, locale)) = store.read(cx).settings.as_ref().map(|s| (s.theme, s.locale.clone())) {
+                theme_applied = true;
+                pages::settings::apply_theme(&theme, cx);
+                i18n::set_locale(&locale, cx);
+            }
+        })
+        .detach();
 
-            let window_bounds = window_state::initial(size(px(1280.), px(800.)), cx);
-            let window = cx.open_window(
-                WindowOptions {
-                    window_bounds: Some(window_bounds),
-                    window_min_size: Some(size(px(1100.), px(700.))),
-                    titlebar: Some(TitlebarOptions {
-                        title: Some("Labrys".into()),
-                        ..Default::default()
-                    }),
-                    app_id: Some(APP_IDENTIFIER.into()),
-                    window_background: WindowBackgroundAppearance::Opaque,
-                    window_decorations: Some(WindowDecorations::Client),
-                    kind: WindowKind::Normal,
+        let window_bounds = window_state::initial(size(px(1280.), px(800.)), cx);
+        let window = cx.open_window(
+            WindowOptions {
+                window_bounds: Some(window_bounds),
+                window_min_size: Some(size(px(1100.), px(700.))),
+                titlebar: Some(TitlebarOptions {
+                    title: Some("Labrys".into()),
                     ..Default::default()
-                },
-                move |window, cx| {
-                    cx.new(|cx| {
-                        cx.observe_window_bounds(window, |_, window, _| window_state::save(window)).detach();
-                        shell::Shell::new(store, window, cx)
-                    })
-                },
-            );
-            cx.spawn(async move |cx| {
-                if let Err(error) = window.await {
-                    tracing::error!("Failed to open the window: {error:#}. Check that a Vulkan driver is installed.");
-                    let _ = cx.update(|cx| cx.quit());
-                }
-            })
-            .detach();
-            cx.activate(true);
-        });
+                }),
+                app_id: Some(std::env::var("FLATPAK_ID").unwrap_or_else(|_| APP_IDENTIFIER.into())),
+                window_background: WindowBackgroundAppearance::Opaque,
+                window_decorations: Some(WindowDecorations::Client),
+                kind: WindowKind::Normal,
+                ..Default::default()
+            },
+            move |window, cx| {
+                cx.new(|cx| {
+                    cx.observe_window_bounds(window, |_, window, _| window_state::save(window)).detach();
+                    shell::Shell::new(store, window, cx)
+                })
+            },
+        );
+        cx.spawn(async move |cx| {
+            if let Err(error) = window.await {
+                tracing::error!("Failed to open the window: {error:#}. Check that a Vulkan driver is installed.");
+                let _ = cx.update(|cx| cx.quit());
+            }
+        })
+        .detach();
+        cx.activate(true);
+    });
     Ok(())
 }

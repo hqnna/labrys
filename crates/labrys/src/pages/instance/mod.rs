@@ -9,6 +9,7 @@ mod logs;
 mod managed;
 pub mod settings;
 mod share;
+mod shortcut;
 mod worlds;
 
 pub use header::create_shortcut;

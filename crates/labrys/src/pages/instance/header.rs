@@ -283,9 +283,9 @@ fn more_actions(meta: &InstanceMetadata, _page: gpui::WeakEntity<InstancePage>) 
     items
 }
 
-/// `createInstanceShortcut` + `plugin:shortcuts|create_instance_shortcut` (Linux): asks where to
-/// save "Labrys - <name>", then writes a `.desktop` entry that runs
-/// `labrys modrinth://launch/instance/<id>[?server=…|?singleplayer_world=…]`, which the deep link
+/// `createInstanceShortcut` + `plugin:shortcuts|create_instance_shortcut`: asks where to save
+/// "Labrys - <name>", then writes a shortcut that opens
+/// `modrinth://launch/instance/<id>[?server=…|?singleplayer_world=…]`, which the deep link
 /// handler turns into a launch. Toasts "Shortcut created" / "Error creating shortcut".
 pub fn create_shortcut(name: String, id: String, server: Option<String>, world: Option<String>, cx: &mut App) {
     let directory = dirs::desktop_dir()
@@ -302,7 +302,7 @@ pub fn create_shortcut(name: String, id: String, server: Option<String>, world: 
             }
             _ => return,
         };
-        let result = crate::backend::run(write_shortcut(name, id, server, world, path)).await;
+        let result = crate::backend::run(super::shortcut::write(name, id, server, world, path)).await;
         cx.update(|cx| match result {
             Ok(_) => crate::ui::notify(cx, crate::ui::Toast::new(crate::ui::ToastKind::Success, fl!("instance-worlds-shortcut-created"))),
             Err(error) => crate::ui::notify(
@@ -312,63 +312,4 @@ pub fn create_shortcut(name: String, id: String, server: Option<String>, world: 
         });
     })
     .detach();
-}
-
-/// The shortcut's deep link (`instance_launch_url`).
-fn launch_url(id: &str, server: Option<String>, world: Option<String>) -> url::Url {
-    let mut url = url::Url::parse("modrinth://launch/instance").expect("static launch URL should parse");
-    url.path_segments_mut().expect("launch URL should support path segments").push(id);
-    if let Some(server) = server {
-        url.query_pairs_mut().append_pair("server", &server);
-    } else if let Some(world) = world {
-        url.query_pairs_mut().append_pair("singleplayer_world", &world);
-    }
-    url
-}
-
-async fn write_shortcut(
-    name: String,
-    id: String,
-    server: Option<String>,
-    world: Option<String>,
-    mut path: std::path::PathBuf,
-) -> anyhow::Result<std::path::PathBuf> {
-    use std::os::unix::fs::PermissionsExt as _;
-    if server.is_some() && world.is_some() {
-        anyhow::bail!("shortcut cannot launch both a server and a singleplayer world");
-    }
-    // `shortcut_path_with_extension`.
-    if path.extension().is_none_or(|ext| ext != "desktop")
-        && let Some(file_name) = path.file_name()
-    {
-        let mut file_name = file_name.to_os_string();
-        file_name.push(".desktop");
-        path.set_file_name(file_name);
-    }
-    let escape = |s: &str| s.replace('\\', "\\\\").replace('\n', "\\n").replace('\r', "");
-    let quote = |s: &str| {
-        format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\"").replace('$', "\\$").replace('`', "\\`"))
-    };
-    let existed = tokio::fs::try_exists(&path).await.unwrap_or(false);
-    let contents = format!(
-        "[Desktop Entry]\nType=Application\nName={}\nExec=labrys {}\nIcon=labrys\nTerminal=false\nCategories=Game;\n",
-        escape(&format!("Launch {name}")),
-        quote(launch_url(&id, server, world).as_str()),
-    );
-    let result: anyhow::Result<()> = async {
-        tokio::fs::write(&path, contents).await?;
-        let mut permissions = tokio::fs::metadata(&path).await?.permissions();
-        permissions.set_mode(0o755);
-        tokio::fs::set_permissions(&path, permissions).await?;
-        Ok(())
-    }
-    .await;
-    if let Err(error) = result {
-        // `cleanup_shortcut_artifact`: don't leave a half-written new file behind.
-        if !existed {
-            let _ = tokio::fs::remove_file(&path).await;
-        }
-        return Err(error);
-    }
-    Ok(path)
 }
