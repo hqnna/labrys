@@ -345,7 +345,7 @@ impl Render for InviteCard {
         let popup = self.popup;
         let username = self.invite.invited_by_username.clone();
         let text_color = with_alpha(t.contrast, 0.85);
-        let actor_el = div()
+        let mut actor_el = Some(div()
             .id("invite-actor")
             .font_weight(FontWeight::SEMIBOLD)
             .text_color(t.contrast)
@@ -354,7 +354,21 @@ impl Render for InviteCard {
                     crate::shell::navigate(crate::router::Route::User { user: username.clone().into(), project_type: None }, cx);
                 })
             })
-            .child(actor.clone());
+            .child(actor.clone()));
+        let mut entity_el = Some(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(4.))
+                .child(
+                    Avatar::new(AvatarSource::from_icon(self.invite.instance_icon_url.as_deref()), px(28.))
+                        .radius(px(8.))
+                        .raised()
+                        .tint_by(entity.clone()),
+                )
+                .child(div().font_weight(FontWeight::SEMIBOLD).text_color(t.contrast).child(entity.clone())),
+        );
+        let segments = crate::i18n::rich(&fl!("notifications-instance-invite-body", actor = actor.to_string(), entity = entity.to_string()));
         let reviewing = self.reviewing;
         card_frame(SharedString::from(format!("invite-popup-{popup}")), cx).child(
             div()
@@ -390,22 +404,16 @@ impl Render for InviteCard {
                                         .text_size(px(18.))
                                         .line_height(px(24.))
                                         .text_color(text_color)
-                                        .child(actor_el)
-                                        .child(fl!("monolith-shared-notifications-invited-you-to"))
-                                        .child(
-                                            div()
-                                                .flex()
-                                                .items_center()
-                                                .gap(px(4.))
-                                                .child(
-                                                    Avatar::new(AvatarSource::from_icon(self.invite.instance_icon_url.as_deref()), px(28.))
-                                                        .radius(px(8.))
-                                                        .raised()
-                                                        .tint_by(entity.clone()),
-                                                )
-                                                .child(div().font_weight(FontWeight::SEMIBOLD).text_color(t.contrast).child(entity)),
-                                        )
-                                        .child("\u{a0}instance."),
+                                        // One element per word so the sentence wraps like inline text around the chips.
+                                        .children(segments.into_iter().flat_map(|segment| match segment.tag.as_deref() {
+                                            Some("actor") => actor_el.take().into_iter().map(|el| el.into_any_element()).collect::<Vec<_>>(),
+                                            Some("entity") => entity_el.take().into_iter().map(|el| el.into_any_element()).collect(),
+                                            _ => segment
+                                                .text
+                                                .split_inclusive(' ')
+                                                .map(|word| div().child(word.replace(' ', "\u{a0}")).into_any_element())
+                                                .collect(),
+                                        })),
                                 )
                                 .child(dismiss_button(("invite-dismiss", popup as usize), move |cx| remove_popup(cx, popup), cx)),
                         )

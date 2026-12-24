@@ -12,7 +12,7 @@ use std::time::Duration;
 use chrono::{DateTime, Utc};
 use gpui::{
     Anchor, Animation, AnimationExt as _, AnyElement, App, AppContext as _, Bounds, Context, Entity,
-    FontWeight, Global, HighlightStyle, InteractiveElement, InteractiveText, IntoElement,
+    FontWeight, Global, HighlightStyle, InteractiveElement, IntoElement,
     MouseButton, ParentElement, PathBuilder, Pixels, Render, SharedString,
     StatefulInteractiveElement, Styled, StyledText, Window, anchored, canvas, deferred, div, point,
     prelude::FluentBuilder as _, px,
@@ -656,36 +656,19 @@ impl FriendsList {
 impl FriendsList {
     /// The signed-out and no-friends prompts, with an inline brand link.
     fn empty_state(&self, signed_in: bool, t: &Theme, cx: &mut Context<Self>) -> AnyElement {
-        let (link, rest) = if signed_in {
-            (fl!("monolith-friends-add-friends").to_string(), fl!("monolith-friends-to-see-what-theyre-playing"))
-        } else {
-            (fl!("modal-modrinth-account-required-sign-in-heading"), fl!("monolith-friends-to-add-friends-and-see-what"))
-        };
-        let text = format!("{link}{rest}");
+        let message = if signed_in { fl!("friends-add-friends-to-share") } else { fl!("friends-sign-in-to-add-friends") };
+        let link = HighlightStyle { color: Some(t.brand), font_weight: Some(FontWeight::SEMIBOLD), ..Default::default() };
         let weak = cx.weak_entity();
         div()
             .text_sm_tw()
             .text_color(t.base)
-            .child(
-                InteractiveText::new(
-                    "friends-empty",
-                    StyledText::new(text).with_highlights([(
-                        0..link.len(),
-                        HighlightStyle {
-                            color: Some(t.brand),
-                            font_weight: Some(FontWeight::SEMIBOLD),
-                            ..Default::default()
-                        },
-                    )]),
-                )
-                .on_click(vec![0..link.len()], move |_, window, cx| {
-                    if signed_in {
-                        let _ = weak.update(cx, |list, cx| list.toggle_inline_add(window, cx));
-                    } else {
-                        crate::pages::accounts::modrinth_sign_in(window, cx);
-                    }
-                }),
-            )
+            .child(crate::i18n::rich_text("friends-empty", crate::i18n::rich(&message), move |_| link, move |_, window, cx| {
+                if signed_in {
+                    let _ = weak.update(cx, |list, cx| list.toggle_inline_add(window, cx));
+                } else {
+                    crate::pages::accounts::modrinth_sign_in(window, cx);
+                }
+            }))
             .into_any_element()
     }
 

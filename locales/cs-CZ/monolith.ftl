@@ -195,6 +195,7 @@ app-instance-share-unable-to-connect-description = Služba sdílených instancí
 app-instance-share-unable-to-connect-heading = Nelze se připojit
 app-instance-share-unlink-body = Musít odpojit tento modpack pro sdílení vaší instance
 app-instance-share-unlink-header = Sdílení vyžaduje odpojení
+app-instance-shared-instance-already-installed-body = Tato sdílená instance je již nainstalovaná jako <bold>{ $instanceName }</bold>. Jste si jistý, že chcete nainstalovat další kopii?
 app-instance-shared-instance-already-installed-header = Sdílená instance je již nainstalována
 app-instance-shared-instance-already-installed-install-anyway = Přesto nainstalovat
 app-instance-shared-instance-wrong-account-fallback-username = připojený účet
@@ -260,6 +261,7 @@ app-modal-install-to-play-header = Nainstaluj pro hraní
 app-modal-install-to-play-install-anyway = Přesto nainstalovat
 app-modal-install-to-play-install-button = Instalovat
 app-modal-install-to-play-invite-warning = Tuto pozvánku vytvořil jiný uživatel platformy Modrinth, nikoliv samotný Modrinth. Přijímejte pozvánky pouze od lidí, kterým důvěřujete.
+app-modal-install-to-play-invite-warning-with-creator = Tuto pozvánku vytvořil/a <creator>{ $username }</creator>, nikoliv Modrinth. Přijímejte pozvánky pouze od lidí, kterým důvěřujete.
 app-modal-install-to-play-mod-count =
     { $count ->
          [one] { $count } mód
@@ -287,6 +289,7 @@ app-modal-update-to-play-owner-description = Tyto změny byly odeslány z jiné 
 app-modal-update-to-play-owner-header = Aktualizace jsou k dispozici
 app-modal-update-to-play-shared-instance-unknown-files-description = Tato aktualizace sdílené instance obsahuje soubory, které nejsou publikované na Modrinthu. Silně doporučujeme instalovat pouze soubory ze zdroje, kterému důveřujete.
 app-modal-update-to-play-update-required = Je vyžadována aktualizace
+app-modal-update-to-play-update-required-description = Pro hraní <name>{ $name }</name> je vyžadována aktualizace. Prosím aktualizujte na nejnovější verzy pro spuštění hry.
 app-nav-create-new-instance = Vytvořit novou instanci
 app-nav-home = Domov
 app-nav-modrinth-account = Modrinth účet
@@ -983,6 +986,7 @@ format-bytes-0 =
         *[other] { $count } bajtů
     }
 friends-action-add-friend = Přidat přítele
+friends-add-friends-to-share = <link>Přidej si přátele</link>, abys viděl, co hrají!
 friends-friend-cancel-request = Zrušit žádost
 friends-friend-remove-friend = Odebrat přítele
 friends-friend-request-sent = Žádost o přátelství odeslána
@@ -990,6 +994,7 @@ friends-friend-view-profile = Zobrazit profil
 friends-heading = Přátelé
 friends-no-friends-match = Žádní přátelé neodpovídají '{ $query }'
 friends-search-friends-placeholder = Hledat přátele...
+friends-sign-in-to-add-friends = <link>Přihlas se k Modrinth účtu</link>, abys mohl přidávat přátele a vidět, co hrají!
 header-category-category = Kategorie
 header-category-feature = Funkce
 header-category-minecraft-server-community = Komunita
@@ -1214,6 +1219,7 @@ notification-error-title = Došlo k chybě
 notifications-actor-unknown = Někdo
 notifications-close = Zavřít
 notifications-dismiss = Zavřít oznámení
+notifications-instance-invite-body = <actor>{ $actor }</actor> vás pozval do <entity>{ $entity }</entity> instance.
 omorphia-component-badge-label-listed = Veřejný
 omorphia-component-badge-label-private = Soukromé
 omorphia-component-badge-label-rejected = Zamítnuto

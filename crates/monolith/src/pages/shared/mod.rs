@@ -10,8 +10,8 @@ pub mod update;
 use std::cell::RefCell;
 
 use gpui::{
-    App, AppContext as _, Context, FontWeight, InteractiveElement, IntoElement, ParentElement, Render,
-    StatefulInteractiveElement, Styled, Subscription, Window, div, px,
+    App, AppContext as _, Context, FontWeight, IntoElement, ParentElement, Render,
+    Styled, Subscription, Window, div, px,
 };
 use theseus::prelude::SharedInstanceRole;
 
@@ -214,26 +214,19 @@ impl Render for AccountRequiredModal {
                             ),
                         ),
                 )
-                .child(
-                    div()
-                        .flex()
-                        .justify_center()
-                        .gap(px(4.))
-                        .font_weight(FontWeight::MEDIUM)
-                        .text_color(t.base)
-                        .child(fl!("monolith-shared-having-trouble-signing-in"))
-                        .child(
-                            div()
-                                .id("account-required-support")
-                                .text_color(t.blue)
-                                .cursor_pointer()
-                                .hover(|s| s.underline())
-                                .on_click(|_, _, _| {
-                                    let _ = open::that_detached("https://support.modrinth.com");
-                                })
-                                .child(fl!("minecraft-required-get-support")),
+                .child({
+                    let support = gpui::HighlightStyle { color: Some(t.blue), ..Default::default() };
+                    div().flex().justify_center().font_weight(FontWeight::MEDIUM).text_color(t.base).child(
+                        crate::i18n::rich_text(
+                            "account-required-support",
+                            crate::i18n::rich(&fl!("modal-modrinth-account-required-support-prompt")),
+                            move |_| support,
+                            |_, _, _| {
+                                let _ = open::that_detached("https://support.modrinth.com");
+                            },
                         ),
-                ),
+                    )
+                }),
         )
     }
 }

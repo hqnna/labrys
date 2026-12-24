@@ -401,6 +401,7 @@ format-bytes-0 =
         *[other] { $count } bajta
     }
 friends-action-add-friend = Dodaj prijatelja/prijateljicu
+friends-add-friends-to-share = <link>Dodaj prijatelje</link> da vidiš šta igraju!
 friends-friend-cancel-request = Otkaži zahtev
 friends-friend-remove-friend = Ukloni prijatelja
 friends-friend-request-sent = Zahtev za prijateljstvo poslat
@@ -408,6 +409,7 @@ friends-friend-view-profile = Pogledaj profil
 friends-heading = Prijatelji
 friends-no-friends-match = Nema prijatelja koji odgovaraju potragi '{ $query }'
 friends-search-friends-placeholder = Traži prijatelje...
+friends-sign-in-to-add-friends = <link>Prijavi se na Modrinth račun</link> da bi dodao prijatelje i vidio šta igraju!
 header-category-category = Kategorija
 header-category-feature = Karakteristika
 header-category-minecraft-server-community = Zajednica

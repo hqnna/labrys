@@ -195,6 +195,7 @@ app-instance-share-unable-to-connect-description = Dịch vụ bản cài đặt
 app-instance-share-unable-to-connect-heading = Không thể kết nối
 app-instance-share-unlink-body = Bạn phải gỡ liên kết modpack này để chia sẻ bản cài đặt của mình
 app-instance-share-unlink-header = Cần gỡ liên kết để chia sẻ
+app-instance-shared-instance-already-installed-body = Bản cài đặt được chia sẻ này đã được cài dưới tên <bold>{ $instanceName }</bold>. Bạn có chắc muốn cài thêm một bản sao không?
 app-instance-shared-instance-already-installed-header = Bản cài đặt được chia sẻ đã được cài
 app-instance-shared-instance-already-installed-install-anyway = Vẫn cài đặt
 app-instance-shared-instance-already-installed-instance = Bản cài đặt
@@ -262,6 +263,7 @@ app-modal-install-to-play-header = Cài đặt để chơi
 app-modal-install-to-play-install-anyway = Vẫn cài đặt
 app-modal-install-to-play-install-button = Cài đặt
 app-modal-install-to-play-invite-warning = Lời mời này được tạo bởi một người dùng Modrinth khác, không phải Modrinth. Chỉ chấp nhận lời mời từ những người bạn tin tưởng.
+app-modal-install-to-play-invite-warning-with-creator = Lời mời này được tạo bởi <creator>{ $username }</creator>, không phải Modrinth. Chỉ chấp nhận lời mời từ những người bạn tin tưởng.
 app-modal-install-to-play-mod-count =
     { $count ->
          [one] { $count } mod
@@ -1003,6 +1005,7 @@ format-bytes-0 =
         *[other] { $count } byte
     }
 friends-action-add-friend = Thêm bạn
+friends-add-friends-to-share = <link>Thêm bạn</link> để xem họ đang chơi gì!
 friends-friend-cancel-request = Hủy lời mời
 friends-friend-remove-friend = Xóa bạn
 friends-friend-request-sent = Đã gửi lời mời kết bạn
@@ -1010,6 +1013,7 @@ friends-friend-view-profile = Xem thông tin
 friends-heading = Bạn bè
 friends-no-friends-match = Không có bạn bè nào khớp với '{ $query }'
 friends-search-friends-placeholder = Tìm bạn bè...
+friends-sign-in-to-add-friends = <link>Đăng nhập tài khoản Modrinth</link> để thêm bạn và xem họ đang chơi gì!
 header-category-category = Loại
 header-category-feature = Tính năng
 header-category-minecraft-server-community = Cộng đồng
@@ -1267,11 +1271,13 @@ modal-modrinth-account-required-open-browser-again-button = Mở lại trình du
 modal-modrinth-account-required-sign-in-button = Đăng nhập Modrinth
 modal-modrinth-account-required-sign-in-heading = Đăng nhập tài khoản Modrinth
 modal-modrinth-account-required-signing-in-header = Đang đăng nhập
+modal-modrinth-account-required-support-prompt = Gặp sự cố khi đăng nhập? <support>Nhận hỗ trợ</support>
 modal-modrinth-account-required-waiting-for-browser = Đang chờ xác nhận từ trình duyệt...
 notification-error-title = Đã xảy ra lỗi
 notifications-actor-unknown = Ai đó
 notifications-close = Đóng
 notifications-dismiss = Bỏ thông báo
+notifications-instance-invite-body = <actor>{ $actor }</actor> đã mời bạn vào bản cài đặt <entity>{ $entity }</entity>.
 omorphia-component-badge-label-listed = Công khai
 omorphia-component-badge-label-private = Riêng tư
 omorphia-component-badge-label-rejected = Bị từ chối

@@ -160,15 +160,19 @@ impl Render for AlreadyInstalledModal {
         let id = self.instance_id.clone();
         ModalFrame::new(fl!("app-instance-shared-instance-already-installed-header"))
             .width(px(500.))
-            .child(
-                div()
-                    .flex()
-                    .flex_wrap()
-                    .text_color(t.secondary)
-                    .child(fl!("monolith-shared-install-this-shared-instance-is-already-installed"))
-                    .child(div().font_weight(FontWeight::MEDIUM).text_color(t.contrast).child(self.instance_name.clone()))
-                    .child(". Are you sure you want to install another copy?"),
-            )
+            .child({
+                let highlight =
+                    gpui::HighlightStyle { font_weight: Some(FontWeight::MEDIUM), color: Some(t.contrast), ..Default::default() };
+                div().text_color(t.secondary).child(crate::i18n::rich_text(
+                    "shared-already-installed",
+                    crate::i18n::rich(&fl!(
+                        "app-instance-shared-instance-already-installed-body",
+                        instanceName = self.instance_name.to_string()
+                    )),
+                    move |_| highlight,
+                    |_, _, _| {},
+                ))
+            })
             .actions(
                 div()
                     .flex()
@@ -375,13 +379,11 @@ impl InstallModal {
                 .into_any_element();
         };
         let username = creator.username.clone();
-        div()
-            .flex()
-            .flex_wrap()
-            .items_center()
-            .text_color(t.base)
-            .child(fl!("monolith-shared-install-this-invite-was-created-by"))
-            .child(
+        let segments = crate::i18n::rich(&fl!(
+            "app-modal-install-to-play-invite-warning-with-creator",
+            username = creator.username.clone()
+        ));
+        let mut chip = Some(
                 div()
                     .id("install-creator")
                     .flex()
@@ -400,14 +402,21 @@ impl InstallModal {
                             .tint_by(creator.username.clone()),
                     )
                     .child(creator.username.clone()),
-            )
-            // One element per word so the sentence wraps like inline text around the creator chip.
-            .children(
-                fl!("monolith-shared-install-not-modrinth-only-accept-invites-from")
-                    .split_inclusive(' ')
-                    .map(|word| word.replace(' ', "\u{a0}")),
-            )
-            .into_any_element()
+        );
+        let mut line = div().flex().flex_wrap().items_center().text_color(t.base);
+        for segment in segments {
+            if segment.tag.as_deref() == Some("creator") {
+                if let Some(chip) = chip.take() {
+                    line = line.child(chip);
+                }
+            } else {
+                // One element per word so the sentence wraps like inline text around the creator chip.
+                line = line.children(
+                    segment.text.split_inclusive(' ').map(|word| word.replace(' ', "\u{a0}")).collect::<Vec<_>>(),
+                );
+            }
+        }
+        line.into_any_element()
     }
 
     fn summary(&self, heading: String, cx: &mut Context<Self>) -> AnyElement {

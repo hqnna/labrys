@@ -2525,18 +2525,7 @@ impl Render for DisableSandboxModal {
                     ),
             );
         }
-        let link = |id: &'static str, label: String, url: &'static str| {
-            div()
-                .id(id)
-                .font_weight(FontWeight::MEDIUM)
-                .text_color(t.blue)
-                .cursor_pointer()
-                .hover(|s| s.underline())
-                .on_click(move |_, _, _| {
-                    let _ = open::that_detached(url);
-                })
-                .child(label)
-        };
+        let blue = t.blue;
         let all = self.acknowledged.iter().all(|a| *a);
         let settings = self.settings.clone();
         crate::ui::ModalFrame::new(fl!("app-settings-sandbox-disable-header"))
@@ -2550,22 +2539,17 @@ impl Render for DisableSandboxModal {
                         fl!("app-settings-sandbox-disable-description"),
                     ))
                     .child(risks)
-                    .child(
-                        div()
-                            .flex()
-                            .flex_wrap()
-                            .line_height(px(24.))
-                            .text_color(t.base)
-                            .child(fl!("monolith-instance-settings-if-you-have-any-questions"))
-                            .child(link("sandbox-support", fl!("monolith-instance-settings-contact-support"), "https://support.modrinth.com"))
-                            .child(fl!("monolith-instance-settings-or-read-our"))
-                            .child(link(
-                                "sandbox-article",
-                                fl!("monolith-instance-settings-help-article"),
-                                "https://support.modrinth.com/en/articles/18689688-understanding-sandboxing",
-                            ))
-                            .child(fl!("monolith-instance-settings-before-continuing")),
-                    ),
+                    .child(div().line_height(px(24.)).text_color(t.base).child(crate::i18n::rich_text(
+                        "sandbox-disable-help",
+                        crate::i18n::rich(&fl!("app-settings-sandbox-disable-help")),
+                        move |_| gpui::HighlightStyle { font_weight: Some(FontWeight::MEDIUM), color: Some(blue), ..Default::default() },
+                        |tag, _, _| {
+                            let _ = open::that_detached(match tag {
+                                "article" => "https://support.modrinth.com/en/articles/18689688-understanding-sandboxing",
+                                _ => "https://support.modrinth.com",
+                            });
+                        },
+                    ))),
             )
             .actions(
                 div()

@@ -59,16 +59,13 @@ impl UpdateModal {
 
     /// "An update is required to play **name**. …", wrapping like inline text.
     fn member_description(name: &str) -> AnyElement {
-        let words = |text: &str| -> Vec<String> {
-            text.split_inclusive(' ').map(|word| word.replace(' ', "\u{a0}")).collect()
-        };
-        div()
-            .flex()
-            .flex_wrap()
-            .children(words(&fl!("monolith-shared-update-an-update-is-required-to-play")))
-            .children(words(name).into_iter().map(|word| div().font_weight(FontWeight::MEDIUM).child(word)))
-            .children(words(". Please update to the latest version to launch the game."))
-            .into_any_element()
+        crate::i18n::rich_text(
+            "update-required-description",
+            crate::i18n::rich(&fl!("app-modal-update-to-play-update-required-description", name = name.to_string())),
+            |_| gpui::HighlightStyle { font_weight: Some(FontWeight::MEDIUM), ..Default::default() },
+            |_, _, _| {},
+        )
+        .into_any_element()
     }
 }
 

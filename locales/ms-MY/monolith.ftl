@@ -545,6 +545,7 @@ format-bytes-0 =
         *[other] { $count } bait
     }
 friends-action-add-friend = Tambah rakan
+friends-add-friends-to-share = <link>Tambah rakan</link> untuk melihat apa yang mereka mainkan!
 friends-friend-cancel-request = Batalkan permintaan
 friends-friend-remove-friend = Alih keluar rakan
 friends-friend-request-sent = Permintaan rakan telah dihantar
@@ -552,6 +553,7 @@ friends-friend-view-profile = Lihat profil
 friends-heading = Rakan
 friends-no-friends-match = Tiada rakan yang sepadan dengan '{ $query }'
 friends-search-friends-placeholder = Cari rakan...
+friends-sign-in-to-add-friends = <link>Log masuk ke akaun Modrinth</link> untuk menambah rakan dan melihat apa yang mereka mainkan!
 header-category-category = Kategori
 header-category-feature = Ciri
 header-category-minecraft-server-community = Komuniti
