@@ -483,7 +483,7 @@ impl UserPage {
             .gap_y(px(8.))
             .font_weight(FontWeight::MEDIUM)
             .text_color(t.secondary)
-            .child(item("user-projects", "box", format!("{} {}", crate::i18n::format_number(count as f64), fl!("profile-label-project-count", count = count)), None))
+            .child(item("user-projects", "box", format!("{} {}", compact_number_short(count as u64), fl!("profile-label-project-count", count = count)), None))
             .child(bullet())
             .child(item(
                 "user-downloads",
@@ -812,7 +812,7 @@ impl UserPage {
                             .items_center()
                             .gap(px(4.))
                             .child(icon_sized("box", px(16.), t.base))
-                            .child(format!("{} {}", crate::i18n::format_number(count as f64), fl!("profile-label-project-count", count = count))),
+                            .child(format!("{} {}", compact_number_short(count as u64), fl!("profile-label-project-count", count = count))),
                     )
                     .when_some(status, |el, (icon, label)| {
                         el.child(div().flex().items_center().gap(px(4.)).child(icon_sized(icon, px(16.), t.base)).child(label))

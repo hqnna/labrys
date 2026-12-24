@@ -36,7 +36,7 @@ use parking_lot::RwLock;
 
 pub use common::{project_type_sentence, project_type_title};
 pub use format::{
-    DateStyle, DurationUnit, format_bytes, format_compact, format_compact_short, format_date, format_duration_narrow, format_list,
+    DateStyle, DurationUnit, format_bytes, format_compact, format_compact_system, format_date, format_duration_narrow, format_list,
     format_number, format_number_fixed, format_percent, relative_time,
 };
 pub use rich::{rich, rich_text};

@@ -62,19 +62,23 @@ fn current() -> Arc<Formatters> {
     if let Some(formatters) = ACTIVE.read().as_ref().filter(|f| f.code == code) {
         return formatters.clone();
     }
-    let icu: IcuLocale = code.parse().unwrap_or(icu_locale_core::locale!("en-US"));
-    let formatters = Arc::new(Formatters {
-        code,
-        decimal: DecimalFormatter::try_new((&icu).into(), Default::default()).ok(),
-        icu,
-        compact: OnceLock::new(),
-        relative: Default::default(),
-        dates: Default::default(),
-        durations: OnceLock::new(),
-        percent: OnceLock::new(),
-    });
+    let formatters = Arc::new(Formatters::new(code));
     *ACTIVE.write() = Some(formatters.clone());
     formatters
+}
+
+/// Formatters for the operating system's locale (`LC_ALL`, `LC_NUMERIC` or `LANG`), which the
+/// original's `Intl.*(undefined, ..)` calls use instead of the app language.
+fn system() -> &'static Formatters {
+    static SYSTEM: LazyLock<Formatters> = LazyLock::new(|| {
+        let env = ["LC_ALL", "LC_NUMERIC", "LANG"].iter().find_map(|name| std::env::var(name).ok().filter(|v| !v.is_empty()));
+        let code = env
+            .map(|value| value.split(['.', '@']).next().unwrap_or_default().replace('_', "-"))
+            .filter(|code| !matches!(code.as_str(), "" | "C" | "POSIX") && code.parse::<IcuLocale>().is_ok())
+            .unwrap_or_else(|| "en-US".to_string());
+        Formatters::new(code.into())
+    });
+    &SYSTEM
 }
 
 /// Drops the cached formatters after a locale switch.
@@ -95,6 +99,20 @@ fn plain_number(n: f64) -> String {
 }
 
 impl Formatters {
+    fn new(code: Arc<str>) -> Self {
+        let icu: IcuLocale = code.parse().unwrap_or(icu_locale_core::locale!("en-US"));
+        Formatters {
+            code,
+            decimal: DecimalFormatter::try_new((&icu).into(), Default::default()).ok(),
+            icu,
+            compact: OnceLock::new(),
+            relative: Default::default(),
+            dates: Default::default(),
+            durations: OnceLock::new(),
+            percent: OnceLock::new(),
+        }
+    }
+
     fn format_decimal(&self, n: f64, min_fraction_digits: i16, max_fraction_digits: i16) -> String {
         match (&self.decimal, decimal(n, min_fraction_digits, max_fraction_digits)) {
             (Some(formatter), Some(d)) => formatter.format(&d).to_string(),
@@ -208,9 +226,10 @@ pub fn format_compact(n: impl Into<f64>) -> String {
     current().format_compact(n.into(), false)
 }
 
-/// `Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 })`: "268.8M", "44K".
-pub fn format_compact_short(n: impl Into<f64>) -> String {
-    current().format_compact(n.into(), true)
+/// `PageHeaderMetadataNumberItem`'s `Intl.NumberFormat(undefined, { notation: 'compact',
+/// maximumFractionDigits: 1 })`: "20.4M", "5.2K", in the system locale.
+pub fn format_compact_system(n: impl Into<f64>) -> String {
+    system().format_compact(n.into(), true)
 }
 
 /// `useFormatDateTime(options)(date)`.

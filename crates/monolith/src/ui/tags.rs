@@ -554,8 +554,9 @@ pub fn compact_number(n: u64) -> String {
 }
 
 /// `Intl.NumberFormat` compact notation (one fraction digit): "268.8M", "44K".
+/// The page headers' compact numbers ("20.4M"), formatted in the system locale like the original.
 pub fn compact_number_short(n: u64) -> String {
-    crate::i18n::format_compact_short(n as f64)
+    crate::i18n::format_compact_system(n as f64)
 }
 
 pub fn thousands(n: u64) -> String {
