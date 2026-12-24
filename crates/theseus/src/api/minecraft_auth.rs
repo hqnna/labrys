@@ -54,7 +54,7 @@ pub fn sign_in_failure_reason(error: &crate::Error) -> Option<String> {
     let error = error.downcast_ref::<crate::state::MinecraftAuthenticationError>()?;
     if error.is_unapproved_app() {
         return Some(
-            "Mojang hasn't approved this Microsoft application for Minecraft yet. Apply at https://aka.ms/mce-reviewappid, or rebuild Monolith with MONOLITH_MSA_CLIENT_ID set to an approved application.".into(),
+            "Mojang hasn't approved this Microsoft application for Minecraft yet. Apply at https://aka.ms/mce-reviewappid, or rebuild Labrys with LABRYS_MSA_CLIENT_ID set to an approved application.".into(),
         );
     }
     error.service_message()

@@ -39,12 +39,12 @@ fn build_java_jars() {
     );
 
     // Builds without network access, such as Nix's, pass a jar built ahead of time.
-    println!("cargo::rerun-if-env-changed=MONOLITH_THESEUS_JAR");
-    if let Some(jar) = env::var_os("MONOLITH_THESEUS_JAR") {
+    println!("cargo::rerun-if-env-changed=LABRYS_THESEUS_JAR");
+    if let Some(jar) = env::var_os("LABRYS_THESEUS_JAR") {
         let libs = out_dir.join("java/libs");
         fs::create_dir_all(&libs).unwrap();
         fs::copy(&jar, libs.join("theseus.jar"))
-            .expect("Failed to copy MONOLITH_THESEUS_JAR");
+            .expect("Failed to copy LABRYS_THESEUS_JAR");
         return;
     }
 

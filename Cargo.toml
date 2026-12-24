@@ -1,7 +1,7 @@
 [workspace]
 resolver = "2"
 members = [
-  "crates/monolith",
+  "crates/labrys",
   "crates/theseus",
   "crates/ariadne",
   "crates/async-minecraft-ping",
@@ -16,7 +16,7 @@ members = [
 [workspace.package]
 edition = "2024"
 license = "GPL-3.0-only"
-repository = "https://github.com/hanna/monolith"
+repository = "https://github.com/hanna/labrys"
 
 [workspace.dependencies]
 aes-gcm = "0.11.1"

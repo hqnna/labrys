@@ -1,5 +1,5 @@
 {
-  description = "Monolith: a native Minecraft launcher for Modrinth content, built with GPUI";
+  description = "Labrys: a native Minecraft launcher for Modrinth content, built with GPUI";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
@@ -76,16 +76,16 @@
 
           # The Microsoft Entra client ID is compiled in, not kept in the source.
           # Pass it with `.override { msaClientId = "..."; }`, or export
-          # MONOLITH_MSA_CLIENT_ID and build with `--impure`.
-          envClientId = builtins.getEnv "MONOLITH_MSA_CLIENT_ID";
+          # LABRYS_MSA_CLIENT_ID and build with `--impure`.
+          envClientId = builtins.getEnv "LABRYS_MSA_CLIENT_ID";
 
-          mkMonolith = lib.makeOverridable (
+          mkLabrys = lib.makeOverridable (
             {
               msaClientId ? if envClientId == "" then null else envClientId,
             }:
             rustPlatform.buildRustPackage {
-              pname = "monolith";
-              version = (lib.importTOML ./crates/monolith/Cargo.toml).package.version;
+              pname = "labrys";
+              version = (lib.importTOML ./crates/labrys/Cargo.toml).package.version;
               src = lib.cleanSource ./.;
               cargoLock = {
                 lockFile = ./Cargo.lock;
@@ -98,33 +98,33 @@
               ];
               env = {
                 SQLX_OFFLINE = "true";
-                MONOLITH_THESEUS_JAR = "${helperJars.theseus}";
-                MONOLITH_SANDBOX_AGENT_JAR = "${helperJars.sandboxAgent}";
+                LABRYS_THESEUS_JAR = "${helperJars.theseus}";
+                LABRYS_SANDBOX_AGENT_JAR = "${helperJars.sandboxAgent}";
               }
               // lib.optionalAttrs (msaClientId != null) {
-                MONOLITH_MSA_CLIENT_ID = msaClientId;
+                LABRYS_MSA_CLIENT_ID = msaClientId;
               };
               cargoBuildFlags = [
                 "-p"
-                "monolith"
+                "labrys"
               ];
               doCheck = false;
               postInstall = ''
-                wrapProgram $out/bin/monolith \
+                wrapProgram $out/bin/labrys \
                   --prefix LD_LIBRARY_PATH : ${lib.makeLibraryPath runtimeLibs}
-                install -Dm644 assets/monolith.desktop $out/share/applications/monolith.desktop
-                install -Dm644 assets/brand/monolith.svg $out/share/icons/hicolor/scalable/apps/monolith.svg
+                install -Dm644 assets/labrys.desktop $out/share/applications/labrys.desktop
+                install -Dm644 assets/brand/labrys.svg $out/share/icons/hicolor/scalable/apps/labrys.svg
               '';
               meta = {
                 description = "Native Minecraft launcher for Modrinth content";
                 license = lib.licenses.gpl3Only;
-                mainProgram = "monolith";
+                mainProgram = "labrys";
                 platforms = lib.platforms.linux;
               };
             }
           );
 
-          monolith = mkMonolith { };
+          labrys = mkLabrys { };
           # Builds a binary that runs on any Linux with glibc 2.35 or newer,
           # without Nix: it uses the system loader and the host's Wayland,
           # X11 and GPU libraries. Nix's libraries are only linked against.
@@ -135,23 +135,23 @@
             for dir in ${lib.concatMapStringsSep " " (p: "${lib.getLib p}/lib") runtimeLibs}; do
               flags="$flags -L native=$dir"
             done
-            RUSTFLAGS="$flags" cargo zigbuild -p monolith --release --target "$target.2.35" "$@"
+            RUSTFLAGS="$flags" cargo zigbuild -p labrys --release --target "$target.2.35" "$@"
             mkdir -p dist
-            cp "target/$target/release/monolith" "dist/monolith-$(uname -m)"
-            echo "dist/monolith-$(uname -m)"
+            cp "target/$target/release/labrys" "dist/labrys-$(uname -m)"
+            echo "dist/labrys-$(uname -m)"
           '';
         in
         {
           packages = {
-            default = monolith;
-            inherit monolith;
+            default = labrys;
+            inherit labrys;
             theseus-jar = helperJars.theseus;
             sandbox-agent-jar = helperJars.sandboxAgent;
           };
 
           apps.default = {
             type = "app";
-            program = lib.getExe monolith;
+            program = lib.getExe labrys;
           };
 
           devShells.default = pkgs.mkShell {

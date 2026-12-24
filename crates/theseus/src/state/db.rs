@@ -4,6 +4,7 @@ use sqlx::sqlite::{
     SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions,
 };
 use sqlx::{Pool, Sqlite};
+use fs4::tokio::AsyncFileExt as _;
 use std::path::Path;
 use std::time::Duration;
 
@@ -20,6 +21,92 @@ pub(crate) async fn connect(
     let db_path = settings_dir.join("app.db");
 
     connect_app_db(&db_path).await
+}
+
+/// Moves the application directory of a previous app identifier to the current one, and
+/// rewrites the absolute paths the database stores into it. Does nothing when a custom
+/// `THESEUS_CONFIG_DIR` is set, when there is no previous directory, or when the current one
+/// already exists.
+pub async fn adopt_previous_app_directory(
+    previous: &str,
+    app_identifier: &str,
+) -> crate::Result<()> {
+    if std::env::var_os("THESEUS_CONFIG_DIR").is_some() {
+        return Ok(());
+    }
+    let Some(data_dir) = dirs::data_dir() else {
+        return Ok(());
+    };
+    let (old_dir, new_dir) =
+        (data_dir.join(previous), data_dir.join(app_identifier));
+    if !old_dir.is_dir() || new_dir.exists() {
+        return Ok(());
+    }
+
+    let lock = tokio::fs::File::options()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(old_dir.join("store.lock"))
+        .await?;
+    if let Err(fs4::TryLockError::WouldBlock) = lock.try_lock() {
+        return Err(ErrorKind::FSError(format!(
+            "{} is still in use. Close the other launcher and start again.",
+            old_dir.display()
+        ))
+        .into());
+    }
+    tracing::info!("Moving {} to {}", old_dir.display(), new_dir.display());
+    let db_path = old_dir.join("app.db");
+    let (from, to) =
+        (old_dir.display().to_string(), new_dir.display().to_string());
+    let has_db = db_path.exists();
+    if has_db {
+        rewrite_paths(&db_path, &from, &to).await?;
+    }
+    drop(lock);
+    if let Err(error) = tokio::fs::rename(&old_dir, &new_dir).await {
+        if has_db {
+            rewrite_paths(&db_path, &to, &from).await?;
+        }
+        return Err(error.into());
+    }
+    Ok(())
+}
+
+/// Replaces the directory `from` with `to` in every text column: the directory itself (such
+/// as `custom_dir`), paths inside it, and either inside JSON strings.
+async fn rewrite_paths(db_path: &Path, from: &str, to: &str) -> crate::Result<()> {
+    let pool = open_app_db_pool(db_path).await?;
+    let sep = std::path::MAIN_SEPARATOR.to_string();
+    let tables: Vec<(String,)> = sqlx::query_as(
+        "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_sqlx%'",
+    )
+    .fetch_all(&pool)
+    .await?;
+    for (table,) in tables {
+        let columns: Vec<(String,)> = sqlx::query_as(
+            "SELECT name FROM pragma_table_info(?1) WHERE upper(type) LIKE '%TEXT%'",
+        )
+        .bind(&table)
+        .fetch_all(&pool)
+        .await?;
+        for (column,) in columns {
+            // Table and column names come from the schema itself.
+            sqlx::query(sqlx::AssertSqlSafe(format!(
+                "UPDATE \"{table}\" SET \"{column}\" = CASE WHEN \"{column}\" = ?1 THEN ?2 \
+                 ELSE replace(replace(\"{column}\", ?1 || ?3, ?2 || ?3), ?1 || '\"', ?2 || '\"') END \
+                 WHERE instr(\"{column}\", ?1) > 0"
+            )))
+            .bind(from)
+            .bind(to)
+            .bind(&sep)
+            .execute(&pool)
+            .await?;
+        }
+    }
+    pool.close().await;
+    Ok(())
 }
 
 async fn connect_app_db(db_path: &Path) -> crate::Result<Pool<Sqlite>> {

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Labrys
+Comment=Native Minecraft launcher for Modrinth content
+Exec=labrys %U
+Icon=labrys
+Terminal=false
+Categories=Game;
+MimeType=x-scheme-handler/modrinth;application/x-modrinth-modpack+zip;
+StartupWMClass=labrys

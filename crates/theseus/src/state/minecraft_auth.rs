@@ -44,7 +44,7 @@ pub enum MinecraftAuthStep {
 #[derive(thiserror::Error, Debug)]
 pub enum MinecraftAuthenticationError {
     #[error(
-        "This build of Monolith has no Microsoft client ID. Rebuild it with MONOLITH_MSA_CLIENT_ID set to an Entra application ID."
+        "This build of Labrys has no Microsoft client ID. Rebuild it with LABRYS_MSA_CLIENT_ID set to an Entra application ID."
     )]
     NoClientId,
     #[error(
@@ -899,16 +899,16 @@ const MICROSOFT_AUTHORIZE_URL: &str =
 const MICROSOFT_TOKEN_URL: &str =
     "https://login.microsoftonline.com/consumers/oauth2/v2.0/token";
 pub const MINECRAFT_SERVICES_USER_AGENT: &str =
-    concat!("Monolith/", env!("CARGO_PKG_VERSION"));
+    concat!("Labrys/", env!("CARGO_PKG_VERSION"));
 
 /// The Microsoft Entra application this build signs in with, set by the
-/// `MONOLITH_MSA_CLIENT_ID` environment variable at build time.
+/// `LABRYS_MSA_CLIENT_ID` environment variable at build time.
 ///
 /// The application must be a public client for personal Microsoft accounts
 /// with an `http://localhost` redirect, and Mojang must have approved it for
 /// the Minecraft services API.
 pub fn microsoft_client_id() -> Option<&'static str> {
-    option_env!("MONOLITH_MSA_CLIENT_ID")
+    option_env!("LABRYS_MSA_CLIENT_ID")
         .map(str::trim)
         .filter(|id| !id.is_empty())
 }

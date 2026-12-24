@@ -25,9 +25,9 @@ fn main() {
     let jar = out_dir.join(JAR_NAME);
 
     // Builds without network access, such as Nix's, pass a jar built ahead of time.
-    println!("cargo::rerun-if-env-changed=MONOLITH_SANDBOX_AGENT_JAR");
-    if let Some(prebuilt) = env::var_os("MONOLITH_SANDBOX_AGENT_JAR") {
-        fs::copy(prebuilt, &jar).expect("Failed to copy MONOLITH_SANDBOX_AGENT_JAR");
+    println!("cargo::rerun-if-env-changed=LABRYS_SANDBOX_AGENT_JAR");
+    if let Some(prebuilt) = env::var_os("LABRYS_SANDBOX_AGENT_JAR") {
+        fs::copy(prebuilt, &jar).expect("Failed to copy LABRYS_SANDBOX_AGENT_JAR");
         return;
     }
 

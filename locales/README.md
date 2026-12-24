@@ -1,33 +1,33 @@
-# Translating Monolith
+# Translating Labrys
 
-Monolith's interface text lives in this folder, one folder per language:
+Labrys's interface text lives in this folder, one folder per language:
 
 ```
 locales/
-  en-US/monolith.ftl   English: every message, and the reference for all others
-  de-DE/monolith.ftl   German
-  ja-JP/monolith.ftl   Japanese
+  en-US/labrys.ftl   English: every message, and the reference for all others
+  de-DE/labrys.ftl   German
+  ja-JP/labrys.ftl   Japanese
   ...
 ```
 
 The files use [Project Fluent](https://projectfluent.org/) (`.ftl`). They are built into the app,
-so after changing anything you rebuild Monolith (`cargo build -p monolith`) to see it.
+so after changing anything you rebuild Labrys (`cargo build -p labrys`) to see it.
 
 Most messages come from the Modrinth App's translations on
 [Crowdin](https://translate.modrinth.com) and keep its message IDs (`app.library.title` there is
-`app-library-title` here). Messages that only Monolith has start with `monolith-`.
+`app-library-title` here). Messages that only Labrys has start with `labrys-`.
 
 ## Adding a language
 
 1. Make a folder named after the language's [BCP 47](https://www.rfc-editor.org/info/bcp47) code,
    such as `locales/eo/` or `locales/pt-BR/`.
-2. Create `monolith.ftl` in it, starting with the language's name written in that language:
+2. Create `labrys.ftl` in it, starting with the language's name written in that language:
 
    ```ftl
    language-name = Esperanto
    ```
 
-3. Copy messages from `en-US/monolith.ftl` and translate them. You don't have to translate
+3. Copy messages from `en-US/labrys.ftl` and translate them. You don't have to translate
    everything: any message the file doesn't have is shown in English.
 4. Rebuild. The language now appears in **Settings → Language**, with the share of messages it
    translates.
@@ -37,9 +37,9 @@ No Rust code changes are needed. To remove a language, delete its folder and reb
 ## Changing a translation
 
 Find the message by its ID in the language's file and edit the text after `=`. If the message isn't
-there yet, copy it from `en-US/monolith.ftl`. Keep the ID exactly as it is.
+there yet, copy it from `en-US/labrys.ftl`. Keep the ID exactly as it is.
 
-To change English, edit `en-US/monolith.ftl`. English is never written in the Rust code; the code
+To change English, edit `en-US/labrys.ftl`. English is never written in the Rust code; the code
 only refers to message IDs, and the build fails if it uses an ID that `en-US` doesn't have.
 
 ## How messages look
@@ -125,12 +125,12 @@ exact names, and place them where they belong in your sentence. Tags like `<br/>
 
 ## Testing
 
-1. Rebuild and start Monolith.
+1. Rebuild and start Labrys.
 2. Open **Settings → Language** and pick your language. The whole app switches at once.
 3. Run the checks, which parse every file and compare its IDs and variables with English:
 
    ```sh
-   cargo test -p monolith i18n
+   cargo test -p labrys i18n
    ```
 
 If a file has a syntax error, the test names the file and the line.

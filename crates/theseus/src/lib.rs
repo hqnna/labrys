@@ -27,6 +27,7 @@ pub use event::{
 };
 pub use logger::start_logger;
 pub use state::State;
+pub use state::db::adopt_previous_app_directory;
 pub use util::fetch::DownloadReason;
 
 /// Installs `ring` as the process-wide rustls crypto provider.
@@ -39,7 +40,7 @@ pub fn install_crypto_provider() {
 
 pub fn launcher_user_agent() -> String {
     const LAUNCHER_BASE_USER_AGENT: &str =
-        concat!("monolith/", env!("CARGO_PKG_VERSION"),);
+        concat!("labrys/", env!("CARGO_PKG_VERSION"),);
 
     format!(
         "{} ({})",

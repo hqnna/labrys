@@ -955,7 +955,7 @@ async fn fetch_advanced_with_target(
         None
     };
 
-    // Download context headers are telemetry; Monolith never sends them.
+    // Download context headers are telemetry; Labrys never sends them.
     let _ = download_meta;
 
     for attempt in 1..=(FETCH_ATTEMPTS + 1) {
