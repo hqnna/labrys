@@ -79,6 +79,8 @@ struct Entry {
 
 /// `.notifs-enter-active, .notifs-leave-active, .notifs-move`: `all 0.25s ease-in-out`.
 const TOAST_TRANSITION: Duration = Duration::from_millis(250);
+/// `.notifs-enter-from` / `.notifs-leave-to`: `scale(0.8)`.
+const TOAST_SCALE: f32 = 0.8;
 
 /// The app-wide notification state.
 #[derive(Default)]
@@ -383,36 +385,34 @@ fn toast_card(entry: &Entry, copied: bool, state: &Entity<Notifications>, t: &Th
             )
         });
 
-    let card = div()
+    let presence = entry.presence;
+    let amount = presence.eased(TOAST_TRANSITION, Duration::ZERO, super::anim::ease_in_out);
+    // The stripe follows the toast's left corners (inner radius 7px). GPUI clips to a rectangle
+    // and clamps a radius to half the element's width, so a 16px-wide layer with a hard-stop
+    // gradient paints the 8px stripe. It belongs to the chrome so it stays on the scaled edge.
+    let chrome = div().rounded(px(8.)).bg(t.surface_3).border_1().border_color(t.surface_5).child(
+        div().absolute().top_0().bottom_0().left_0().w(px(16.)).rounded_l(px(7.)).bg(gpui::linear_gradient(
+            90.,
+            gpui::linear_color_stop(color, 0.5),
+            gpui::linear_color_stop(color.opacity(0.), 0.5),
+        )),
+    );
+    let content = div()
         .id(("toast", id as usize))
         .w_full()
         .flex()
         .gap(px(8.))
         .overflow_hidden()
         .rounded(px(8.))
-        .bg(t.surface_3)
         .border_1()
-        .border_color(t.surface_5)
+        .border_color(gpui::transparent_black())
         .on_hover(move |hovered, _, cx| {
             hover_state.update(cx, |s, cx| if *hovered { s.stop_timer(id) } else { s.start_timer(id, cx) })
         })
-        // The stripe follows the toast's left corners (inner radius 7px). GPUI clips to a rectangle
-        // and clamps a radius to half the element's width, so a 16px-wide layer with a hard-stop
-        // gradient paints the 8px stripe.
-        .child(
-            div().relative().w(px(8.)).flex_none().child(
-                div().absolute().top_0().bottom_0().left_0().w(px(16.)).rounded_l(px(7.)).bg(gpui::linear_gradient(
-                    90.,
-                    gpui::linear_color_stop(color, 0.5),
-                    gpui::linear_color_stop(color.opacity(0.), 0.5),
-                )),
-            ),
-        )
+        .child(div().w(px(8.)).flex_none())
         .child(body);
-    // Enter from `translateY(100%)`, leave to `translateX(100%)`, both fading; `scale(.8)` is
-    // left out (GPUI can't scale elements).
-    let presence = entry.presence;
-    let amount = presence.eased(TOAST_TRANSITION, Duration::ZERO, super::anim::ease_in_out);
+    // Enter from `translateY(100%) scale(.8)`, leave to `translateX(100%) scale(.8)`, both fading.
+    let card = super::anim::scaled_box(chrome, content, super::anim::lerp(TOAST_SCALE, 1., amount)).w_full();
     let shift = if presence.is_shown() { (0., 1. - amount) } else { (1. - amount, 0.) };
     super::anim::glide(("toast-glide", id as usize), card.opacity(amount), TOAST_TRANSITION, super::anim::ease_in_out, shift)
 }
