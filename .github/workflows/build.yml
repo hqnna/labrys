@@ -1,5 +1,6 @@
 # Builds Labrys for Linux (portable binary, AppImage, Flatpak), macOS and Windows.
-# Pushing a `v*` tag also drafts a GitHub release with every package attached.
+# Pushing an annotated `v*` tag also publishes a release: the tag's message is the overview,
+# followed by a changelog of the commits since the previous tag, with every package attached.
 #
 # Set the repository secret LABRYS_MSA_CLIENT_ID to the Microsoft Entra client ID; builds
 # without it (such as pull requests from forks) can't sign in to Minecraft.
@@ -210,21 +211,30 @@ jobs:
           if-no-files-found: error
 
   release:
-    name: Draft release
+    name: Release
     if: startsWith(github.ref, 'refs/tags/v')
     needs: [linux, flatpak, macos, windows]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Write the release notes
+        # Checkout can leave the tag lightweight, which drops its message; fetch it as pushed.
+        run: |
+          git fetch --force origin "+$GITHUB_REF:$GITHUB_REF"
+          packaging/release-notes.sh "$GITHUB_REF_NAME" > "$RUNNER_TEMP/notes.md"
+          cat "$RUNNER_TEMP/notes.md"
       - uses: actions/download-artifact@v4
         with:
           path: dist
           merge-multiple: true
       - uses: softprops/action-gh-release@v2
         with:
-          draft: true
-          generate_release_notes: true
+          name: Labrys ${{ github.ref_name }}
+          body_path: ${{ runner.temp }}/notes.md
           files: |
             dist/labrys-linux-*.tar.gz
             dist/Labrys-*.AppImage
@@ -233,3 +243,4 @@ jobs:
             dist/Labrys-macos.zip
             dist/labrys-windows-x86_64.zip
             dist/Labrys-windows-x86_64-setup.exe
+          fail_on_unmatched_files: true

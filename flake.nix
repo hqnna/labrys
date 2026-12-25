@@ -161,6 +161,9 @@
               pkgs.cargo-nextest
               pkgs.cargo-zigbuild
               pkgs.zig
+              # Cargo may fetch git dependencies with the git CLI (GitHub's runners turn it
+              # on); the host's git can't load with LD_LIBRARY_PATH pointing at Nix's glibc.
+              pkgs.git
               buildPortable
             ]
             ++ nativeBuildInputs;
