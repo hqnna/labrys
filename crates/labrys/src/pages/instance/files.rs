@@ -840,7 +840,7 @@ impl FilesTab {
         let t = cx.theme().clone();
         // The table is a container query in the original (`@container`): Size from 640px,
         // Modified from 500px and Created from 900px.
-        let width = window.viewport_size().width - px(65.) - crate::shell::sidebar_width() - px(48.);
+        let width = window.viewport_size().width - px(65.) - crate::shell::sidebar_width() - crate::ui::PAGE_GUTTER - px(48.);
         let (show_size, show_created, show_modified) = (width >= px(640.), width >= px(900.), width >= px(500.));
         let wide = width >= px(900.);
         // `min-w-[51px]` on both the header and the rows; the header grows to its label, so
@@ -1733,7 +1733,7 @@ struct ExtractConflictModal {
 }
 
 impl Render for ExtractConflictModal {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = cx.theme().clone();
         let shown: Vec<String> = self.conflicts.iter().take(50).cloned().collect();
         let more = self.conflicts.len().saturating_sub(shown.len());
@@ -1749,7 +1749,7 @@ impl Render for ExtractConflictModal {
                             .header(fl!("files-conflict-modal-warning-header"))
                             .child(fl!("labrys-instance-files-conflicts-replaced", count = self.conflicts.len())),
                     )
-                    .child(
+                    .child(crate::ui::with_scrollbar(
                         div()
                             .id("extract-conflicts")
                             .max_h(px(240.))
@@ -1762,7 +1762,12 @@ impl Render for ExtractConflictModal {
                             .text_color(t.secondary)
                             .children(shown)
                             .when(more > 0, |el| el.child(fl!("labrys-instance-files-and-more", count = more))),
-                    ),
+                        "extract-conflicts-scrollbar",
+                        None,
+                        crate::ui::ScrollbarStyle::Native,
+                        window,
+                        cx,
+                    )),
             )
             .actions(
                 div()

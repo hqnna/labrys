@@ -620,6 +620,13 @@ impl Render for IconEditorModal {
                             ),
                     ),
             )
-            .child(div().flex().w_full().h(body_h).child(aside).child(content))
+            .child(
+                div()
+                    .flex()
+                    .w_full()
+                    .h(body_h)
+                    .child(crate::ui::with_scrollbar(aside, "icon-editor-aside-scrollbar", None, crate::ui::ScrollbarStyle::Native, window, cx))
+                    .child(crate::ui::with_scrollbar(content, "icon-editor-content-scrollbar", None, crate::ui::ScrollbarStyle::Native, window, cx)),
+            )
     }
 }

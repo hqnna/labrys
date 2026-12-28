@@ -816,22 +816,17 @@ impl InstanceSettings {
             .into_any_element()
     }
 
-    fn sidebar(&self, cx: &mut Context<Self>) -> AnyElement {
+    fn sidebar(&self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let t = cx.theme().clone();
         let mut nav = div()
             .id("settings-nav")
-            .flex_none()
-            .w(px(250.))
-            .h_full()
+            .size_full()
             .flex()
             .flex_col()
             .gap(px(4.))
-            .px(px(16.))
-            .pt(px(16.))
-            .pb(px(16.))
             .overflow_y_scroll()
-            .border_r_1()
-            .border_color(t.surface_5);
+            .pr(px(12.))
+            .pb(px(16.));
         for (index, (category, tabs)) in categories().into_iter().enumerate() {
             nav = nav.child(
                 div()
@@ -894,7 +889,27 @@ impl InstanceSettings {
                 );
             }
         }
-        nav.into_any_element()
+        // TabbedModal's `-mr-3 pr-3`: the list reaches 12px into the sidebar's padding, so its
+        // thin scrollbar sits beside the tabs instead of over them.
+        div()
+            .flex_none()
+            .w(px(250.))
+            .h_full()
+            .flex()
+            .flex_col()
+            .px(px(16.))
+            .pt(px(16.))
+            .border_r_1()
+            .border_color(t.surface_5)
+            .child(div().relative().flex_1().min_h_0().mr(px(-12.)).child(crate::ui::with_scrollbar(
+                nav,
+                "settings-nav-scrollbar",
+                None,
+                crate::ui::ScrollbarStyle::Thin,
+                window,
+                cx,
+            )))
+            .into_any_element()
     }
 }
 
@@ -963,8 +978,8 @@ impl Render for InstanceSettings {
                     .flex()
                     .flex_1()
                     .min_h_0()
-                    .child(self.sidebar(cx))
-                    .child(
+                    .child(self.sidebar(window, cx))
+                    .child(crate::ui::with_scrollbar(
                         div()
                             .id("settings-content")
                             .flex_1()
@@ -977,7 +992,12 @@ impl Render for InstanceSettings {
                             .pt(px(24.))
                             .pb(px(24.))
                             .child(body),
-                    ),
+                        SharedString::from(format!("settings-content-scrollbar-{:?}", self.tab)),
+                        None,
+                        crate::ui::ScrollbarStyle::Thin,
+                        window,
+                        cx,
+                    )),
             )
             .into_any_element()
     }

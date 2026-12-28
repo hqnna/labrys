@@ -1579,7 +1579,7 @@ impl Render for ScreenshotsPage {
             self.end_drag(cx);
         }
         let viewport = window.viewport_size();
-        let width = viewport.width - crate::shell::NAV_WIDTH - crate::shell::sidebar_width() - px(48.);
+        let width = viewport.width - crate::shell::NAV_WIDTH - crate::shell::sidebar_width() - crate::ui::PAGE_GUTTER - px(48.);
         let cols = if viewport.width >= px(1536.) {
             4
         } else if viewport.width >= px(640.) {
@@ -1650,7 +1650,7 @@ impl Render for ScreenshotsPage {
             .relative()
             .size_full()
             .on_drop(cx.listener(|this, _: &DraggedShots, _, cx| this.end_drag(cx)))
-            .child(
+            .child(crate::ui::with_scrollbar(
                 div()
                     .id("screenshots-scroll")
                     .size_full()
@@ -1667,7 +1667,13 @@ impl Render for ScreenshotsPage {
                             .children(toolbar)
                             .child(body),
                     ),
-            )
+                "screenshots-scrollbar",
+                Some(&self.scroll),
+                // The instance tab sits inside the instance page, which already has the page gutter.
+                if self.instance_id.is_none() { crate::ui::ScrollbarStyle::Page } else { crate::ui::ScrollbarStyle::Native },
+                window,
+                cx,
+            ))
             .when_some(selection, |el, bar| {
                 el.child(div().absolute().left_0().right_0().bottom(px(24.)).flex().justify_center().child(bar))
             })

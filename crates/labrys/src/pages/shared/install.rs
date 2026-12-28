@@ -480,7 +480,7 @@ impl InstallModal {
             .into_any_element()
     }
 
-    fn external_files(&self, cx: &mut Context<Self>) -> AnyElement {
+    fn external_files(&self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let t = cx.theme().clone();
         let mut names: Vec<String> = self.preview.external_files.iter().map(|f| f.file_name.clone()).collect();
         names.sort();
@@ -494,11 +494,9 @@ impl InstallModal {
                     .header(fl!("app-modal-install-to-play-unknown-files-warning"))
                     .child(fl!("app-modal-install-to-play-shared-instance-unknown-files-description")),
             )
-            .child(
+            .child(crate::ui::with_scrollbar(
+                div().id("install-external-files").max_h(px(242.)).overflow_y_scroll().rounded(px(16.)).child(
                 div()
-                    .id("install-external-files")
-                    .max_h(px(242.))
-                    .overflow_y_scroll()
                     .rounded(px(16.))
                     .border_1()
                     .border_color(t.surface_4)
@@ -526,7 +524,13 @@ impl InstallModal {
                             .bg(if i % 2 == 0 { t.surface_2 } else { t.surface_1_5 })
                             .child(div().truncate().text_color(t.base).child(name))
                     })),
-            )
+                ),
+                "install-external-files-scrollbar",
+                None,
+                crate::ui::ScrollbarStyle::Native,
+                window,
+                cx,
+            ))
             .child(if self.offer_sandbox {
                 crate::pages::unknown_file::sandbox_notice(&t)
             } else {
@@ -637,7 +641,7 @@ impl InstallModal {
 }
 
 impl Render for InstallModal {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = cx.theme().clone();
         if self.report_mode {
             let can_submit = !self.context.read(cx).text().trim().is_empty() && !self.submitting;
@@ -728,7 +732,7 @@ impl Render for InstallModal {
                     .gap(px(24.))
                     .child(intro)
                     .child(summary)
-                    .when(external, |el| el.child(self.external_files(cx)))
+                    .when(external, |el| el.child(self.external_files(window, cx)))
                     .child(
                         div()
                             .flex()

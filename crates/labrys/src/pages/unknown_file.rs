@@ -101,11 +101,8 @@ pub fn sandbox_notice(t: &Theme) -> AnyElement {
 pub fn files_table(id: &'static str, names: &[String], window: &mut Window, cx: &mut App) -> AnyElement {
     let t = cx.theme().clone();
     let last = names.len().saturating_sub(1);
-    let scroller = div()
-        .id(id)
-        .w_full()
-        .max_h(px(242.))
-        .overflow_y_scroll()
+    // The bordered table scrolls inside the rounded clip, so the scrollbar sits beside its border.
+    let table = div()
         .rounded(px(16.))
         .border_1()
         .border_color(t.surface_4)
@@ -133,6 +130,7 @@ pub fn files_table(id: &'static str, names: &[String], window: &mut Window, cx: 
                 .bg(if i % 2 == 0 { t.surface_2 } else { t.surface_1_5 })
                 .child(div().truncate().text_color(t.base).child(name.clone()))
         }));
+    let scroller = div().id(id).w_full().max_h(px(242.)).overflow_y_scroll().rounded(px(16.)).child(table);
     with_scrollbar(scroller, (id, 1usize), None, ScrollbarStyle::Native, window, cx).into_any_element()
 }
 

@@ -2193,7 +2193,7 @@ impl Render for ContentTab {
         } else {
             let rows = self.visible(&items, cx);
             // Column widths: 1.2fr project, 1fr version, actions sized to their buttons.
-            let table_w = f32::from(window.viewport_size().width - crate::shell::NAV_WIDTH - crate::shell::sidebar_width()) - 48. - 2.;
+            let table_w = f32::from(window.viewport_size().width - crate::shell::NAV_WIDTH - crate::shell::sidebar_width() - crate::ui::PAGE_GUTTER) - 48. - 2.;
             let actions_w = 36. + 48. + 36. + 36. + 3. * 8.;
             let flexible = table_w - 24. - actions_w - 32.;
             let widths = (flexible * 1.2 / 2.2, flexible / 2.2, actions_w);

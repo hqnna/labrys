@@ -619,7 +619,7 @@ struct LockModal {
 }
 
 impl Render for LockModal {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = cx.theme().clone();
         let lock = self.lock.clone();
         let title = div()
@@ -691,7 +691,7 @@ impl Render for LockModal {
                                 .flex_col()
                                 .gap(px(8.))
                                 .child(div().font_weight(FontWeight::SEMIBOLD).text_color(t.contrast).child(fl!("app-shared-instance-lock-notice-reason")))
-                                .child(
+                                .child(crate::ui::with_scrollbar(
                                     div()
                                         .id("lock-reason")
                                         .max_h(px(256.))
@@ -701,7 +701,12 @@ impl Render for LockModal {
                                         .px(px(16.))
                                         .py(px(12.))
                                         .child(MarkdownView::new("lock-reason-md", &doc, px(462.))),
-                                ),
+                                    "lock-reason-scrollbar",
+                                    None,
+                                    crate::ui::ScrollbarStyle::Native,
+                                    window,
+                                    cx,
+                                )),
                         )
                     }),
             )

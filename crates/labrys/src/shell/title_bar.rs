@@ -509,7 +509,7 @@ impl Render for RunningMenu {
                                     }
                                 })
                         })
-                        .child(
+                        .child(crate::ui::with_scrollbar(
                             div()
                                 .id("running-menu-list")
                                 .w(px(320.))
@@ -519,7 +519,12 @@ impl Render for RunningMenu {
                                 .flex_col()
                                 .gap(px(8.))
                                 .children(rows),
-                        ), expand, trigger.center(), false),
+                            "running-menu-list-scrollbar",
+                            None,
+                            crate::ui::ScrollbarStyle::Native,
+                            window,
+                            cx,
+                        )), expand, trigger.center(), false),
                 ),
         )
         .with_priority(1)

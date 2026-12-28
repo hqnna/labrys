@@ -714,7 +714,7 @@ impl FriendsList {
             .into_any_element()
     }
 
-    fn section(&self, section: Section, friends: Vec<Friend>, searching: bool, t: &Theme, cx: &mut Context<Self>) -> AnyElement {
+    fn section(&self, section: Section, friends: Vec<Friend>, searching: bool, t: &Theme, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let open = searching || !self.collapsed[section.index()];
         let count = friends.len();
         let group: SharedString = format!("friends-section-{}", section.index()).into();
@@ -777,7 +777,7 @@ impl FriendsList {
                     div()
                         .relative()
                         .mx(px(-16.))
-                        .child(
+                        .child(crate::ui::with_scrollbar(
                             div()
                                 .id(("friends-section-rows", section.index()))
                                 .max_h(SECTION_MAX_HEIGHT)
@@ -788,7 +788,12 @@ impl FriendsList {
                                     cx.notify();
                                 }))
                                 .children(rows),
-                        )
+                            ("friends-section-scrollbar", section.index()),
+                            Some(&scroll),
+                            crate::ui::ScrollbarStyle::Native,
+                            window,
+                            cx,
+                        ))
                         .when(offset > px(0.5), |el| el.child(fade(true)))
                         .when(max - offset > px(0.5), |el| el.child(fade(false))),
                 )
@@ -1157,7 +1162,7 @@ impl Render for FriendsList {
             for section in Section::ALL {
                 let friends = self.section_friends(section, &filtered);
                 if !friends.is_empty() {
-                    sections.push(self.section(section, friends, searching, &t, cx));
+                    sections.push(self.section(section, friends, searching, &t, window, cx));
                 }
             }
             if filtered.is_empty() && searching {

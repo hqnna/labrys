@@ -348,7 +348,13 @@ fn game_versions(page: &BrowsePage, kind: &FilterType, window: &mut Window, t: &
             .collect()
     };
     let has_more = releases.len() > visible.len() || expanded;
-    let cell_w = (crate::shell::sidebar_width() - px(32.) - px(18.)) / 4.;
+    // Expanded, the grid scrolls once it is taller than its cap, and the scrollbar's 12px
+    // narrows the four columns (`grid-cols-4` in a `ScrollFade`).
+    let max_h = (window.viewport_size().height * 0.5).min(px(480.));
+    let rows = visible.len().div_ceil(4) as f32;
+    let scrolls = expanded && px(28.) * rows + px(6.) * (rows - 1.) > max_h;
+    let gutter = if scrolls { crate::ui::PAGE_GUTTER } else { px(0.) };
+    let cell_w = (crate::shell::sidebar_width() - px(32.) - px(18.) - gutter) / 4.;
     let kind_id = kind.id.clone();
     let mut cells: Vec<AnyElement> = visible
         .iter()
@@ -391,8 +397,9 @@ fn game_versions(page: &BrowsePage, kind: &FilterType, window: &mut Window, t: &
     }
     let grid = div().flex().flex_wrap().gap(px(6.)).children(cells);
     let grid: AnyElement = if expanded {
-        let max_h = (window.viewport_size().height * 0.5).min(px(480.));
-        div().id("gv-scroll").max_h(max_h).overflow_y_scroll().child(grid).into_any_element()
+        // `-mr-1 pr-1`: 4px between the cells and the scrollbar.
+        let scroller = div().id("gv-scroll").max_h(max_h).overflow_y_scroll().mr(px(-4.)).pr(px(4.)).child(grid);
+        crate::ui::with_scrollbar(scroller, "gv-scroll-scrollbar", None, crate::ui::ScrollbarStyle::Native, window, cx).into_any_element()
     } else {
         grid.into_any_element()
     };

@@ -10,17 +10,38 @@ use gpui::{
 
 use crate::theme::ActiveTheme as _;
 
+/// The width [`ScrollbarStyle::Page`] always takes from a page, for layouts that compute column
+/// widths from the window size.
+pub const PAGE_GUTTER: Pixels = px(12.);
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum ScrollbarStyle {
-    /// The page scrollbar: always shown while the content overflows, a narrow rounded thumb
-    /// inset by the 5px transparent border of a 12px wide bar.
+    /// The app's `*::-webkit-scrollbar`: a narrow rounded thumb inset by the 5px transparent
+    /// border of a 12px wide bar, which takes its width from the layout while the content overflows.
     Native,
+    /// [`Self::Native`] on a page, which scrolls in `.app-viewport` with `scrollbar-gutter: stable`:
+    /// the 12px is reserved even when nothing overflows.
+    Page,
     /// OverlayScrollbars (`autoHide: 'leave'`): a 6px handle shown while the pointer is over
     /// the area or the handle is dragged.
     Overlay,
     /// The `os-theme-modrinth` handle of dropdown and combobox lists: an 8px bar with no padding
     /// whose 2px border matches the list, so 4px of handle shows. Hidden like [`Self::Overlay`].
     List,
+    /// TabbedModal's `.tabbed-modal-scrollbar`: a 4px `surface-5` bar filled by its thumb.
+    Thin,
+}
+
+impl ScrollbarStyle {
+    /// The width a classic (non-overlay) scrollbar takes from the layout while the content
+    /// overflows, as `overflow-y: auto` does in the app.
+    fn gutter(self) -> Pixels {
+        match self {
+            Self::Native | Self::Page => PAGE_GUTTER,
+            Self::Thin => px(4.),
+            Self::Overlay | Self::List => px(0.),
+        }
+    }
 }
 
 struct ScrollState {
@@ -53,12 +74,22 @@ pub fn with_scrollbar(
     });
     let handle = state.read(cx).handle.clone();
     let scroller = if own_handle { scroller.track_scroll(&handle) } else { scroller };
-    let color = cx.theme().scrollbar;
+    // The last layout's overflow decides the gutter. Content that overflows only once narrowed
+    // still overflows, so this settles after one frame like a browser's auto scrollbar.
+    let overflowed = handle.max_offset().y > px(0.5);
+    let stable = style == ScrollbarStyle::Page;
+    let scroller = scroller.when((overflowed || stable) && style.gutter() > px(0.), |el| el.scrollbar_width(style.gutter()));
+    let color = if style == ScrollbarStyle::Thin { cx.theme().surface_5 } else { cx.theme().scrollbar };
 
     let prepaint_state = state.clone();
     let paint_state = state.clone();
     let thumb = canvas(
-        move |_, window, cx| thumb_layout(&prepaint_state, style, window, cx),
+        move |_, window, cx| {
+            if !stable && style.gutter() > px(0.) && (prepaint_state.read(cx).handle.max_offset().y > px(0.5)) != overflowed {
+                window.refresh();
+            }
+            thumb_layout(&prepaint_state, style, window, cx)
+        },
         move |_, layout, window, _| {
             let Some((bounds, hitbox, max, travel)) = layout else { return };
             window.paint_quad(fill(bounds, color).corner_radii(bounds.size.width / 2.));
@@ -70,7 +101,7 @@ pub fn with_scrollbar(
     .size_0();
 
     scroller
-        .when(style != ScrollbarStyle::Native, |el| {
+        .when(style.gutter() == px(0.), |el| {
             el.on_hover(move |hovered, window, cx| {
                 state.update(cx, |s, _| s.hovered = *hovered);
                 window.refresh();
@@ -91,12 +122,13 @@ fn thumb_layout(
     let viewport = s.handle.bounds();
     let max = s.handle.max_offset().y;
     let (inset, width, right, min) = match style {
-        ScrollbarStyle::Native => (px(5.), px(3.), px(3.), px(20.)),
+        ScrollbarStyle::Native | ScrollbarStyle::Page => (px(5.), px(3.), px(3.), px(20.)),
         ScrollbarStyle::Overlay => (px(2.), px(6.), px(2.), px(33.)),
         ScrollbarStyle::List => (px(2.), px(4.), px(2.), px(33.)),
+        ScrollbarStyle::Thin => (px(0.), px(4.), px(0.), px(20.)),
     };
     let track = viewport.size.height - inset * 2.;
-    let shown = style == ScrollbarStyle::Native || s.hovered || s.drag.is_some();
+    let shown = style.gutter() > px(0.) || s.hovered || s.drag.is_some();
     if max <= px(0.5) || track <= px(0.) || !shown {
         return None;
     }

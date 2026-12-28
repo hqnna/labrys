@@ -876,7 +876,7 @@ impl SocialSettings {
     }
 
     /// The `Table` of blocked users, or its empty state.
-    fn table(&self, cx: &mut Context<Self>) -> AnyElement {
+    fn table(&self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let t = cx.theme().clone();
         let header = div()
             .flex()
@@ -997,20 +997,20 @@ impl SocialSettings {
             .border_1()
             .border_color(t.surface_4)
             .overflow_hidden()
-            .child(
-                div()
-                    .id("blocked-users")
-                    .max_h(px(328.))
-                    .overflow_y_scroll()
-                    .child(header)
-                    .child(body),
-            )
+            .child(crate::ui::with_scrollbar(
+                div().id("blocked-users").max_h(px(328.)).overflow_y_scroll().child(header).child(body),
+                "blocked-users-scrollbar",
+                None,
+                crate::ui::ScrollbarStyle::Native,
+                window,
+                cx,
+            ))
             .into_any_element()
     }
 }
 
 impl Render for SocialSettings {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = cx.theme().clone();
         let bullet = |text: String| {
             div()
@@ -1051,7 +1051,7 @@ impl Render for SocialSettings {
                                     .child(bullet(fl!("settings-social-blocked-users-restriction-shared-instances"))),
                             ),
                     )
-                    .child(self.table(cx)),
+                    .child(self.table(window, cx)),
             )
     }
 }

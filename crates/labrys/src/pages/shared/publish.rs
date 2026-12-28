@@ -230,11 +230,11 @@ impl PublishModal {
         .detach();
     }
 
-    fn diff_list(&self, cx: &mut Context<Self>) -> AnyElement {
-        diff_list(&self.diffs, false, self.config_expanded, |this: &mut Self| &mut this.config_expanded, cx)
+    fn diff_list(&self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        diff_list(&self.diffs, false, self.config_expanded, |this: &mut Self| &mut this.config_expanded, window, cx)
     }
 
-    fn file_tree(&self, cx: &mut Context<Self>) -> AnyElement {
+    fn file_tree(&self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let t = cx.theme().clone();
         let mut entries: BTreeMap<String, (bool, u64, bool)> = BTreeMap::new();
         let prefix = if self.dir.is_empty() { String::new() } else { format!("{}/", self.dir) };
@@ -337,14 +337,15 @@ impl PublishModal {
                 .child(icon_sized("chevron-right", px(20.), if is_dir { t.secondary } else { gpui::transparent_black() }));
             rows.push(row.into_any_element());
         }
-        div()
-            .id("publish-files")
-            .max_h(px(336.))
-            .overflow_y_scroll()
-            .border_y_1()
-            .border_color(t.surface_5)
-            .children(rows)
-            .into_any_element()
+        crate::ui::with_scrollbar(
+            div().id("publish-files").max_h(px(336.)).overflow_y_scroll().border_y_1().border_color(t.surface_5).children(rows),
+            "publish-files-scrollbar",
+            None,
+            crate::ui::ScrollbarStyle::Native,
+            window,
+            cx,
+        )
+        .into_any_element()
     }
 
     fn storage_meter(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -397,7 +398,7 @@ impl PublishModal {
 }
 
 impl Render for PublishModal {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = cx.theme().clone();
         let tab = self.tab;
         let description = if tab == 0 {
@@ -427,9 +428,9 @@ impl Render for PublishModal {
                     .child(div().text_color(t.base).child(description)),
             )
             .child(if tab == 0 {
-                self.diff_list(cx)
+                self.diff_list(window, cx)
             } else {
-                div().flex().flex_col().child(self.file_tree(cx)).child(self.storage_meter(cx)).into_any_element()
+                div().flex().flex_col().child(self.file_tree(window, cx)).child(self.storage_meter(cx)).into_any_element()
             });
         let disabled = self.confirm_disabled();
         ModalFrame::new(fl!("instance-shared-instance-publish-review-header")).width(px(544.)).flush_scroll().child(body).actions(
@@ -460,6 +461,7 @@ pub(super) fn diff_list<V: 'static>(
     show_external_warnings: bool,
     config_expanded: bool,
     expanded: fn(&mut V) -> &mut bool,
+    window: &mut Window,
     cx: &mut Context<V>,
 ) -> AnyElement {
     let t = cx.theme().clone();
@@ -620,7 +622,7 @@ pub(super) fn diff_list<V: 'static>(
             }
         }
     }
-    list.into_any_element()
+    crate::ui::with_scrollbar(list, "publish-diffs-scrollbar", None, crate::ui::ScrollbarStyle::Native, window, cx).into_any_element()
 }
 
 /// `showsExternalWarning` without the flag: an added file that isn't a Modrinth project.

@@ -1140,7 +1140,7 @@ impl Render for UserPage {
             } else {
                 div().py(px(48.)).flex().justify_center().child(spinner("user-loading", px(32.), t.secondary)).into_any_element()
             };
-            return crate::ui::with_scrollbar(root.child(div().p(px(24.)).child(body)), "user-page-scrollbar", None, crate::ui::ScrollbarStyle::Native, window, cx);
+            return crate::ui::with_scrollbar(root.child(div().p(px(24.)).child(body)), "user-page-scrollbar", None, crate::ui::ScrollbarStyle::Page, window, cx);
         };
 
         let is_self = self.is_self(&data, cx);
@@ -1179,7 +1179,7 @@ impl Render for UserPage {
         }
         if show_collections && !data.collections.is_empty() {
             // `grid-cols-[repeat(auto-fill,minmax(350px,1fr))]` over the main column.
-            let width = window.viewport_size().width - crate::shell::NAV_WIDTH - px(1.) - crate::shell::sidebar_width() - px(48.);
+            let width = window.viewport_size().width - crate::shell::NAV_WIDTH - px(1.) - crate::shell::sidebar_width() - crate::ui::PAGE_GUTTER - px(48.);
             let columns = ((width + px(12.)) / px(362.)).floor().max(1.) as usize;
             let card_width = (width - px(12.) * (columns as f32 - 1.)) / columns as f32;
             content.push(
@@ -1225,6 +1225,6 @@ impl Render for UserPage {
                 .children(tabs)
                 .child(div().flex().flex_col().gap(px(12.)).children(content)),
         );
-        crate::ui::with_scrollbar(root, "user-page-scrollbar", None, crate::ui::ScrollbarStyle::Native, window, cx)
+        crate::ui::with_scrollbar(root, "user-page-scrollbar", None, crate::ui::ScrollbarStyle::Page, window, cx)
     }
 }

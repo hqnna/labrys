@@ -186,10 +186,13 @@ impl RenderOnce for TabbedModal {
             .when(has_footer, |el| el.pb(px(8.)))
             .children(self.sidebar_header.map(|header| div().flex_none().child(header)))
             .child(
+                // `-mr-3 pr-3`: the list reaches 12px into the sidebar's padding, so its
+                // scrollbar sits beside the tabs instead of over them.
                 div()
                     .relative()
                     .flex_1()
                     .min_h_0()
+                    .mr(px(-12.))
                     .child(
                         crate::ui::with_scrollbar(div()
                             .id("tabbed-modal-tabs")
@@ -198,11 +201,12 @@ impl RenderOnce for TabbedModal {
                             .flex_col()
                             .gap(px(4.))
                             .overflow_y_scroll()
+                            .pr(px(12.))
                             .pb(px(16.))
-                            .children(rows), "tabbed-modal-tabs-scrollbar", None, crate::ui::ScrollbarStyle::Native, window, cx),
+                            .children(rows), "tabbed-modal-tabs-scrollbar", None, crate::ui::ScrollbarStyle::Thin, window, cx),
                     )
                     .when(has_footer, |el| {
-                        el.child(div().absolute().bottom_0().left(px(-16.)).right(px(-16.)).h(px(1.)).bg(t.surface_5))
+                        el.child(div().absolute().bottom_0().left(px(-16.)).right(px(-4.)).h(px(1.)).bg(t.surface_5))
                     }),
             )
             .children(self.footer);
@@ -213,7 +217,7 @@ impl RenderOnce for TabbedModal {
                 .absolute()
                 .inset_0()
                 .overflow_y_scroll()
-                .child(div().px(px(24.)).pt(px(24.)).pb(px(24.)).children(self.content)), ("tabbed-modal-content-scrollbar", self.selected), None, crate::ui::ScrollbarStyle::Native, window, cx),
+                .child(div().px(px(24.)).pt(px(24.)).pb(px(24.)).children(self.content)), ("tabbed-modal-content-scrollbar", self.selected), None, crate::ui::ScrollbarStyle::Thin, window, cx),
         );
 
         ModalFrame::new(self.title)

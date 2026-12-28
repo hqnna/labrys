@@ -224,7 +224,7 @@ impl AddFriendsRow {
     }
 
     /// The `dropdown-variant="menu"` result list under the field.
-    fn dropdown(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+    fn dropdown(&self, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
         let bounds = self.bounds.get()?;
         if !self.open || self.query.is_empty() {
             return None;
@@ -302,7 +302,7 @@ impl AddFriendsRow {
                                 }
                             })
                             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                            .child(
+                            .child(crate::ui::with_scrollbar(
                                 div()
                                     .id("add-friend-results-scroll")
                                     .max_h(px(284.))
@@ -318,7 +318,12 @@ impl AddFriendsRow {
                                         )
                                     })
                                     .children(rows),
-                            ),
+                                "add-friend-results-scrollbar",
+                                None,
+                                crate::ui::ScrollbarStyle::List,
+                                window,
+                                cx,
+                            )),
                     ),
             )
             .with_priority(2)
@@ -402,7 +407,7 @@ impl Render for AddFriendsRow {
         .disabled(count == 0)
         .on_click(cx.listener(|this, _, _, cx| this.send(cx)));
         let chips = self.chips(&t, cx);
-        let dropdown = self.dropdown(cx);
+        let dropdown = self.dropdown(window, cx);
         let gap = px(if self.large { 8. } else { 6. });
         div()
             .flex()

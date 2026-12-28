@@ -325,7 +325,7 @@ impl HomePage {
 
         // Columns are at least 160px wide (128px under 1280px), with 12px gaps.
         let viewport = window.viewport_size().width;
-        let available = viewport - crate::shell::NAV_WIDTH - crate::shell::sidebar_width() - px(48.) - px(12.);
+        let available = viewport - crate::shell::NAV_WIDTH - crate::shell::sidebar_width() - crate::ui::PAGE_GUTTER - px(48.);
         let min = if viewport < px(1280.) { px(128.) } else { px(160.) };
         let cols = ((available + px(12.)) / (min + px(12.))).floor().max(1.);
         let card_w = (available - px(12.) * (cols - 1.)) / cols;
@@ -409,7 +409,7 @@ impl Render for HomePage {
                 .size_full()
                 .overflow_y_scroll()
                 .child(self.welcome(cx));
-            return crate::ui::with_scrollbar(root, "home-scrollbar", None, crate::ui::ScrollbarStyle::Native, window, cx).into_any_element();
+            return crate::ui::with_scrollbar(root, "home-scrollbar", None, crate::ui::ScrollbarStyle::Page, window, cx).into_any_element();
         }
         let instances: Vec<InstanceMetadata> = store.instances.clone();
         let show_jump_in = store.settings.as_ref().is_none_or(|s| s.show_jump_in) && !instances.is_empty();
@@ -420,7 +420,7 @@ impl Render for HomePage {
             .size_full()
             .overflow_y_scroll()
             .child(div().flex().flex_col().gap(px(24.)).p(px(24.)).children(jump_in).child(library));
-        crate::ui::with_scrollbar(root, "home-scrollbar", None, crate::ui::ScrollbarStyle::Native, window, cx).into_any_element()
+        crate::ui::with_scrollbar(root, "home-scrollbar", None, crate::ui::ScrollbarStyle::Page, window, cx).into_any_element()
     }
 }
 

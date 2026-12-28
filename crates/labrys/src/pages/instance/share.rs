@@ -1268,7 +1268,7 @@ impl InviteModal {
         cx.notify();
     }
 
-    fn suggestions(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+    fn suggestions(&self, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
         let bounds = self.input_bounds?;
         if !self.open || self.target(cx).is_empty() {
             return None;
@@ -1303,7 +1303,7 @@ impl InviteModal {
         let message = if self.lookup != Lookup::Loaded { fl!("label-searching") } else { fl!("sharing-invite-players-modal-no-search-results") };
         Some(
             deferred(
-                anchored().attach(bounds, gpui::Anchor::BottomLeft).offset(point(px(0.), px(8.))).child(
+                anchored().attach(bounds, gpui::Anchor::BottomLeft).offset(point(px(0.), px(8.))).child(crate::ui::with_scrollbar(
                     div()
                         .id("invite-options")
                         .occlude()
@@ -1330,7 +1330,12 @@ impl InviteModal {
                         ])
                         .when(empty, |el| el.child(div().px(px(16.)).py(px(12.)).text_color(t.secondary).child(message)))
                         .children(rows),
-                ),
+                    "invite-options-scrollbar",
+                    None,
+                    crate::ui::ScrollbarStyle::List,
+                    window,
+                    cx,
+                )),
             )
             .with_priority(2)
             .into_any_element(),
@@ -1429,7 +1434,7 @@ fn expiry_duration(expires_at: DateTime<Utc>) -> String {
 }
 
 impl Render for InviteModal {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = cx.theme().clone();
         let tab = self.tab.read(cx);
         let can_invite = tab.can_invite();
@@ -1552,7 +1557,7 @@ impl Render for InviteModal {
                         ),
                 )
         });
-        let suggestions = self.suggestions(cx);
+        let suggestions = self.suggestions(window, cx);
 
         ModalFrame::new(fl!("app-instance-share-invite-modal-heading", name = self.name.to_string())).width(px(544.)).flush().child(
             div()
@@ -1568,7 +1573,7 @@ impl Render for InviteModal {
                         .border_color(t.surface_5)
                         .child(div().flex().items_start().gap(px(8.)).child(field).child(add)),
                 )
-                .child(
+                .child(crate::ui::with_scrollbar(
                     div()
                         .id("invite-friends")
                         .flex_1()
@@ -1586,7 +1591,12 @@ impl Render for InviteModal {
                                 .child(fl!("sharing-invite-players-modal-friends-heading", count = friends.len())),
                         )
                         .child(friend_list),
-                )
+                    "invite-friends-scrollbar",
+                    None,
+                    crate::ui::ScrollbarStyle::Native,
+                    window,
+                    cx,
+                ))
                 .children(link_section)
                 .children(suggestions),
         )

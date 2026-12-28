@@ -1305,16 +1305,15 @@ impl Render for ManagedContentModal {
                     .child(div().w(px(widths.1)).child(fl!("label-version")))
                     .child(div().flex_1().flex().justify_end().child(fl!("instance-settings-sharing-active-invites-actions")));
                 let rendered: Vec<AnyElement> = rows.iter().enumerate().map(|(i, item)| self.row(item, i, widths, cx)).collect();
-                div()
-                    .id("managed-table")
-                    .flex()
-                    .flex_col()
-                    .flex_1()
-                    .min_h_0()
-                    .overflow_y_scroll()
-                    .child(header)
-                    .children(rendered)
-                    .into_any_element()
+                crate::ui::with_scrollbar(
+                    div().id("managed-table").flex().flex_col().flex_1().min_h_0().overflow_y_scroll().child(header).children(rendered),
+                    "managed-table-scrollbar",
+                    None,
+                    crate::ui::ScrollbarStyle::Native,
+                    window,
+                    cx,
+                )
+                .into_any_element()
             }
         };
 

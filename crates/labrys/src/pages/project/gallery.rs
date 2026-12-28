@@ -40,7 +40,7 @@ pub fn render(data: &Rc<Data>, window: &mut Window, cx: &mut Context<ProjectPage
     let t = cx.theme().clone();
     let items = sorted(data);
     // `repeat(auto-fill, minmax(20rem, 1fr))` with a 16px gap.
-    let width = window.viewport_size().width - px(65.) - crate::shell::sidebar_width() - px(48.);
+    let width = window.viewport_size().width - px(65.) - crate::shell::sidebar_width() - crate::ui::PAGE_GUTTER - px(48.);
     let columns = ((f32::from(width) + 16.) / (320. + 16.)).floor().max(1.) as usize;
     let card_width = (width - px(16.) * (columns as f32 - 1.)) / columns as f32;
     let items = Rc::new(items);

@@ -378,8 +378,6 @@ impl Render for ErrorModal {
                             .child(
                                 div()
                                     .id("error-debug-text")
-                                    .max_h(px(240.))
-                                    .overflow_y_scroll()
                                     .text_size(px(14.))
                                     .font_family("monospace")
                                     .text_color(t.base)

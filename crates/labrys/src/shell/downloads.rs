@@ -1244,7 +1244,14 @@ impl Render for TasksPanel {
                         )
                     }),
             )
-            .child(div().id("tasks-scroll").max_h(max_h).overflow_y_scroll().child(content));
+            .child(crate::ui::with_scrollbar(
+                div().id("tasks-scroll").max_h(max_h).overflow_y_scroll().child(content),
+                "tasks-scroll-scrollbar",
+                None,
+                crate::ui::ScrollbarStyle::Native,
+                window,
+                cx,
+            ));
 
         deferred(
             anchored()

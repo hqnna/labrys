@@ -736,9 +736,9 @@ impl Element for TextAreaElement {
 }
 
 impl Render for TextArea {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let t = cx.theme();
-        div()
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let t = cx.theme().clone();
+        let area = div()
             .id("text-area")
             .key_context("TextArea")
             .track_focus(&self.focus_handle)
@@ -777,7 +777,9 @@ impl Render for TextArea {
             .on_mouse_up(MouseButton::Left, cx.listener(Self::on_mouse_up))
             .on_mouse_up_out(MouseButton::Left, cx.listener(Self::on_mouse_up))
             .on_mouse_move(cx.listener(Self::on_mouse_move))
-            .child(TextAreaElement { area: cx.entity() })
+            .child(TextAreaElement { area: cx.entity() });
+        let key = ("text-area-scrollbar", cx.entity_id().as_u64() as usize);
+        crate::ui::with_scrollbar(area, key, Some(&self.scroll.clone()), crate::ui::ScrollbarStyle::Native, window, cx)
     }
 }
 

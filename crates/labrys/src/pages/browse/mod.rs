@@ -1016,6 +1016,6 @@ impl Render for BrowsePage {
                         let _ = weak.update(cx, |this, cx| this.set_page(p, cx));
                     }))),
             );
-        crate::ui::with_scrollbar(root, "browse-scrollbar", None, crate::ui::ScrollbarStyle::Native, window, cx)
+        crate::ui::with_scrollbar(root, "browse-scrollbar", None, crate::ui::ScrollbarStyle::Page, window, cx)
     }
 }

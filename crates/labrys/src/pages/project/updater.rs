@@ -252,7 +252,7 @@ impl ContentUpdaterModal {
             .into_any_element()
     }
 
-    fn details(&self, window: &Window, t: &Theme, cx: &App) -> AnyElement {
+    fn details(&self, window: &mut Window, t: &Theme, cx: &mut App) -> AnyElement {
         let Some(version) = self.selected.as_deref().and_then(|id| self.version(id)) else {
             let loading = self.versions.as_ref().is_none_or(|v| v.as_ref().is_ok_and(|v| !v.is_empty()));
             return div()
@@ -350,7 +350,14 @@ impl ContentUpdaterModal {
                     ),
             )
             .child(div().h(px(1.)).bg(t.divider))
-            .child(div().id("updater-changelog").flex_1().min_h_0().overflow_y_scroll().p(px(16.)).child(body))
+            .child(crate::ui::with_scrollbar(
+                div().id("updater-changelog").flex_1().min_h_0().overflow_y_scroll().p(px(16.)).child(body),
+                "updater-changelog-scrollbar",
+                None,
+                crate::ui::ScrollbarStyle::Native,
+                window,
+                cx,
+            ))
             .into_any_element()
     }
 }
@@ -441,7 +448,7 @@ impl Render for ContentUpdaterModal {
             .flex_col()
             .bg(t.surface_3)
             .child(div().p(px(16.)).pb(px(8.)).child(InputFrame::new(&self.search).icon("search")))
-            .child(
+            .child(crate::ui::with_scrollbar(
                 div()
                     .id("updater-list")
                     .flex_1()
@@ -450,7 +457,12 @@ impl Render for ContentUpdaterModal {
                     .px(px(16.))
                     .pb(px(if show_toggle { 64. } else { 16. }))
                     .child(list),
-            )
+                "updater-list-scrollbar",
+                None,
+                crate::ui::ScrollbarStyle::Native,
+                window,
+                cx,
+            ))
             .when(show_toggle, |el| {
                 el.child(
                     div()

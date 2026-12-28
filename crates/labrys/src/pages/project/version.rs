@@ -500,7 +500,7 @@ pub fn render(page: &mut ProjectPage, data: &Rc<Data>, id: &str, window: &mut Wi
         dependency_section(&fl!("version-section-known-incompatibilities"), "dep-incompatible", view, &version, DependencyType::Incompatible, &instance, &t);
 
     // The main column is the window minus the nav rail, the sidebar, page and card padding.
-    let width = window.viewport_size().width - px(65.) - crate::shell::sidebar_width() - px(48.) - px(34.);
+    let width = window.viewport_size().width - px(65.) - crate::shell::sidebar_width() - crate::ui::PAGE_GUTTER - px(48.) - px(34.);
     let changes = div().child(section_title(&fl!("version-section-changes"), &t)).child(card(&t).p(px(16.)).child(match &view.changelog {
         Some(doc) => MarkdownView::new(format!("version-changelog-{}", version.id), doc, width.max(px(200.))).into_any_element(),
         None => div().text_color(t.secondary).child(fl!("version-section-no-changes")).into_any_element(),

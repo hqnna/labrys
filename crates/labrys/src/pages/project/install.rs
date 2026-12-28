@@ -748,7 +748,7 @@ impl ContentInstallModal {
         cx.notify();
     }
 
-    fn existing(&mut self, t: &Theme, cx: &mut Context<Self>) -> AnyElement {
+    fn existing(&mut self, t: &Theme, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let query = self.search.read(cx).text().to_lowercase();
         let installing = |id: &str, cx: &App| is_installing(&self.target.project_id, Some(id), cx);
         let rows: Vec<AnyElement> = match &self.candidates {
@@ -803,17 +803,21 @@ impl ContentInstallModal {
                 .collect(),
         };
         let empty = rows.is_empty();
-        div()
+        // `height: 400px; overflow-y: auto` on the whole tab, search row included.
+        let scroller = div()
+            .id("candidate-list")
+            .h(px(400.))
+            .overflow_y_scroll()
             .flex()
             .flex_col()
+            .gap(px(12.))
+            .py(px(16.))
             .child(
                 div()
                     .flex()
                     .items_center()
                     .gap(px(8.))
                     .px(px(24.))
-                    .pt(px(16.))
-                    .pb(px(8.))
                     .child(div().flex_1().child(InputFrame::new(&self.search).icon("search")))
                     .child(
                         Button::icon_button(
@@ -830,10 +834,6 @@ impl ContentInstallModal {
             )
             .child(
                 div()
-                    .id("candidate-list")
-                    .h(px(340.))
-                    .overflow_y_scroll()
-                    .py(px(8.))
                     .when(empty, |el| {
                         el.child(
                             div()
@@ -845,7 +845,8 @@ impl ContentInstallModal {
                         )
                     })
                     .children(rows),
-            )
+            );
+        crate::ui::with_scrollbar(scroller, "candidate-list-scrollbar", None, crate::ui::ScrollbarStyle::Native, window, cx)
             .into_any_element()
     }
 
@@ -952,7 +953,7 @@ fn segmented(children: Vec<AnyElement>, t: &Theme) -> impl IntoElement {
 }
 
 impl Render for ContentInstallModal {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = cx.theme().clone();
         let tab = self.tab;
         let tabs = vec![
@@ -970,7 +971,7 @@ impl Render for ContentInstallModal {
                 .into_any_element(),
         ];
         let body = match tab {
-            Tab::Existing => self.existing(&t, cx),
+            Tab::Existing => self.existing(&t, window, cx),
             Tab::New => self.new_instance(&t, cx),
         };
         let compatible = self.candidates.as_ref().map_or(0, |c| c.iter().filter(|c| c.compatible).count());

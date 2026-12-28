@@ -938,7 +938,7 @@ impl Render for SkinsPage {
             self.end_drag(cx);
         }
         let viewport = window.viewport_size();
-        let page_width = viewport.width - crate::shell::NAV_WIDTH - crate::shell::sidebar_width();
+        let page_width = viewport.width - crate::shell::NAV_WIDTH - crate::shell::sidebar_width() - crate::ui::PAGE_GUTTER;
         let content = page_width - px(48.);
         let left = (content - px(40.)) / 3.5;
         let right = left * 2.5;
@@ -1014,10 +1014,11 @@ impl Render for SkinsPage {
                                     ),
                             )
                             .child(div().flex().flex_col().children(section_elements)),
-                    ), "skins-list-scrollbar", None, crate::ui::ScrollbarStyle::Native, window, cx),
+                    ), "skins-list-scrollbar", None, crate::ui::ScrollbarStyle::Page, window, cx),
             )
             .when(show_demo, |el| {
-                el.child(div().absolute().left(px(24.)).right(px(24.)).bottom(px(24.)).child(self.demo_card(cx)))
+                // Clear of the page's scrollbar gutter, as the card is sticky inside the page.
+                el.child(div().absolute().left(px(24.)).right(px(24.) + crate::ui::PAGE_GUTTER).bottom(px(24.)).child(self.demo_card(cx)))
             })
     }
 }

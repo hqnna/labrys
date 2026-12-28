@@ -668,7 +668,7 @@ impl ProjectPage {
     fn description(&self, data: &Data, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let t = cx.theme().clone();
         // The main column is the window minus the nav rail, the sidebar, page and card padding.
-        let width = window.viewport_size().width - px(65.) - crate::shell::sidebar_width() - px(48.) - px(34.);
+        let width = window.viewport_size().width - px(65.) - crate::shell::sidebar_width() - crate::ui::PAGE_GUTTER - px(48.) - px(34.);
         div()
             .p(px(16.))
             .rounded(px(16.))
@@ -691,7 +691,7 @@ impl Render for ProjectPage {
             } else {
                 div().py(px(48.)).flex().justify_center().child(spinner("project-loading", px(32.), t.secondary)).into_any_element()
             };
-            return crate::ui::with_scrollbar(root.child(div().p(px(24.)).child(body)), "project-scrollbar", None, crate::ui::ScrollbarStyle::Native, window, cx);
+            return crate::ui::with_scrollbar(root.child(div().p(px(24.)).child(body)), "project-scrollbar", None, crate::ui::ScrollbarStyle::Page, window, cx);
         };
         let indicator = self.instance_indicator(cx);
         let header = self.header(&data, cx);
@@ -713,6 +713,6 @@ impl Render for ProjectPage {
                 .child(tabs)
                 .child(content),
         );
-        crate::ui::with_scrollbar(root, "project-scrollbar", None, crate::ui::ScrollbarStyle::Native, window, cx)
+        crate::ui::with_scrollbar(root, "project-scrollbar", None, crate::ui::ScrollbarStyle::Page, window, cx)
     }
 }

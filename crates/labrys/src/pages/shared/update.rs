@@ -70,7 +70,7 @@ impl UpdateModal {
 }
 
 impl Render for UpdateModal {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = cx.theme().clone();
         let member = match &self.reviewer {
             Reviewer::Owner => None,
@@ -138,6 +138,7 @@ impl Render for UpdateModal {
             show_external,
             self.config_expanded,
             |this: &mut Self| &mut this.config_expanded,
+            window,
             cx,
         );
 
