@@ -16,9 +16,11 @@ appdir=$work/Labrys.AppDir
 install -Dm755 "$binary" "$appdir/usr/bin/labrys"
 install -Dm644 "$root/assets/labrys.desktop" "$appdir/usr/share/applications/labrys.desktop"
 install -Dm644 "$root/assets/brand/labrys.svg" "$appdir/usr/share/icons/hicolor/scalable/apps/labrys.svg"
+install -Dm644 "$root/assets/brand/labrys.png" "$appdir/usr/share/icons/hicolor/256x256/apps/labrys.png"
 cp "$appdir/usr/share/applications/labrys.desktop" "$appdir/labrys.desktop"
-cp "$root/assets/brand/labrys.svg" "$appdir/labrys.svg"
-ln -s labrys.svg "$appdir/.DirIcon"
+# .DirIcon must be a PNG: file managers and thumbnailers aren't expected to read SVG.
+cp "$root/assets/brand/labrys.png" "$appdir/labrys.png"
+ln -s labrys.png "$appdir/.DirIcon"
 ln -s usr/bin/labrys "$appdir/AppRun"
 
 tool=${APPIMAGETOOL:-$work/appimagetool}
